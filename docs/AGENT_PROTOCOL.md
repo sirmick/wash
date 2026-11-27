@@ -784,6 +784,7 @@ No fields.
 | `waiting?` | `string` |  |
 | `waiting_for?` | `string` |  |
 | `waiting_on?` | `string[]` | WaitingOn is a set of assignments this member created and is waiting for as a whole: their results are held and delivered together in one turn once every one has completed or failed. One wake-up per review round instead of one per reviewer. |
+| `unreported?` | `string` | Unreported is the assignment a member ended its turn on without a result, a waiting set or a handoff: the work is stalled until it reports. Cleared by any of those. |
 | `status_updated_at?` | `number` |  |
 | `can_spawn` | `boolean` |  |
 | `retire?` | `boolean` |  |

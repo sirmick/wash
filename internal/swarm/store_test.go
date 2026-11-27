@@ -794,3 +794,68 @@ func TestDigestHoldsRoutineMailUntilDueOrUrgent(t *testing.T) {
 		t.Fatalf("due routine mail held: %+v", batch)
 	}
 }
+
+// A member that ends its turn with its assignment open and nothing reported
+// is marked unreported and reminded once; if it does it again, its assigner
+// hears, once. A result clears the mark.
+func TestUnreportedTurnRemindsThenTellsTheAssigner(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.Setup("lead", "claude", t.TempDir(), "Team", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Mutate("lead", true, func(w *Workspace, m *Member) error {
+		w.Plan = []Node{{ID: "K5", Title: "Timer", State: "todo", Revision: 1}}
+		w.Members = append(w.Members, Member{ID: "impl", Name: "Impl", Session: "impl-s", State: "available", Lifetime: "resident", Node: "K5", Creator: m.ID})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Assign("lead", "impl", "", "", "Build it", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := func() {
+		t.Helper()
+		batch, err := s.Next("impl-s")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{}
+		for _, m := range batch {
+			ids = append(ids, m.ID)
+		}
+		if err := s.TurnEnded("impl-s", ids, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	toLead := func() (n int) {
+		for _, m := range s.View("lead").Messages {
+			if m.Recipient == w.Lead && m.Type == "lifecycle" && strings.Contains(m.Body, "again") {
+				n++
+			}
+		}
+		return n
+	}
+	turn() // the assignment's own turn ends with nothing reported
+	if got := GetMember(s.View("lead"), "impl").Unreported; got != a.ID {
+		t.Fatalf("unreported = %q, want %s", got, a.ID)
+	}
+	if toLead() != 0 {
+		t.Fatal("the assigner heard before the member was reminded")
+	}
+	turn() // the reminder's turn ends with nothing reported either
+	turn()
+	if toLead() != 1 {
+		t.Fatalf("assigner notes = %d, want exactly 1", toLead())
+	}
+	if err := s.Complete("impl-s", a.ID, "done", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := GetMember(s.View("lead"), "impl").Unreported; got != "" {
+		t.Fatalf("unreported after the result = %q", got)
+	}
+}

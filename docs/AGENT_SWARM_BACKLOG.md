@@ -145,9 +145,6 @@ there; this list is the backlog, those files are the evidence.
 - **Ending a member leaves its assignment open (S–M).** Redoubt WASH-R28:
   `handoff_from` should transfer the predecessor's open assignment, or `end`
   should close it as superseded; until then `plan_accept` refuses the node.
-- **A reviewer's queue is invisible (S).** Redoubt WASH-R29: per member, the
-  queued instruction ids and first lines in the team view, not only the
-  `undelivered` count.
 - **A non-blocking `decision_request` (M, design).** Redoubt WASH-R27: with
   ten members running, a blocking owner question stalls every review; the
   orchestrator kept its questions in a file instead. A form whose answer
@@ -193,12 +190,8 @@ per-member resources) are now one design, [the workspace repository and Wash-man
   runs in a clean worktree at the recorded head, and that flags edits to test
   files since the base. Evidence: 35% of agents' "tests pass" claims were
   false when made, nearly all stale rather than invented.
-- **Unreported is a state (S–M, high).** A turn that ends with the assignment
-  active and no result gets one reminder today. Make it a visible
-  `unreported` state that wakes the orchestrator, like Claude teams' blocking
-  `TeammateIdle`. Land with the per-member queue view (R29), plus a nudge
-  when an instruction ages behind an idle assignment (the P5-5 review sat
-  behind a warm-up assignment).
+- **Unreported is a state.** Done 2026-11-27 with the queue view (R29); the
+  sidebar does not show either yet (live team view work).
 - **Wash mints work IDs (S, med).** The orchestrator reused P6-14 and
   `plan_set` upserts by ID. Refuse an upsert over a `reported` or `done` node
   unless marked as an update, or suffix IDs the way beads does.

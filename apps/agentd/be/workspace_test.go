@@ -1236,3 +1236,29 @@ func TestVerdictWithResultAndRenewed(t *testing.T) {
 		t.Fatalf("verdicts = %+v", vs)
 	}
 }
+
+// The team view lists each member's queued asks by id and first line, and
+// marks a member that ended its turn without reporting (WASH-R29).
+func TestTeamViewShowsTheQueueAndUnreported(t *testing.T) {
+	w := &swarm.Workspace{ID: "w", Lead: "lead", Members: []swarm.Member{
+		{ID: "lead", Name: "Lead", State: "available"},
+		{ID: "red", Name: "Red", State: "available", Unreported: "a1"},
+	}, Messages: []swarm.Message{
+		{ID: "m1", Sender: "lead", Recipient: "red", Type: "instruction", Body: "Review B12\nlong brief", State: "queued", Assignment: "a2"},
+		{ID: "m2", Sender: "lead", Recipient: "red", Type: "progress", Body: "fyi", State: "queued"},
+		{ID: "m3", Sender: "lead", Recipient: "red", Type: "instruction", Body: "Review B13", State: "queued"},
+	}}
+	var red map[string]any
+	for _, row := range teamView(w)["members"].([]map[string]any) {
+		if row["id"] == "red" {
+			red = row
+		}
+	}
+	queue, _ := red["queue"].([]map[string]string)
+	if len(queue) != 2 || queue[0]["id"] != "m1" || !strings.HasPrefix(queue[0]["first_line"], "Review B12") || queue[0]["assignment_id"] != "a2" || queue[1]["id"] != "m3" {
+		t.Fatalf("queue = %+v", red["queue"])
+	}
+	if red["unreported"] != "a1" {
+		t.Fatalf("unreported = %v", red["unreported"])
+	}
+}

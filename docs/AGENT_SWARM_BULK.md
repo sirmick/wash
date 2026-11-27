@@ -121,7 +121,11 @@ API 4.2 also makes delivery legible (R12, R13). A message carries `dispatched_at
 `settled_at` beside `created_at`, and a new terminal state `superseded`; `workspace_get team`
 shows each member's `mail` watermarks (`queued`, `in_turn`, `oldest_queued_s`,
 `last_dispatched_s_ago`, `last_settled_s_ago`), so "in its queue" and "in the turn it is
-reasoning in" are different answers. `message_send` takes `priority:"checkpoint"` on an
+reasoning in" are different answers. Since 2026-11-27 a row also lists `queue`, the queued
+instructions and questions by id, sender and first line (up to 20, R29), and `unreported`,
+the assignment a member ended its turn on with no result, waiting set or handoff. That
+member is reminded once; if its next turn ends the same way, its assigner gets one
+lifecycle message. A result, a waiting set, a handoff or an owner question clears it. `message_send` takes `priority:"checkpoint"` on an
 instruction: it leads the recipient's next turn as its one ask and supersedes the sender's
 earlier queued instructions to it. `member_control checkpoint` is the safe stop: interrupt
 plus that instruction (save, write the handoff, set waiting), with `body` appended; the

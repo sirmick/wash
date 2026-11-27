@@ -132,6 +132,10 @@ type Member struct {
 	// turn once every one has completed or failed. One wake-up per review
 	// round instead of one per reviewer.
 	WaitingOn []string `json:"waiting_on,omitempty"`
+	// Unreported is the assignment a member ended its turn on without a
+	// result, a waiting set or a handoff: the work is stalled until it
+	// reports. Cleared by any of those.
+	Unreported string `json:"unreported,omitempty"`
 	UpdatedAt int64    `json:"status_updated_at,omitempty"`
 	CanSpawn  bool     `json:"can_spawn"`
 	Retire    bool     `json:"retire,omitempty"`
@@ -748,6 +752,9 @@ func (s *Store) Complete(session, id, body string, failed bool) error {
 			}
 			a.State = state
 			a.Result = body
+			if m.Unreported == a.ID {
+				m.Unreported = ""
+			}
 			settleWork(w, a.Node, failed)
 			promoteQueued(w, m)
 			PlanNudges(w)
@@ -1064,8 +1071,22 @@ func idleNudge(w *Workspace, m *Member) {
 		if a.Member != m.ID || a.State != "active" {
 			continue
 		}
+		m.Unreported = a.ID
 		key := "idle:" + a.ID
 		if slices.Contains(w.Nudged, key) {
+			// Reminded once and still nothing: the assigner is the one who
+			// can act (continue it, reassign it), so it hears now. A member
+			// that forgot to report left dependent work waiting until a
+			// status check found it (switch-fw, the P5-5 review).
+			if again := "unreported:" + a.ID; !slices.Contains(w.Nudged, again) {
+				to := a.Assigner
+				if assigner := GetMember(w, to); assigner == nil || assigner.State == "ended" {
+					to = w.Lead
+				}
+				if _, err := AddMessage(w, m.ID, to, "lifecycle", m.Name+" ended its turn again with assignment "+a.ID+" ("+a.Text+") open and no report, after a reminder. Tell it to continue or report, or reassign the work.", "", a.ID, ""); err == nil {
+					w.Nudged = append(w.Nudged, again)
+				}
+			}
 			return
 		}
 		if _, err := AddMessage(w, "wash", m.ID, "instruction", "Your turn ended with assignment "+a.ID+" still open and no report. Report it now with member_update assignment_results (complete or fail, a summary of at most 2000 bytes), or, if you are waiting on someone, set member_update waiting and end your turn.", "", a.ID, ""); err == nil {

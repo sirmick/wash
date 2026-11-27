@@ -482,6 +482,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 				if handoff != "" && m.ID != w.Lead {
 					first := m.HandoffPath == ""
 					m.HandoffPath = handoff
+					m.Unreported = ""
 					text := ""
 					switch {
 					case first:
@@ -541,6 +542,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 					}
 					m.WaitingOn = slices.Clone(p.Waiting.Until)
 					m.WaitingFor, m.Waiting = p.Waiting.Reply, p.Waiting.Reason
+					m.Unreported = ""
 					// The waiting reason is what the member is doing now; a
 					// status from before it is stale, and the team view
 					// showed the two disagreeing. A status in the same call
@@ -765,6 +767,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 					about = set.Questions[0].Question
 				}
 				m.Waiting = firstLine("Waiting for the owner: "+about, 200)
+				m.Unreported = ""
 				id = msg.ID
 				// The orchestrator learns that a member is blocked on the
 				// owner with its next turn, without being woken for it.

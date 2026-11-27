@@ -1620,6 +1620,7 @@ func teamView(w *swarm.Workspace) map[string]any {
 		// stop requests blind (Redoubt, R12).
 		mail := map[string]any{}
 		var oldestQueued, lastDispatched, lastSettled int64
+		queue := []map[string]string{}
 		for _, msg := range w.Messages {
 			if msg.Recipient != m.ID {
 				continue
@@ -1629,6 +1630,19 @@ func teamView(w *swarm.Workspace) map[string]any {
 			}
 			if msg.State == "queued" && (oldestQueued == 0 || msg.Created < oldestQueued) {
 				oldestQueued = msg.Created
+			}
+			// The asks waiting for this member, by id and first line: four
+			// reviews queued on one red could not be seen, so rebalancing
+			// them needed the orchestrator's own bookkeeping (WASH-R29).
+			if msg.State == "queued" && (msg.Type == "instruction" || msg.Type == "question") && len(queue) < 20 {
+				q := map[string]string{"id": msg.ID, "type": msg.Type, "from": msg.Sender, "first_line": firstLine(msg.Body, 120)}
+				if msg.Assignment != "" {
+					q["assignment_id"] = msg.Assignment
+				}
+				if msg.Priority != "" {
+					q["priority"] = msg.Priority
+				}
+				queue = append(queue, q)
 			}
 			if msg.Dispatched > lastDispatched {
 				lastDispatched = msg.Dispatched
@@ -1671,6 +1685,12 @@ func teamView(w *swarm.Workspace) map[string]any {
 		}
 		if len(mail) > 0 {
 			row["mail"] = mail
+		}
+		if len(queue) > 0 {
+			row["queue"] = queue
+		}
+		if m.Unreported != "" {
+			row["unreported"] = m.Unreported
 		}
 		if s := settings[m.ID]; s != nil {
 			row["settings"] = s

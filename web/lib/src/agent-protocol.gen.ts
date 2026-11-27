@@ -885,6 +885,12 @@ export interface Member {
    * round instead of one per reviewer.
    */
   waiting_on?: string[];
+  /**
+   * Unreported is the assignment a member ended its turn on without a
+   * result, a waiting set or a handoff: the work is stalled until it
+   * reports. Cleared by any of those.
+   */
+  unreported?: string;
   status_updated_at?: number;
   can_spawn: boolean;
   retire?: boolean;
