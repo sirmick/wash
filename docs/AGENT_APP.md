@@ -608,7 +608,13 @@ New `apps/agentd/be/acp.go`:
   agent's own turn (the row is working), and typed prompts and workspace
   mail are held until it reports `idle` (`agent_turn.go`). Claude Code
   reports `idle` right after a turn even with background Bash still
-  running, so holding does not wait on the background work.
+  running, so holding does not wait on the background work. If that
+  `idle` has not come 5 s after Wash's turn ends (`trailingGrace`), the
+  run counts as the agent's own turn: the row shows working, the
+  supervisor sees it, and an interrupt ends it. Before this (2026-11-27)
+  a missing `idle` left a member that looked idle, refused every claim,
+  and answered an interrupt with "no turn running", so its mail sat for
+  hours (Redoubt WASH-R25, NVL WASH-005).
 - **Stop has a deadline.** Stop, `interrupt` and `pause` give the agent
   10 s to end the turn after `session/cancel`; then Wash ends it itself
   (gives up the `session/prompt` call, or forgets the agent's own turn),

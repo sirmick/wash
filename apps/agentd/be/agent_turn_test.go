@@ -120,6 +120,64 @@ func TestPromptBeforeTheIdleGoesAtTheIdle(t *testing.T) {
 	waitIdle(t, h)
 }
 
+// The idle that should follow Wash's turn never comes. That used to leave
+// the session looking idle while every claim was refused, so queued mail
+// never went and an interrupt found no turn (WASH-R25). After the grace
+// it is the agent's own turn: busy, and an interrupt ends it so mail can go.
+func TestRunningWithNoIdleAfterOurTurnBecomesItsOwnTurn(t *testing.T) {
+	h, a := newTurnSession(t, "acp:noidle")
+	oldGrace, oldCancel := trailingGrace, cancelDeadline
+	trailingGrace, cancelDeadline = 30*time.Millisecond, 50*time.Millisecond
+	t.Cleanup(func() { trailingGrace, cancelDeadline = oldGrace, oldCancel })
+
+	h.submitPrompt(turn{text: "one"})
+	p := a.next(t)
+	a.state("running")
+	waitRunning(t, h, true)
+	a.end(p, "end_turn")
+	waitIdle(t, h)
+	if h.claim() {
+		t.Fatal("claimed while the agent still says running")
+	}
+	waitRow(t, h.key, func(r agentproto.Row) bool { return r.State == "working" })
+	if !h.isBusy() {
+		t.Fatal("a run with no idle after our turn is not counted as busy")
+	}
+	running, abandoned, _ := h.cancelTurn()
+	if !running || !abandoned {
+		t.Fatalf("cancelTurn = running %t abandoned %t, want both", running, abandoned)
+	}
+	if !h.claim() {
+		t.Fatal("no claim after the interrupt: mail still cannot go")
+	}
+	h.release()
+}
+
+// The idle arriving inside the grace changes nothing: the row keeps how
+// Wash's turn ended and no own turn opens later.
+func TestIdleInsideTheGraceOpensNoTurn(t *testing.T) {
+	h, a := newTurnSession(t, "acp:graceidle")
+	old := trailingGrace
+	trailingGrace = 40 * time.Millisecond
+	t.Cleanup(func() { trailingGrace = old })
+
+	h.submitPrompt(turn{text: "one"})
+	p := a.next(t)
+	a.state("running")
+	waitRunning(t, h, true)
+	a.end(p, "end_turn")
+	waitIdle(t, h)
+	a.state("idle")
+	waitRunning(t, h, false)
+	time.Sleep(80 * time.Millisecond)
+	if h.isBusy() {
+		t.Fatal("an own turn opened although the idle came in time")
+	}
+	if r := waitRow(t, h.key, func(agentproto.Row) bool { return true }); r.State != "done" {
+		t.Fatalf("row = %+v, want done", r)
+	}
+}
+
 // A cancel the agent never answers no longer wedges the session: after
 // cancelDeadline Wash gives up the call, and the next prompt runs.
 func TestUnansweredCancelAbandonsTheTurn(t *testing.T) {

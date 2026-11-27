@@ -134,13 +134,6 @@ What the two field reports at the repo root (`BUG-REPORT-redoubt-workspace.md`,
 checked against the tree. Everything else in them is addressed and says so
 there; this list is the backlog, those files are the evidence.
 
-- **An idle member with queued instructions never takes a turn (M, high).**
-  Three sightings: NVL WASH-005, Redoubt WASH-R12 and WASH-R25 (a member
-  launched with `handoff_from`, four instructions over three hours, every
-  send `delivery: queued`, `interrupt` says "no turn running"). The
-  supervisor now reports `undelivered` after two checks; the cause is not
-  found. Start with a reproduction in `agent-workspace-plan.spec.ts` on the
-  fake adapter: a member whose turn ends, then an instruction.
 - **Assignment `body` not delivered, title only (S to diagnose).** NVL
   WASH-004, one clear reproduction, cause unknown.
 - **`capability:"reviewer"` on an unverified adapter version blocks the Wash
@@ -207,8 +200,7 @@ per-member resources) are now one design, [the workspace repository and Wash-man
 - **Unreported is a state (S–M, high).** A turn that ends with the assignment
   active and no result gets one reminder today. Make it a visible
   `unreported` state that wakes the orchestrator, like Claude teams' blocking
-  `TeammateIdle`. Land with the open "idle member with queued instructions
-  never takes a turn" bug and the per-member queue view (R29), plus a nudge
+  `TeammateIdle`. Land with the per-member queue view (R29), plus a nudge
   when an instruction ages behind an idle assignment (the P5-5 review sat
   behind a warm-up assignment).
 - **Wash mints work IDs (S, med).** The orchestrator reused P6-14 and

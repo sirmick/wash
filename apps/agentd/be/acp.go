@@ -163,7 +163,10 @@ type hosted struct {
 	// the mail it carries.
 	agentRunning bool
 	ownTurn      bool
-	turnEnd      chan struct{}
+	// trailing is a check armed when Wash's turn ends while the agent
+	// still says running (trailingRun).
+	trailing *time.Timer
+	turnEnd  chan struct{}
 	turnAbort    context.CancelFunc
 	turnMail     []string
 	// interrupted marks a cancel the orchestrator asked for: the turn ends
@@ -278,6 +281,7 @@ func (h *hosted) release() {
 		next, h.pending = h.pending[0], h.pending[1:]
 	} else {
 		h.turnLive = false
+		h.trailingRunLocked()
 	}
 	h.mu.Unlock()
 	if !next.empty() {
@@ -354,6 +358,7 @@ func (h *hosted) endTurn(state, reason string) (next turn) {
 		h.turnEnd = nil
 	}
 	h.rowState, h.rowReason = state, reason
+	h.trailingRunLocked()
 	h.mu.Unlock()
 
 	flushTranscript(h.key)

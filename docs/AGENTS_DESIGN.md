@@ -409,7 +409,7 @@ milestone's human-test run is started from its group.
 
 | Change | Failure it fixes |
 | --- | --- |
-| Fix: an idle member with queued instructions never takes a turn | Reviews sat undelivered for hours |
+| Fixed 2026-11-27: an idle member with queued instructions never took a turn (a missing `idle` after Wash's turn) | Reviews sat undelivered for hours |
 | `unreported` state: set when a turn ends with an assignment active, no result and no wait; cleared by a result, wait or handoff; wakes the assigner. Each member's queue is visible | Finished work never reported; a review stuck behind a warm-up |
 | `plan_set` refuses an upsert over a done or reported node unless it carries `update:true` | Task numbers reused and clashing |
 | Results over 2,000 bytes spill to the workspace repository; the first line and the path are delivered | Verdicts rejected for size and resent |
@@ -420,7 +420,7 @@ milestone's human-test run is started from its group.
 
 ## 16. Delivery order
 
-1. The queued-instruction bug, reproduced first on the fake adapter.
+1. The queued-instruction bug (done 2026-11-27).
 2. Identity recorded on results and handoffs, within today's working-directory model.
 3. The unreported state, queue view, upsert guard, result spill and automatic checkpoint.
 4. Managed worktrees, single repository: launch, `review_of`, handoff transfer, forced end.

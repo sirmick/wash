@@ -605,7 +605,7 @@ O_NOATIME.
 
 ## WASH-R25 (2026-10-08): a member launched with handoff_from sat idle for three hours with queued instructions
 
-Status: open; the supervisor now reports `undelivered` after two checks, the wake-up itself is unexplained (with WASH-R12 and NVL WASH-005).
+Status: fixed 2026-11-27. Claude Code had said running at the end of Wash's turn and never said idle, so every claim was refused while the member looked idle and had no turn to interrupt. After 5 s that run now counts as the agent's own turn, which shows as working and ends on an interrupt (docs/AGENT_APP.md, "Turns the agent starts itself"; `agent_turn.go` trailingRunLocked).
 
 beamlet-red-2 (e07c9d7d) was launched from beam4-red's handoff. I sent it four review instructions over about three hours, and each send returned `delivery: queued`. The team view showed it `idle`, with no `waiting` field and no turn running. `member_control interrupt` answered "no turn running". It never took a turn until I sent another instruction after the interrupt. Nothing in the team view flags a member whose queued instructions go undelivered while it is idle. I only noticed because reviews stalled. Expected: an idle member with queued instructions starts a turn. Failing that, the team view shows "queued N, oldest Ns" for an idle member, and the supervisor nudges it.
 

@@ -79,13 +79,13 @@ func (h *hosted) agentState(running bool) {
 	switch {
 	case h.turnLive:
 	case running && !h.ownTurn:
-		h.ownTurn = true
-		h.turnEnd = make(chan struct{})
-		h.activityPhase = "working"
-		h.activityTools = map[string]string{}
-		h.rowState, h.rowReason = "working", ""
+		h.openOwnTurnLocked()
 		started = true
 	case !running:
+		if h.trailing != nil {
+			h.trailing.Stop()
+			h.trailing = nil
+		}
 		if h.ownTurn {
 			h.endOwnTurnLocked("")
 			ended = true
@@ -114,6 +114,53 @@ func (h *hosted) agentState(running bool) {
 	if !running && workspaces != nil {
 		workspaces.signal()
 	}
+}
+
+// openOwnTurnLocked opens a turn the agent started itself. Caller holds mu,
+// and publishes the row after unlocking.
+func (h *hosted) openOwnTurnLocked() {
+	h.ownTurn = true
+	h.turnEnd = make(chan struct{})
+	h.activityPhase = "working"
+	h.activityTools = map[string]string{}
+	h.rowState, h.rowReason = "working", ""
+}
+
+// trailingGrace is how long the agent may go on saying running after
+// Wash's turn ends before that counts as a turn of its own.
+var trailingGrace = 5 * time.Second
+
+// trailingRunLocked arms a check when Wash's turn ends while the agent
+// still says it is running. Claude Code reports running for Wash's own
+// prompts and idle a moment after the answer, and a prompt in that gap
+// waits for the idle. If the idle never comes, nothing could send again:
+// the member looked idle (busy() is false), an interrupt found "no turn
+// running", and every claim was refused, so queued mail sat for hours
+// (Redoubt WASH-R25, NVL WASH-005). After trailingGrace the run becomes the
+// agent's own turn: shown as working, counted by the supervisor, and ended
+// by an interrupt. Caller holds mu.
+func (h *hosted) trailingRunLocked() {
+	if !h.agentRunning || h.turnLive || h.ownTurn {
+		return
+	}
+	if h.trailing != nil {
+		h.trailing.Stop()
+	}
+	grace := trailingGrace
+	h.trailing = time.AfterFunc(grace, func() {
+		h.mu.Lock()
+		stuck := h.agentRunning && !h.turnLive && !h.ownTurn
+		if stuck {
+			h.openOwnTurnLocked()
+		}
+		h.mu.Unlock()
+		if !stuck {
+			return
+		}
+		h.publishRow()
+		log.Printf("agentd: acp agent still running key=%s %s after Wash's turn; counted as its own turn", h.key, grace)
+		h.journal("agent.turn", "turn started by the agent (it still reported running "+grace.String()+" after Wash's turn ended)")
+	})
 }
 
 // endOwnTurnLocked closes the agent's own turn. Caller holds mu, and

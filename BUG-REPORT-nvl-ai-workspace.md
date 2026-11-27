@@ -234,8 +234,9 @@ delivered view (inbox or workspace state). Repeat at around 500 and 1900 bytes.
 
 ## WASH-005 — Instructions to an idle member on a completed assignment never wake it
 
-Date: 2026-09-28. Instance 2. Wash 0.16.0. Status: **observed once, clear
-symptoms**; the cause (by design or a defect) is not established.
+Date: 2026-09-28. Instance 2. Wash 0.16.0. Status: **fixed 2026-11-27**, with
+Redoubt WASH-R25. A missing `idle` after Wash's turn refused every claim; the run
+now becomes the agent's own turn after 5 s (`agent_turn.go` trailingRunLocked).
 Impact: low-medium. A follow-up sat undelivered for about 9 minutes. The
 supervisor then reported the member as possibly stuck, which it was not.
 
