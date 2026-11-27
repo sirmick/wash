@@ -246,7 +246,10 @@ descendant.
 
 `plan_set` upserts by id: omitted fields stay, `null` deletes (refused while the node has
 open assignments, children, members, or is needed). A node may carry `expected_revision`;
-an automatic state change on one node does not invalidate an edit to another. `from`
+an automatic state change on one node does not invalidate an edit to another. A new
+`title` on a node that is `reported` or `done` is refused as an id used again for new
+work, unless the node carries `update:true` or `expected_revision` (2026-11-27: P6-14
+was rewritten in place by an upsert meant for new work). `from`
 loads a plan file (`[[node]]` tables), replacing the plan while no work is open. Only the
 orchestrator changes started nodes; the Architect (`role:"architect"`) may add and edit
 nodes that are `todo` with nothing open, and leave them `todo`.

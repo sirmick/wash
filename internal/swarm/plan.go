@@ -48,6 +48,9 @@ type NodePatch struct {
 	Body     *string   `json:"body,omitempty"`
 	State    *string   `json:"state,omitempty"`
 	Expected *int64    `json:"expected_revision,omitempty"`
+	// Update says the caller means the existing node: a new title on a
+	// node that is reported or done needs it, or expected_revision.
+	Update bool `json:"update,omitempty"`
 }
 
 // PlanStates are the states Wash itself sets or reads.
@@ -281,6 +284,12 @@ func ApplyPlan(w *Workspace, m *Member, patches map[string]*NodePatch) error {
 			i := slices.IndexFunc(w.Plan, func(x Node) bool { return x.ID == id })
 			w.Plan = slices.Delete(w.Plan, i, i+1)
 			continue
+		}
+		// A new title on finished work is usually an id used again for new
+		// work: the upsert silently rewrote what had been reported or done
+		// (switch-fw, P6-14, November 2026). Saying so is enough.
+		if n != nil && (n.State == "done" || n.State == "reported") && p.Title != nil && *p.Title != n.Title && !p.Update && p.Expected == nil {
+			return fmt.Errorf("node %s is %s as %q; a new title would rewrite it. Use a new id for new work, or give update:true (or expected_revision %d) to retitle it", id, n.State, n.Title, n.Revision)
 		}
 		if n == nil {
 			w.Plan = append(w.Plan, Node{ID: id, State: "todo"})

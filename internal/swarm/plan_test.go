@@ -269,3 +269,36 @@ func TestOverridesRecordOnceAndUnenforcedReviewsSaySo(t *testing.T) {
 		t.Fatalf("trailers:\n%s", got.Trailers)
 	}
 }
+
+// An id used again for new work used to rewrite a finished node in place
+// (switch-fw P6-14). A new title on reported or done work is refused unless
+// the caller says it means that node; state-only and same-title edits pass.
+func TestNewTitleOnFinishedNodeIsRefusedAsAReusedID(t *testing.T) {
+	s, _ := planStore(t)
+	if err := setPlan(s, "lead", map[string]*NodePatch{"P14": {Title: str("Old work"), State: str("done")}}); err != nil {
+		t.Fatal(err)
+	}
+	err := setPlan(s, "lead", map[string]*NodePatch{"P14": {Title: str("New work")}})
+	if err == nil || !strings.Contains(err.Error(), "new id") {
+		t.Fatalf("reused id over done work = %v, want a refusal naming a new id", err)
+	}
+	if n := PlanNode(s.View("lead"), "P14"); n.Title != "Old work" {
+		t.Fatalf("title changed anyway: %q", n.Title)
+	}
+	if err := setPlan(s, "lead", map[string]*NodePatch{"P14": {Title: str("Old work"), Body: str("note")}}); err != nil {
+		t.Fatalf("same title refused: %v", err)
+	}
+	if err := setPlan(s, "lead", map[string]*NodePatch{"P14": {Title: str("Renamed"), Update: true}}); err != nil {
+		t.Fatalf("update:true refused: %v", err)
+	}
+	rev := PlanNode(s.View("lead"), "P14").Revision
+	if err := setPlan(s, "lead", map[string]*NodePatch{"P14": {Title: str("Again"), Expected: &rev}}); err != nil {
+		t.Fatalf("expected_revision refused: %v", err)
+	}
+	if err := setPlan(s, "lead", map[string]*NodePatch{"T1": {Title: str("Todo")}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := setPlan(s, "lead", map[string]*NodePatch{"T1": {Title: str("Todo, renamed")}}); err != nil {
+		t.Fatalf("retitle of unstarted node refused: %v", err)
+	}
+}
