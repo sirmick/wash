@@ -164,11 +164,11 @@ type hosted struct {
 	agentRunning bool
 	ownTurn      bool
 	// trailing is a check armed when Wash's turn ends while the agent
-	// still says running (trailingRun).
-	trailing *time.Timer
-	turnEnd  chan struct{}
-	turnAbort    context.CancelFunc
-	turnMail     []string
+	// still says running (trailingRunLocked).
+	trailing  *time.Timer
+	turnEnd   chan struct{}
+	turnAbort context.CancelFunc
+	turnMail  []string
 	// interrupted marks a cancel the orchestrator asked for: the turn ends
 	// as a normal one and the member stays available, rather than being
 	// paused like a turn the human stopped. abandoned marks a turn Wash
