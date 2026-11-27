@@ -11,6 +11,7 @@ package agentd
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -99,27 +100,40 @@ func refreshGitAfterTool(cwd string) {
 	go resolveGit(cwd)
 }
 
+// gitCommand runs git in dir the way Wash must in a checkout an agent
+// controls. The repository's own config is the agent's to write, and some
+// of it runs programs: core.fsmonitor is executed by status, so it is
+// switched off, and hooks are pointed nowhere. --no-optional-locks keeps
+// status from refreshing the index, which takes index.lock and could make
+// the member's own git commit fail while this sweep runs.
+func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	base := []string{"--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", dir}
+	cmd := exec.CommandContext(ctx, "git", append(base, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
+	return cmd
+}
+
 // lookupGit runs the two git commands. Anything unexpected — not a repo,
 // no git installed, a timeout — yields the zero value, which renders as
 // "no branch shown" rather than an error in the sidebar.
 func lookupGit(cwd string) gitInfo {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", cwd, "rev-parse", "--abbrev-ref", "HEAD").Output()
+	out, err := gitCommand(ctx, cwd, "rev-parse", "--abbrev-ref", "HEAD").Output()
 	if err != nil {
 		return gitInfo{at: time.Now()}
 	}
 	branch := strings.TrimSpace(string(out))
 	if branch == "HEAD" {
 		// Detached: show the short sha instead of a useless "HEAD".
-		if sha, err := exec.CommandContext(ctx, "git", "-C", cwd, "rev-parse", "--short", "HEAD").Output(); err == nil {
+		if sha, err := gitCommand(ctx, cwd, "rev-parse", "--short", "HEAD").Output(); err == nil {
 			branch = strings.TrimSpace(string(sha))
 		}
 	}
 	info := gitInfo{branch: branch, at: time.Now()}
 	// --porcelain is emptiness-as-cleanliness; we only need the bit, so
 	// cap the read implicitly by asking for the summary form.
-	if st, err := exec.CommandContext(ctx, "git", "-C", cwd, "status", "--porcelain", "--untracked-files=no").Output(); err == nil {
+	if st, err := gitCommand(ctx, cwd, "status", "--porcelain", "--untracked-files=no").Output(); err == nil {
 		info.dirty = len(strings.TrimSpace(string(st))) > 0
 	}
 	return info

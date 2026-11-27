@@ -7,7 +7,6 @@ package agentd
 
 import (
 	"context"
-	"os/exec"
 	"regexp"
 	"strings"
 	"sync"
@@ -42,7 +41,7 @@ func repoWebURL(root string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
 	url := ""
-	if out, err := exec.CommandContext(ctx, "git", "-C", root, "remote", "get-url", "origin").Output(); err == nil {
+	if out, err := gitCommand(ctx, root, "remote", "get-url", "origin").Output(); err == nil {
 		url = webURLFromRemote(strings.TrimSpace(string(out)))
 	}
 	repoURLMu.Lock()
