@@ -272,6 +272,9 @@ type Workspace struct {
 	Archive string `json:"archive,omitempty"`
 	// Nudged are the lifecycle nudges already sent, so each goes once.
 	Nudged      []string     `json:"nudged,omitempty"`
+	// Verdicts are reviewers' verdicts as stated, latest last; acceptance
+	// cites each reviewer's newest on the node.
+	Verdicts []Verdict `json:"verdicts,omitempty"`
 	Members     []Member     `json:"members"`
 	Assignments []Assignment `json:"assignments"`
 	Messages    []Message    `json:"messages"`

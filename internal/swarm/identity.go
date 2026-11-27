@@ -1,6 +1,11 @@
 package swarm
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
 
 // Identity is the state of a member's checkout when it reported: read by
 // Wash from git, never taken from the member's text. A result's claims are
@@ -66,4 +71,50 @@ func (s *Store) StampIdentity(session, assignment string, id Identity) error {
 		}
 		return fmt.Errorf("unknown assignment %s", assignment)
 	})
+}
+
+// Verdict is a reviewer's verdict on a node, as it stated it, with the
+// checkout it reviewed. A reviewer that renewed its verdict by message was
+// still cited at its old one, since acceptance read the first line of its
+// latest result (Redoubt, WASH-R23); a verdict is now its own record, and
+// the newest per reviewer and node is the one that counts.
+type Verdict struct {
+	Member   string    `json:"member_id"`
+	Node     string    `json:"node"`
+	Text     string    `json:"text"`
+	Identity *Identity `json:"identity,omitempty"`
+	At       int64     `json:"at"`
+}
+
+// SetVerdict records m's verdict on node (m's own when empty).
+func SetVerdict(w *Workspace, m *Member, node, text string, id *Identity) error {
+	if m.Role != "reviewer" {
+		return errors.New("a verdict is a reviewer's")
+	}
+	if node == "" {
+		node = m.Node
+	}
+	if PlanNode(w, node) == nil {
+		return fmt.Errorf("a verdict is on a plan node: %q is not one", node)
+	}
+	if !ValidText(text, 200) || strings.ContainsAny(text, "\n\r") {
+		return errors.New("a verdict is one line of at most 200 bytes, e.g. \"OK\" or \"BLOCK: the bounds check in cfg_load\"")
+	}
+	v := Verdict{Member: m.ID, Node: node, Text: strings.TrimSpace(text), At: time.Now().UnixMilli()}
+	if id != nil {
+		c := *id
+		v.Identity = &c
+	}
+	w.Verdicts = append(w.Verdicts, v)
+	return nil
+}
+
+// LatestVerdict is r's newest verdict on node or anything inside it.
+func LatestVerdict(w *Workspace, member, node string) *Verdict {
+	for i := len(w.Verdicts) - 1; i >= 0; i-- {
+		if v := &w.Verdicts[i]; v.Member == member && Within(w, v.Node, node) {
+			return v
+		}
+	}
+	return nil
 }

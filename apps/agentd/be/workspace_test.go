@@ -1198,3 +1198,41 @@ func TestResultAndHandoffCarryTheCheckoutReadFromGit(t *testing.T) {
 		t.Fatalf("handoff = %q", text)
 	}
 }
+
+// A reviewer's verdict given with its result, or renewed later by
+// member_update verdict, is recorded with the checkout it reviewed.
+func TestVerdictWithResultAndRenewed(t *testing.T) {
+	s, err := swarm.Open(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if _, err := s.Setup("lead", "claude", root, "Team", root); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Mutate("lead", true, func(w *swarm.Workspace, _ *swarm.Member) error {
+		w.Plan = []swarm.Node{{ID: "K5", Title: "Timer", State: "todo", Revision: 1}}
+		w.Members = append(w.Members, swarm.Member{ID: "red", Key: "K5-red", Role: "reviewer", Session: "red-s", State: "available", Lifetime: "resident", Node: "K5", Cwd: root})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Assign("lead", "red", "", "", "Review", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws := &workspaceService{store: s}
+	call := func(args map[string]any) {
+		t.Helper()
+		raw, _ := json.Marshal(args)
+		if _, err := ws.call(context.Background(), &hosted{sessionID: "red-s"}, workspacemcp.Call{Name: "member_update", Arguments: raw}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call(map[string]any{"assignment_results": []any{map[string]any{"action": "complete", "id": a.ID, "body": "Two findings.", "verdict": "BLOCK: bounds"}}})
+	call(map[string]any{"verdict": map[string]any{"text": "OK after the fix"}})
+	vs := s.View("lead").Verdicts
+	if len(vs) != 2 || vs[0].Text != "BLOCK: bounds" || vs[1].Text != "OK after the fix" || vs[1].Node != "K5" || vs[1].Identity == nil || vs[1].Identity.Dir != root {
+		t.Fatalf("verdicts = %+v", vs)
+	}
+}

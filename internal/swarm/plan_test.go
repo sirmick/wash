@@ -302,3 +302,44 @@ func TestNewTitleOnFinishedNodeIsRefusedAsAReusedID(t *testing.T) {
 		t.Fatalf("retitle of unstarted node refused: %v", err)
 	}
 }
+
+// A reviewer's renewed verdict replaces the one it renews at acceptance,
+// with the checkout it reviewed; a result's first line is the fallback
+// (Redoubt WASH-R23: the trailer kept a round-4 BLOCK after an OK by message).
+func TestAcceptCitesTheNewestStatedVerdict(t *testing.T) {
+	s, lead := planStore(t)
+	seed(t, s)
+	a, err := s.Assign("lead", "red", "A", "test", "Review A", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Complete("red-s", a.ID, "BLOCK: off-by-one in the loop\nDetails…", false); err != nil {
+		t.Fatal(err)
+	}
+	accept := func() string {
+		var out Accepted
+		if err := s.Mutate("lead", true, func(w *Workspace, m *Member) error {
+			var e error
+			out, e = Accept(w, m, "A", nil)
+			return e
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return out.Trailers
+	}
+	if tr := accept(); !strings.Contains(tr, "Reviewed-by: Red team: BLOCK: off-by-one") {
+		t.Fatalf("fallback trailer = %q", tr)
+	}
+	if err := s.Mutate("red-s", false, func(w *Workspace, m *Member) error {
+		return SetVerdict(w, m, "A", "OK, fixed in round 5", &Identity{Commit: "0123456789abcdef", Branch: "wp-a"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if tr := accept(); !strings.Contains(tr, "Reviewed-by: Red team: OK, fixed in round 5 (reviewed wp-a at 0123456789ab, clean)") || strings.Contains(tr, "BLOCK") {
+		t.Fatalf("renewed trailer = %q", tr)
+	}
+	if err := s.Mutate("impl-s", false, func(w *Workspace, m *Member) error { return SetVerdict(w, m, "A", "OK", nil) }); err == nil {
+		t.Fatal("an implementer gave a verdict")
+	}
+	_ = lead
+}

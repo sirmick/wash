@@ -284,8 +284,11 @@ Gates: go test ./... 0
 Reviewed-by: Red team: OK, no findings
 ```
 
-`Reviewed-by` is each reviewer's first result line on the node (or inside it), followed by
-`[enforcement unverified]` when the reviewer was launched with `enforcement:"unverified"`.
+`Reviewed-by` is each reviewer's newest stated verdict on the node (or inside it), with the
+checkout it reviewed; failing that, the first line of its latest result. A reviewer states
+a verdict as `verdict` on its complete, or renews it later with `member_update {verdict:
+{node, text}}` (2026-11-27, WASH-R23). `[enforcement unverified]` follows when the reviewer
+was launched with `enforcement:"unverified"`.
 Wash never runs git.
 
 Nudges reach the orchestrator once each: every node in a milestone is done; a done

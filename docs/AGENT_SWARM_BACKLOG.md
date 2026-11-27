@@ -142,10 +142,6 @@ there; this list is the backlog, those files are the evidence.
   versions Wash verified it on". Either verify the newer versions
   (`reviewerVerifiedVersions`, `workspace_capability.go`) or have the receipt
   say the member cannot report and refuse `capability` there.
-- **`plan_accept` trailers take recorded results, not renewed verdicts
-  (M, design).** Redoubt WASH-R23: a reviewer that renews its verdict by
-  message still appears with its round-4 BLOCK. A verdict field on
-  `member_update`, or the newest verdict message on the node.
 - **Ending a member leaves its assignment open (S–M).** Redoubt WASH-R28:
   `handoff_from` should transfer the predecessor's open assignment, or `end`
   should close it as superseded; until then `plan_accept` refuses the node.

@@ -528,6 +528,14 @@ func Accept(w *Workspace, m *Member, id string, gates []Gate) (Accepted, error) 
 		if len(line) > 120 {
 			line = strings.ToValidUTF8(line[:120], "") + "…"
 		}
+		// A stated verdict wins over the result's first line, and the
+		// newest wins: a renewed verdict replaces the one it renews.
+		if v := LatestVerdict(w, r.ID, id); v != nil {
+			line = v.Text
+			if v.Identity != nil && v.Identity.Commit != "" {
+				line += " (reviewed " + v.Identity.Short() + ")"
+			}
+		}
 		// A review whose read-only restriction the adapter did not enforce
 		// (or enforced unverified) says so where the review is cited, so
 		// the merge record shows which verdicts rest on enforcement and

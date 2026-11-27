@@ -1714,6 +1714,21 @@ export interface UsageRow {
   size: number;
 }
 
+/**
+ * Verdict is a reviewer's verdict on a node, as it stated it, with the
+ * checkout it reviewed. A reviewer that renewed its verdict by message was
+ * still cited at its old one, since acceptance read the first line of its
+ * latest result (Redoubt, WASH-R23); a verdict is now its own record, and
+ * the newest per reviewer and node is the one that counts.
+ */
+export interface Verdict {
+  member_id: string;
+  node: string;
+  text: string;
+  identity?: Identity;
+  at: number;
+}
+
 export interface Workspace {
   /**
    * QAAuthors names the authors of threads read back from an earlier
@@ -1797,6 +1812,11 @@ export interface Workspace {
   archive?: string;
   /** Nudged are the lifecycle nudges already sent, so each goes once. */
   nudged?: string[];
+  /**
+   * Verdicts are reviewers' verdicts as stated, latest last; acceptance
+   * cites each reviewer's newest on the node.
+   */
+  verdicts?: Verdict[];
   members: Member[] | null;
   assignments: Assignment[] | null;
   messages: Message[] | null;

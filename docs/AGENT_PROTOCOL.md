@@ -1288,6 +1288,18 @@ UsageRow is one row's counters.
 | `used` | `number` |  |
 | `size` | `number` |  |
 
+#### Verdict
+
+Verdict is a reviewer's verdict on a node, as it stated it, with the checkout it reviewed.
+
+| Field | Type | |
+|---|---|---|
+| `member_id` | `string` |  |
+| `node` | `string` |  |
+| `text` | `string` |  |
+| `identity?` | `Identity` |  |
+| `at` | `number` |  |
+
 #### Workspace
 
 | Field | Type | |
@@ -1317,6 +1329,7 @@ UsageRow is one row's counters.
 | `digest?` | `string` | Digest holds the orchestrator's routine mail (progress, notes, lifecycle) for this long, or until something that needs it arrives (a result, a question, an answer, an owner's decision), and delivers it in one turn. "" delivers as it comes. With twenty members every progress report was a turn of the owner's own session (Redoubt, R11). |
 | `archive?` | `string` | Archive is the file an ended workspace's full record moved to; set, this entry is a stub (archive.go). |
 | `nudged?` | `string[]` | Nudged are the lifecycle nudges already sent, so each goes once. |
+| `verdicts?` | `Verdict[]` | Verdicts are reviewers' verdicts as stated, latest last; acceptance cites each reviewer's newest on the node. |
 | `members` | `Member[] \| null` |  |
 | `assignments` | `Assignment[] \| null` |  |
 | `messages` | `Message[] \| null` |  |

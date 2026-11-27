@@ -28,6 +28,9 @@ type assignmentChange struct {
 	// these members: a reviewer's findings reach the implementer they concern
 	// without the orchestrator retyping them into the fix assignment.
 	CC []string `json:"cc,omitempty"`
+	// Verdict is a reviewer's one-line verdict with a complete: recorded
+	// beside the result, with the checkout reviewed, and cited at accept.
+	Verdict string `json:"verdict,omitempty"`
 }
 type messageChange struct {
 	Recipient  string          `json:"recipient"`
@@ -118,6 +121,19 @@ func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange, ide
 			}
 			if ident != nil {
 				if err := s.StampIdentity(h.sessionID, u.ID, *ident); err != nil {
+					return fail(i, err)
+				}
+			}
+			if u.Verdict != "" {
+				if err := s.Mutate(h.sessionID, false, func(w *swarm.Workspace, m *swarm.Member) error {
+					node := ""
+					for _, a := range w.Assignments {
+						if a.ID == u.ID {
+							node = a.Node
+						}
+					}
+					return swarm.SetVerdict(w, m, node, u.Verdict, ident)
+				}); err != nil {
 					return fail(i, err)
 				}
 			}
@@ -358,7 +374,13 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 				Until  []string `json:"until_assignments,omitempty"`
 			} `json:"waiting,omitempty"`
 			Results []assignmentChange `json:"assignment_results,omitempty"`
-			QA      []swarm.QAUpdate   `json:"qa_updates,omitempty"`
+			// Verdict states or renews a reviewer's verdict on a node
+			// without a new result.
+			Verdict *struct {
+				Node string `json:"node,omitempty"`
+				Text string `json:"text"`
+			} `json:"verdict,omitempty"`
+			QA []swarm.QAUpdate `json:"qa_updates,omitempty"`
 			Request string             `json:"request_id,omitempty"`
 		}
 		if err := decodeWorkspace(c.Arguments, &p); err != nil {
@@ -413,6 +435,10 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 			return nil, err
 		}
 		ident := reportIdentity(ws.store, h, p.Results)
+		if ident == nil && p.Verdict != nil {
+			id := readIdentity(reportDir(ws.store, h))
+			ident = &id
+		}
 		return ws.store.Transaction(h.sessionID, c.Name, p.Request, c.Arguments, false, func(s *swarm.Store) (any, error) {
 			// A reporting call cannot create an assignment as a side effect.
 			for _, u := range p.Results {
@@ -426,6 +452,11 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 			}
 			qas := []swarm.QAThread{}
 			err = s.Mutate(h.sessionID, false, func(w *swarm.Workspace, m *swarm.Member) error {
+				if p.Verdict != nil {
+					if err := swarm.SetVerdict(w, m, p.Verdict.Node, p.Verdict.Text, ident); err != nil {
+						return err
+					}
+				}
 				if p.Status != nil {
 					if len(*p.Status) > 500 {
 						return errors.New("status too long")
