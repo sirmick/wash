@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -1034,5 +1035,63 @@ func TestAnIdleLoopPassCopiesNoState(t *testing.T) {
 	pass()
 	if n := swarm.Clones() - before; n != 0 {
 		t.Fatalf("an idle loop pass made %d deep copies of the state", n)
+	}
+}
+
+// A verdict longer than the report limit used to be refused, and the
+// reviewer trimmed and resent it, losing what it cut. Now the whole text
+// goes to a file under .wash/local/results and the result carries its
+// first line and the path; the copy cc'd to the implementer is the same.
+func TestLongResultSpillsToAFile(t *testing.T) {
+	s, err := swarm.Open(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if _, err := s.Setup("lead", "claude", root, "Team", root); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Mutate("lead", true, func(w *swarm.Workspace, _ *swarm.Member) error {
+		w.Plan = []swarm.Node{{ID: "K5", Title: "Timer", State: "todo", Revision: 1}}
+		w.Members = append(w.Members,
+			swarm.Member{ID: "red", Key: "K5-red", Session: "red-s", State: "available", Lifetime: "resident", Node: "K5"},
+			swarm.Member{ID: "impl", Key: "K5-implementer", Session: "impl-s", State: "available", Lifetime: "resident", Node: "K5"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Assign("lead", "red", "", "", "Review", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := "BLOCK: two must-fix findings\n\n" + strings.Repeat("finding detail line\n", 200)
+	ws := &workspaceService{store: s}
+	raw, _ := json.Marshal(map[string]any{"assignment_results": []any{map[string]any{"action": "complete", "id": a.ID, "body": long, "cc": []string{"K5-implementer"}}}})
+	if _, err := ws.call(context.Background(), &hosted{sessionID: "red-s"}, workspacemcp.Call{Name: "member_update", Arguments: raw}); err != nil {
+		t.Fatalf("long result refused: %v", err)
+	}
+	var result string
+	for _, m := range s.View("lead").Messages {
+		if m.Type == "result" {
+			result = m.Body
+		}
+	}
+	if !strings.HasPrefix(result, "BLOCK: two must-fix findings") || !strings.Contains(result, ".wash/local/results/result-"+a.ID+".md") || len(result) > swarm.ReportLimit {
+		t.Fatalf("result = %q", result)
+	}
+	saved, err := os.ReadFile(filepath.Join(root, ".wash", "local", "results", "result-"+a.ID+".md"))
+	if err != nil || strings.TrimSpace(string(saved)) != strings.TrimSpace(long) {
+		t.Fatalf("saved %d bytes, err %v", len(saved), err)
+	}
+
+	// A member's long report to the orchestrator spills the same way.
+	lead := s.View("lead").Lead
+	raw, _ = json.Marshal(map[string]any{"messages": []any{map[string]any{"recipient": lead, "type": "progress", "body": long}}})
+	if _, err := ws.call(context.Background(), &hosted{sessionID: "impl-s"}, workspacemcp.Call{Name: "message_send", Arguments: raw}); err != nil {
+		t.Fatalf("long report refused: %v", err)
+	}
+	msgs := s.View("lead").Messages
+	if last := msgs[len(msgs)-1]; last.Sender != "impl" || !strings.Contains(last.Body, ".wash/local/results/report-impl-") || len(last.Body) > swarm.ReportLimit {
+		t.Fatalf("report = %+v", last)
 	}
 }

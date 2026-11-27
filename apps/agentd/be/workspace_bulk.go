@@ -881,11 +881,11 @@ func handoffPath(root, member string) string {
 	return filepath.Join(root, ".wash", "local", "handoffs", member+".md")
 }
 
-// writeHandoff keeps a member's handoff for the member that replaces it.
-// .wash/local ignores itself, so nothing in it reaches git.
-func writeHandoff(root, member, text string) (string, error) {
+// localDir makes .wash/local/<sub> under root. .wash/local ignores itself,
+// so nothing in it reaches git.
+func localDir(root, sub string) (string, error) {
 	local := filepath.Join(root, ".wash", "local")
-	if err := os.MkdirAll(filepath.Join(local, "handoffs"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(local, sub), 0o755); err != nil {
 		return "", err
 	}
 	ignore := filepath.Join(local, ".gitignore")
@@ -894,6 +894,49 @@ func writeHandoff(root, member, text string) (string, error) {
 			return "", err
 		}
 	}
+	return filepath.Join(local, sub), nil
+}
+
+// writeHandoff keeps a member's handoff for the member that replaces it.
+func writeHandoff(root, member, text string) (string, error) {
+	if _, err := localDir(root, "handoffs"); err != nil {
+		return "", err
+	}
 	path := handoffPath(root, member)
 	return path, os.WriteFile(path, []byte(strings.TrimSpace(text)+"\n"), 0o644)
+}
+
+// spillReport keeps a result or report to the orchestrator within
+// swarm.ReportLimit by writing the whole text to .wash/local/results/<name>.md
+// and sending its first line and the path instead. The limit is right (the
+// receiver re-reads every report on every later turn), but refusing a long
+// verdict made the reviewer trim and resend it, and what it cut was lost
+// (switch-fw, November 2026). Text within the limit comes back unchanged.
+func spillReport(root, name, body string) (string, error) {
+	if len(body) <= swarm.ReportLimit || root == "" {
+		return body, nil
+	}
+	dir, err := localDir(root, "results")
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, name+".md")
+	if err := os.WriteFile(path, []byte(strings.TrimSpace(body)+"\n"), 0o644); err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		rel = path
+	}
+	head := ""
+	for _, line := range strings.Split(body, "\n") {
+		if strings.TrimSpace(line) != "" {
+			head = strings.TrimSpace(line)
+			break
+		}
+	}
+	if len(head) > 600 {
+		head = strings.ToValidUTF8(head[:600], "") + "…"
+	}
+	return fmt.Sprintf("%s\n\n[%d bytes in full: %s]", head, len(body), rel), nil
 }

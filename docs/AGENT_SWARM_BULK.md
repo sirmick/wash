@@ -14,7 +14,9 @@ API 3 removed `inbox_ack` and `member_update.acknowledge`: a message is delivere
 turn carrying it ends cleanly, so acknowledging was an extra full-context request per wake-up.
 Results, and a member's messages to the orchestrator, are summaries of at most 2000 bytes
 (`swarm.ReportLimit`): they are re-read on every later turn of the receiver, so detail goes
-in the QA thread or a file.
+in the QA thread or a file. Since 2026-11-27 a longer one is not refused: Wash saves the
+whole text to `.wash/local/results/` and delivers its first line and the path (a refused
+verdict had been trimmed and resent, losing what was cut).
 
 API 3.1 adds plan-mode control. `member_control` `configure` (orchestrator only) changes a live
 member's adapter settings, e.g. `configs:{"mode":"default"}` once its plan is approved; the change

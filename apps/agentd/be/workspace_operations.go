@@ -93,6 +93,13 @@ func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange) ([]
 			if len(u.CC) > 8 {
 				return fail(i, errors.New("cc: at most 8 members"))
 			}
+			if w := s.View(h.sessionID); w != nil {
+				body, err := spillReport(w.Root, "result-"+u.ID, u.Body)
+				if err != nil {
+					return fail(i, fmt.Errorf("writing the long result to a file: %w", err))
+				}
+				u.Body = body
+			}
 			if err := s.Complete(h.sessionID, u.ID, u.Body, u.Action == "fail"); err != nil {
 				return fail(i, err)
 			}
@@ -574,6 +581,15 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 				}
 				if (msg.Thread != "" || msg.QA != nil) && len(msg.Body) > swarm.ReportLimit {
 					return nil, fmt.Errorf("a message on a QA thread is at most %d bytes (got %d): put the detail in a file and give its path", swarm.ReportLimit, len(msg.Body))
+				}
+				if w := s.View(h.sessionID); w != nil && msg.Thread == "" && msg.QA == nil {
+					if self, target := workspaceMember(w, h.sessionID), swarm.GetMember(w, msg.Recipient); self != nil && target != nil && target.ID == w.Lead && self.ID != w.Lead {
+						body, err := spillReport(w.Root, fmt.Sprintf("report-%s-%d", self.ID, time.Now().UnixMilli()), msg.Body)
+						if err != nil {
+							return nil, fmt.Errorf("writing the long report to a file: %w", err)
+						}
+						msg.Body = body
+					}
 				}
 				err := s.Mutate(h.sessionID, false, func(w *swarm.Workspace, m *swarm.Member) error {
 					target := swarm.GetMember(w, msg.Recipient)
