@@ -145,6 +145,8 @@ type Assignment struct {
 	Text   string `json:"text"`
 	State  string `json:"state"`
 	Result string `json:"result,omitempty"`
+	// Identity is the assignee's checkout when it reported the result.
+	Identity *Identity `json:"identity,omitempty"`
 }
 type Message struct {
 	Thread     string `json:"thread_id,omitempty"`
@@ -181,6 +183,8 @@ type Message struct {
 	// answers on its decision_response.
 	Questions *QuestionSet              `json:"questions,omitempty"`
 	Answers   map[string]QuestionAnswer `json:"answers,omitempty"`
+	// Identity is on a result: the sender's checkout when it reported.
+	Identity *Identity `json:"identity,omitempty"`
 }
 
 // Settle moves a message to a terminal delivery state and stamps when.

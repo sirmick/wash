@@ -54,7 +54,20 @@ func resolveMember(s *swarm.Store, session, id string) (string, error) {
 	}
 	return m.ID, nil
 }
-func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange) ([]any, error) {
+// reportIdentity reads the caller's checkout when updates report a result,
+// outside the store's lock (git can take seconds on a large tree); nil
+// when nothing in updates reports.
+func reportIdentity(s *swarm.Store, h *hosted, updates []assignmentChange) *swarm.Identity {
+	for _, u := range updates {
+		if u.Action == "complete" || u.Action == "fail" {
+			id := readIdentity(reportDir(s, h))
+			return &id
+		}
+	}
+	return nil
+}
+
+func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange, ident *swarm.Identity) ([]any, error) {
 	if len(updates) > 100 {
 		return nil, errors.New("maximum 100 assignment changes")
 	}
@@ -103,6 +116,11 @@ func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange) ([]
 			if err := s.Complete(h.sessionID, u.ID, u.Body, u.Action == "fail"); err != nil {
 				return fail(i, err)
 			}
+			if ident != nil {
+				if err := s.StampIdentity(h.sessionID, u.ID, *ident); err != nil {
+					return fail(i, err)
+				}
+			}
 			for _, ref := range u.CC {
 				member, err := resolveMember(s, h.sessionID, ref)
 				if err != nil {
@@ -119,6 +137,17 @@ func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange) ([]
 	}
 	return results, nil
 }
+// reportDir is the checkout a member's report is about: its own working
+// directory as the workspace launched it, or its session's.
+func reportDir(s *swarm.Store, h *hosted) string {
+	if w := s.View(h.sessionID); w != nil {
+		if m := workspaceMember(w, h.sessionID); m != nil && m.Cwd != "" {
+			return m.Cwd
+		}
+	}
+	return h.cwd
+}
+
 func (ws *workspaceService) call(ctx context.Context, h *hosted, c workspacemcp.Call) (any, error) {
 	seen := map[string]bool{}
 	if ws.store == nil {
@@ -352,7 +381,13 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 			if !swarm.ValidText(*p.Handoff, 32768) {
 				return nil, errors.New("a handoff is 1–32768 bytes")
 			}
-			path, err := writeHandoff(w.Root, memberRef(*self), *p.Handoff)
+			at := readIdentity(reportDir(ws.store, h))
+			text := "Wash, at this handoff: " + at.Short()
+			if at.Unavailable == "" {
+				text += " (commit " + at.Commit + ", tree " + at.Tree + ")"
+			}
+			text += "; directory " + at.Dir + ". Read from git by Wash; the notes below are the member's own.\n\n---\n\n" + strings.TrimSpace(*p.Handoff)
+			path, err := writeHandoff(w.Root, memberRef(*self), text)
 			if err != nil {
 				return nil, fmt.Errorf("handoff not written: %w", err)
 			}
@@ -377,6 +412,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 		if err := ws.unarchiveQA(h.sessionID, reopen); err != nil {
 			return nil, err
 		}
+		ident := reportIdentity(ws.store, h, p.Results)
 		return ws.store.Transaction(h.sessionID, c.Name, p.Request, c.Arguments, false, func(s *swarm.Store) (any, error) {
 			// A reporting call cannot create an assignment as a side effect.
 			for _, u := range p.Results {
@@ -384,7 +420,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 					return nil, errors.New("assignment_results only accepts complete/fail; create assignments with assignment_update")
 				}
 			}
-			results, err := applyAssignments(s, h, p.Results)
+			results, err := applyAssignments(s, h, p.Results, ident)
 			if err != nil {
 				return nil, err
 			}
@@ -517,8 +553,9 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 		if len(p.Updates) == 0 {
 			return nil, errors.New("updates required")
 		}
+		ident := reportIdentity(ws.store, h, p.Updates)
 		return ws.store.Transaction(h.sessionID, c.Name, p.Request, c.Arguments, false, func(s *swarm.Store) (any, error) {
-			results, err := applyAssignments(s, h, p.Updates)
+			results, err := applyAssignments(s, h, p.Updates, ident)
 			if err != nil || p.Wait == nil {
 				return results, err
 			}

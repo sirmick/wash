@@ -487,6 +487,8 @@ export interface Assignment {
   text: string;
   state: string;
   result?: string;
+  /** Identity is the assignee's checkout when it reported the result. */
+  identity?: Identity;
 }
 
 /**
@@ -714,6 +716,32 @@ export interface HistoryPruned {
   deleted: number;
 }
 
+/**
+ * Identity is the state of a member's checkout when it reported: read by
+ * Wash from git, never taken from the member's text. A result's claims are
+ * about some code; this says which. Hashes typed from memory, verification
+ * on the wrong tree and stale snapshots were the switch-fw run's commonest
+ * bookkeeping failures (November 2026).
+ */
+export interface Identity {
+  dir: string;
+  branch?: string;
+  commit?: string;
+  tree?: string;
+  /**
+   * Dirty is uncommitted changes to tracked files; Untracked is files git
+   * does not track yet (a new test never added shows here).
+   */
+  dirty?: boolean;
+  untracked?: boolean;
+  /**
+   * Unavailable says why nothing was read: not a repository, git missing,
+   * or too slow. A report is never held up for it.
+   */
+  unavailable?: string;
+  read_at: number;
+}
+
 /** KeySaved answers AgentSetKey. */
 export interface KeySaved {
   kind: 'key_saved';
@@ -905,6 +933,8 @@ export interface Message {
    */
   questions?: QuestionSet;
   answers?: Record<string, QuestionAnswer>;
+  /** Identity is on a result: the sender's checkout when it reported. */
+  identity?: Identity;
 }
 
 /** Mode is one approval/sandbox preset an agent offers. */

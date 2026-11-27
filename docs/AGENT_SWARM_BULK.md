@@ -18,6 +18,13 @@ in the QA thread or a file. Since 2026-11-27 a longer one is not refused: Wash s
 whole text to `.wash/local/results/` and delivers its first line and the path (a refused
 verdict had been trimmed and resent, losing what was cut).
 
+Every result carries `identity`, the reporter's checkout as Wash read it from git when the
+result arrived: `dir`, `branch`, `commit`, `tree`, `dirty` (tracked changes), `untracked`,
+`read_at`, or `unavailable` with the reason (2026-11-27). It is on the result message the
+assigner receives and on the assignment. Wash never parses hashes out of a member's text;
+the identity sits beside whatever the text claims. A handoff file starts with the same,
+as one line Wash writes ahead of the member's notes.
+
 API 3.1 adds plan-mode control. `member_control` `configure` (orchestrator only) changes a live
 member's adapter settings, e.g. `configs:{"mode":"default"}` once its plan is approved; the change
 is recorded as the member's `adjusted_configs`, beside its unchanged keyed launch definition, and

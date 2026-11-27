@@ -510,6 +510,7 @@ Ask is one question waiting for a human.
 | `text` | `string` |  |
 | `state` | `string` |  |
 | `result?` | `string` |  |
+| `identity?` | `Identity` | Identity is the assignee's checkout when it reported the result. |
 
 #### Attach
 
@@ -679,6 +680,21 @@ HistoryPruned answers AgentPrune: how many sessions went.
 |---|---|---|
 | `deleted` | `number` |  |
 
+#### Identity
+
+Identity is the state of a member's checkout when it reported: read by Wash from git, never taken from the member's text.
+
+| Field | Type | |
+|---|---|---|
+| `dir` | `string` |  |
+| `branch?` | `string` |  |
+| `commit?` | `string` |  |
+| `tree?` | `string` |  |
+| `dirty?` | `boolean` | Dirty is uncommitted changes to tracked files; Untracked is files git does not track yet (a new test never added shows here). |
+| `untracked?` | `boolean` |  |
+| `unavailable?` | `string` | Unavailable says why nothing was read: not a repository, git missing, or too slow. A report is never held up for it. |
+| `read_at` | `number` |  |
+
 #### KeySaved
 
 KeySaved answers AgentSetKey.
@@ -794,6 +810,7 @@ No fields.
 | `task?` | `boolean` | Task marks the instruction Assign wrote to hand its assignment over. Only that one goes stale when the assignment resolves: a later instruction naming the same assignment is a new ask about finished work, not a duplicate of this one. |
 | `questions?` | `QuestionSet` | Questions is a decision_request's question set; Answers the owner's answers on its decision_response. |
 | `answers?` | `Record<string, QuestionAnswer>` |  |
+| `identity?` | `Identity` | Identity is on a result: the sender's checkout when it reported. |
 
 #### Mode
 

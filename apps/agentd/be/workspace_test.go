@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -1107,5 +1108,93 @@ func TestLongResultSpillsToAFile(t *testing.T) {
 	msgs := s.View("lead").Messages
 	if last := msgs[len(msgs)-1]; last.Sender != "impl" || !strings.Contains(last.Body, ".wash/local/results/report-impl-") || len(last.Body) > swarm.ReportLimit {
 		t.Fatalf("report = %+v", last)
+	}
+}
+
+// A result carries the checkout it is about, read from git by Wash: the
+// commit, the tree and whether anything was uncommitted. Hashes typed from
+// memory and verification on the wrong tree were switch-fw's commonest
+// bookkeeping failures. A handoff starts with the same, ahead of the
+// member's own notes.
+func TestResultAndHandoffCarryTheCheckoutReadFromGit(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	repo := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "wp-k5")
+	if err := os.WriteFile(filepath.Join(repo, "timer.c"), []byte("int t;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "timer.c")
+	git("commit", "-q", "-m", "timer")
+	head := git("rev-parse", "HEAD")
+
+	s, err := swarm.Open(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if _, err := s.Setup("lead", "claude", root, "Team", root); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Mutate("lead", true, func(w *swarm.Workspace, _ *swarm.Member) error {
+		w.Plan = []swarm.Node{{ID: "K5", Title: "Timer", State: "todo", Revision: 1}}
+		w.Members = append(w.Members, swarm.Member{ID: "impl", Key: "K5-impl", Session: "impl-s", State: "available", Lifetime: "resident", Node: "K5", Cwd: repo})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Assign("lead", "impl", "", "", "Build it", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "new_test.c"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ws := &workspaceService{store: s}
+	raw, _ := json.Marshal(map[string]any{"assignment_results": []any{map[string]any{"action": "complete", "id": a.ID, "body": "Done at abc123 (typed from memory)"}}})
+	if _, err := ws.call(context.Background(), &hosted{sessionID: "impl-s"}, workspacemcp.Call{Name: "member_update", Arguments: raw}); err != nil {
+		t.Fatal(err)
+	}
+	w := s.View("lead")
+	var got *swarm.Identity
+	for _, x := range w.Assignments {
+		if x.ID == a.ID {
+			got = x.Identity
+		}
+	}
+	if got == nil || got.Commit != head || got.Branch != "wp-k5" || got.Tree == "" || got.Dirty || !got.Untracked {
+		t.Fatalf("assignment identity = %+v, want %s on wp-k5, clean tracked files, untracked new_test.c", got, head)
+	}
+	var result *swarm.Message
+	for i := range w.Messages {
+		if w.Messages[i].Type == "result" {
+			result = &w.Messages[i]
+		}
+	}
+	if result == nil || result.Identity == nil || result.Identity.Commit != head {
+		t.Fatalf("result message identity = %+v", result)
+	}
+
+	raw, _ = json.Marshal(map[string]any{"handoff": "Next: wire the ISR."})
+	if _, err := ws.call(context.Background(), &hosted{sessionID: "impl-s"}, workspacemcp.Call{Name: "member_update", Arguments: raw}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(handoffPath(root, "K5-impl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(saved); !strings.HasPrefix(text, "Wash, at this handoff: wp-k5 at "+head[:12]+", untracked files") || !strings.Contains(text, "commit "+head) || !strings.HasSuffix(strings.TrimSpace(text), "Next: wire the ISR.") {
+		t.Fatalf("handoff = %q", text)
 	}
 }

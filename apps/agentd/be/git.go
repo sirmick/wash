@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/sirmick/wash/internal/agentproto"
+	"github.com/sirmick/wash/internal/swarm"
 )
 
 // gitTimeout bounds one lookup. A repo on a stalled network mount must
@@ -164,4 +165,56 @@ func applyGit(cwd string, info gitInfo) {
 		s.Rows = publish(now)
 		return true
 	})
+}
+
+// identityTimeout bounds reading a reporting member's checkout. Longer than
+// the roster's lookup: a status of a large tree takes a while, and this
+// runs once per report rather than on every sweep.
+var identityTimeout = 5 * time.Second
+
+// readIdentity reads dir's checkout for a result or handoff: commit, tree,
+// branch, and whether anything is uncommitted or untracked. It never fails
+// a report; whatever stops it is recorded as Unavailable.
+func readIdentity(dir string) swarm.Identity {
+	id := swarm.Identity{Dir: dir, ReadAt: time.Now().UnixMilli()}
+	if dir == "" {
+		id.Unavailable = "no working directory"
+		return id
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), identityTimeout)
+	defer cancel()
+	out, err := gitCommand(ctx, dir, "rev-parse", "HEAD", "HEAD^{tree}", "--abbrev-ref", "HEAD").Output()
+	if err != nil {
+		id.Unavailable = "not a git checkout, or it has no commit"
+		if ctx.Err() != nil {
+			id.Unavailable = "git took longer than " + identityTimeout.String()
+		}
+		return id
+	}
+	lines := strings.Fields(string(out))
+	if len(lines) != 3 {
+		id.Unavailable = "unexpected rev-parse output"
+		return id
+	}
+	id.Commit, id.Tree, id.Branch = lines[0], lines[1], lines[2]
+	if id.Branch == "HEAD" {
+		id.Branch = "detached"
+	}
+	st, err := gitCommand(ctx, dir, "status", "--porcelain", "--untracked-files=normal").Output()
+	if err != nil {
+		id.Unavailable = "git status failed"
+		if ctx.Err() != nil {
+			id.Unavailable = "git status took longer than " + identityTimeout.String()
+		}
+		return id
+	}
+	for _, line := range strings.Split(string(st), "\n") {
+		switch {
+		case strings.HasPrefix(line, "??"):
+			id.Untracked = true
+		case strings.TrimSpace(line) != "":
+			id.Dirty = true
+		}
+	}
+	return id
 }
