@@ -421,8 +421,11 @@ milestone's human-test run is started from its group.
 ## 16. Delivery order
 
 1. The queued-instruction bug (done 2026-11-27).
-2. Identity recorded on results and handoffs, within today's working-directory model.
-3. The unreported state, queue view, upsert guard, result spill and automatic checkpoint.
+2. Identity recorded on results and handoffs, within today's working-directory model (done
+   2026-11-27, with launch identity and commit ranges by patch id).
+3. The unreported state, queue view, upsert guard, result spill and automatic checkpoint
+   (done 2026-11-27, with the verdict field, decisions that block named nodes, the swarm
+   core boundary and the sidebar showing unreported work, queues and checkouts).
 4. Managed worktrees, single repository: launch, `review_of`, handoff transfer, forced end.
 5. The workspace repository: layout, plumbing commits, events, migration from `.wash/`.
 6. Gates and accept: wash-run gates, holding by paths, merge and re-gate, verdict field,
