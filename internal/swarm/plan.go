@@ -132,7 +132,22 @@ func Unmet(w *Workspace, id string) []string {
 				out = append(out, "QA "+need+" ("+q.State+")")
 			}
 		}
+		for _, d := range blockingDecisions(w, n.ID) {
+			out = append(out, "the owner's decision "+d)
+		}
 		id = n.Parent
+	}
+	return out
+}
+
+// blockingDecisions are the unanswered owner decisions that name node in
+// their blocks, by id.
+func blockingDecisions(w *Workspace, node string) []string {
+	var out []string
+	for _, msg := range w.Messages {
+		if msg.Type == "decision_request" && msg.State == "recorded" && slices.Contains(msg.Blocks, node) {
+			out = append(out, msg.ID)
+		}
 	}
 	return out
 }
@@ -490,6 +505,13 @@ func Accept(w *Workspace, m *Member, id string, gates []Gate) (Accepted, error) 
 	for _, a := range w.Assignments {
 		if a.Open() && a.Node != "" && Within(w, a.Node, id) {
 			return out, fmt.Errorf("assignment %s is open on %s; accept when it is done", a.ID, a.Node)
+		}
+	}
+	for _, n := range w.Plan {
+		if Within(w, n.ID, id) {
+			if d := blockingDecisions(w, n.ID); len(d) > 0 {
+				return out, fmt.Errorf("node %s waits for the owner's decision %s; accept once it is answered", n.ID, strings.Join(d, ", "))
+			}
 		}
 	}
 	if len(gates) > 32 {

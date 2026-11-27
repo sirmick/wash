@@ -941,6 +941,12 @@ export interface Message {
   answers?: Record<string, QuestionAnswer>;
   /** Identity is on a result: the sender's checkout when it reported. */
   identity?: Identity;
+  /**
+   * Blocks are the plan nodes a decision_request holds: they cannot
+   * start or be accepted until the owner answers. A request with none
+   * holds its asker instead.
+   */
+  blocks?: string[];
 }
 
 /** Mode is one approval/sandbox preset an agent offers. */

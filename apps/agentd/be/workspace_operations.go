@@ -738,9 +738,15 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 			Questions []swarm.Question `json:"questions"`
 			Thread    string           `json:"thread_id,omitempty"`
 			Request   string           `json:"request_id,omitempty"`
+			// Blocks are the plan nodes that wait for the answer; the
+			// asker is then not held.
+			Blocks []string `json:"blocks,omitempty"`
 		}
 		if err := decodeWorkspace(c.Arguments, &p); err != nil {
 			return nil, err
+		}
+		if len(p.Blocks) > 32 {
+			return nil, errors.New("blocks: at most 32 nodes")
 		}
 		set := swarm.QuestionSet{Title: p.Title, Questions: p.Questions}
 		for i := range set.Questions {
@@ -750,13 +756,20 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 			return nil, err
 		}
 		result, err := ws.store.Transaction(h.sessionID, c.Name, p.Request, c.Arguments, false, func(s *swarm.Store) (any, error) {
-			id := ""
+			id, held := "", false
 			err := s.Mutate(h.sessionID, false, func(w *swarm.Workspace, m *swarm.Member) error {
+				for _, node := range p.Blocks {
+					if swarm.PlanNode(w, node) == nil {
+						return fmt.Errorf("blocks: %q is not a plan node", node)
+					}
+				}
 				msg, err := swarm.AddMessage(w, m.ID, "human", "decision_request", swarm.QuestionsMarkdown(set), "", "", p.Request)
 				if err != nil {
 					return err
 				}
 				msg.Questions = &set
+				msg.Blocks = slices.Clone(p.Blocks)
+				held = len(p.Blocks) == 0 && m.ID != w.Lead
 				if p.Thread != "" {
 					if err := swarm.LinkQA(w, p.Thread, msg); err != nil {
 						return err
@@ -766,18 +779,27 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 				if about == "" {
 					about = set.Questions[0].Question
 				}
-				m.Waiting = firstLine("Waiting for the owner: "+about, 200)
+				if held {
+					m.Waiting = firstLine("Waiting for the owner: "+about, 200)
+				}
 				m.Unreported = ""
 				id = msg.ID
 				// The orchestrator learns that a member is blocked on the
 				// owner with its next turn, without being woken for it.
 				if m.ID != w.Lead {
-					if _, err := swarm.AddMessage(w, "wash", w.Lead, "note", firstLine(m.Name+" asked the owner and waits for the answer: "+about, 300), "", "", ""); err != nil {
+					note := m.Name + " asked the owner and waits for the answer: " + about
+					if !held {
+						note = m.Name + " asked the owner (" + about + "); " + strings.Join(p.Blocks, ", ") + " wait for the answer"
+					}
+					if _, err := swarm.AddMessage(w, "wash", w.Lead, "note", firstLine(note, 300), "", "", ""); err != nil {
 						return err
 					}
 				}
 				return nil
 			})
+			if !held {
+				return map[string]any{"id": id, "instruction": "The owner's answers arrive as a message that wakes you. Until then " + strings.Join(p.Blocks, ", ") + " cannot start or be accepted; other work and mail go on. Continue with what does not depend on the answer, or end your turn."}, err
+			}
 			return map[string]any{"id": id, "instruction": "End your turn now. The owner's answers arrive as your next message; nothing else reaches you until then."}, err
 		})
 		if err == nil {

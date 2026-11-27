@@ -160,7 +160,7 @@ slot in the launcher, not a failure.
 | `inbox_read` | Paginated caller inbox history |
 | `message_retry` | Explicit reconciliation/retry of uncertain delivery |
 | `assignment_update` | Atomic create/complete/fail batch; every assignment is on a node |
-| `decision_request` | Structured questions for the owner, blocking the asker until answered, optionally recorded in a QA thread |
+| `decision_request` | Structured questions for the owner, blocking the nodes they name (or else the asker) until answered, optionally recorded in a QA thread |
 | `flash_message` | Attributed desktop notification |
 
 `tools/list` supplies full schemas. `workspace_get({"view":"about"})` works before
@@ -444,7 +444,7 @@ Architect), and everyone who has written on it; the file's header names the part
 An `assign` sends the new assignee a question naming the thread.
 
 `decision_request {title?, questions:[{id?, question, header?, options?:[{label,
-description?}], multi?, recommended?}], thread_id?}` asks the owner up to ten questions;
+description?}], multi?, recommended?}], thread_id?, blocks?}` asks the owner up to ten questions;
 each takes the owner's own words too, and any may be skipped. The call returns at once and
 tells the asker to end its turn: the question blocks it, so nothing else is delivered to it
 until the owner answers, and the answers lead its next turn (`decision_response`, with the
@@ -453,6 +453,10 @@ asker's composer, in its workspace tab (the sidebar's "Needs you" and the Plan t
 point there; the tab and the node carry a dot). Asked on `thread_id`, the questions and the
 answers are both thread events, word for word, and the thread is awaiting-owner until then.
 An answer does not resolve QA. Ask the owner this way, never with questions in prose.
+`blocks` (2026-11-27, owner decision D13) names the plan nodes that wait for the answer
+instead: they cannot start (the needs check lists "the owner's decision <id>") or be
+accepted until it is answered, the asker is not held, and the answer still wakes it. The
+orchestrator is never held by its own question, with or without `blocks`.
 When a member asks, the orchestrator gets a `note` ("<member> asked the owner and waits
 for the answer: …"). A note wakes nobody busy: it goes out with the next turn something
 else starts. It does wake an orchestrator idle in a plain wait (`waiting` without

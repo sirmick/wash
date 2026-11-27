@@ -343,3 +343,47 @@ func TestAcceptCitesTheNewestStatedVerdict(t *testing.T) {
 	}
 	_ = lead
 }
+
+// An owner decision that names the nodes it blocks holds those nodes, not
+// its asker: they cannot start or be accepted until it is answered, and the
+// asker's mail still flows (Redoubt WASH-R27). The orchestrator is never
+// held by its own question.
+func TestDecisionBlocksTheNodesItNames(t *testing.T) {
+	s, lead := planStore(t)
+	seed(t, s)
+	ask := func(session string, blocks []string) string {
+		t.Helper()
+		id := ""
+		if err := s.Mutate(session, false, func(w *Workspace, m *Member) error {
+			msg, err := AddMessage(w, m.ID, "human", "decision_request", "Which codec?", "", "", "")
+			if err == nil {
+				msg.Blocks, id = blocks, msg.ID
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	d := ask("impl-s", []string{"C"})
+	if unmet := Unmet(s.View("lead"), "C"); !strings.Contains(strings.Join(unmet, ";"), "the owner's decision "+d) {
+		t.Fatalf("unmet C = %v", unmet)
+	}
+	if _, err := s.Send("lead", "impl", "instruction", "carry on with A", "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if batch, _ := s.Next("impl-s"); len(batch) == 0 {
+		t.Fatal("the asker was held although its question names the nodes it blocks")
+	}
+	if err := s.Mutate("lead", true, func(w *Workspace, m *Member) error { _, e := Accept(w, m, "C", nil); return e }); err == nil || !strings.Contains(err.Error(), d) {
+		t.Fatalf("accept of a blocked node = %v", err)
+	}
+
+	ask("lead", nil)
+	if _, err := s.Send("impl-s", lead, "question", "which board first?", "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if batch, _ := s.Next("lead"); len(batch) == 0 {
+		t.Fatal("the orchestrator was held by its own question")
+	}
+}

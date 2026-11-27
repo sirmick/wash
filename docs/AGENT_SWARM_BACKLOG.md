@@ -145,11 +145,6 @@ there; this list is the backlog, those files are the evidence.
 - **Ending a member leaves its assignment open (S–M).** Redoubt WASH-R28:
   `handoff_from` should transfer the predecessor's open assignment, or `end`
   should close it as superseded; until then `plan_accept` refuses the node.
-- **A non-blocking `decision_request` (M, design).** Redoubt WASH-R27: with
-  ten members running, a blocking owner question stalls every review; the
-  orchestrator kept its questions in a file instead. A form whose answer
-  arrives as a message, or a per-question timeout. Blocking was a decision
-  (above, 2026-09-26), so this is a design change, not a bug.
 - **`preview:true` should run the needs check (S).** Redoubt WASH-R20, second
   half: preview reports catalog and launch flags, not that a member's node
   needs another first.
@@ -208,8 +203,7 @@ per-member resources) are now one design, [the workspace repository and Wash-man
   Claude 91.4→82.8%), which cuts against cheap reviewers. A BLOCK should name
   a reproducer or a concrete trace. Offer a fresh-context re-review after
   many rounds; fold in the renewed-verdict fix (R23).
-- **Non-blocking `decision_request` (M, design).** Already listed above
-  (R27); the survey adds Devin's "Needs You" inbox as a model.
+- **Non-blocking `decision_request`.** Done 2026-11-27 as `blocks` (D13).
 - **Per-member resources (M, med).** A port, simulator instance and build
   directory per member, and an optional worktree per node. The shared rtlsim
   and stale build directories produced false failures.

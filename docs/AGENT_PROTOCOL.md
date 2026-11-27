@@ -812,6 +812,7 @@ No fields.
 | `questions?` | `QuestionSet` | Questions is a decision_request's question set; Answers the owner's answers on its decision_response. |
 | `answers?` | `Record<string, QuestionAnswer>` |  |
 | `identity?` | `Identity` | Identity is on a result: the sender's checkout when it reported. |
+| `blocks?` | `string[]` | Blocks are the plan nodes a decision_request holds: they cannot start or be accepted until the owner answers. A request with none holds its asker instead. |
 
 #### Mode
 

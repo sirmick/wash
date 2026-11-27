@@ -189,6 +189,10 @@ type Message struct {
 	Answers   map[string]QuestionAnswer `json:"answers,omitempty"`
 	// Identity is on a result: the sender's checkout when it reported.
 	Identity *Identity `json:"identity,omitempty"`
+	// Blocks are the plan nodes a decision_request holds: they cannot
+	// start or be accepted until the owner answers. A request with none
+	// holds its asker instead.
+	Blocks []string `json:"blocks,omitempty"`
 }
 
 // Settle moves a message to a terminal delivery state and stamps when.
@@ -871,9 +875,13 @@ func pickDelivery(w *Workspace, m *Member) (batch, stale []int, setDone bool) {
 	}
 	// A member that asked the owner waits for the answer: its question
 	// blocks it, and nothing else reaches it until the answer does.
+	// A question that names the nodes it blocks holds those nodes, not
+	// its asker: with ten members running, one owner question had stalled
+	// every review (Redoubt WASH-R27). The orchestrator is never held by
+	// its own question; the team waits on it otherwise.
 	owner := false
 	for _, msg := range w.Messages {
-		owner = owner || msg.Sender == m.ID && msg.Type == "decision_request" && msg.State == "recorded"
+		owner = owner || msg.Sender == m.ID && msg.Type == "decision_request" && msg.State == "recorded" && len(msg.Blocks) == 0 && m.ID != w.Lead
 	}
 	asked, cut := false, false
 	// A checkpoint instruction is the one ask of the next turn, whatever
