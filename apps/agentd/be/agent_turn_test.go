@@ -1,6 +1,7 @@
 package agentd
 
 import (
+	"context"
 	"io"
 	"reflect"
 	"strings"
@@ -337,4 +338,65 @@ func TestRowFieldsAreReadUnderTheSessionLock(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// A message typed mid-turn waits as a pending prompt the row lists by id
+// and text. It can be dropped before it goes, or steered into the running
+// turn where the adapter advertises steering; a steer the adapter cannot
+// deliver (no turn of the adapter's running) goes back to the head of the
+// queue and on as an ordinary prompt.
+func TestPendingPromptsShowAndCanBeCancelledOrSteered(t *testing.T) {
+	h, a := newTurnSession(t, "acp:steer")
+	if _, err := h.client.Initialize(context.Background(), acp.ClientCapabilities{}, acp.Implementation{Name: "t", Version: "0"}); err != nil {
+		t.Fatal(err)
+	}
+	h.submitPrompt(turn{text: "first"})
+	p1 := a.next(t)
+	h.submitPrompt(turn{text: "drop me"})
+	h.submitPrompt(turn{text: "steer me"})
+	r := waitRow(t, h.key, func(r agentproto.Row) bool { return len(r.Pending) == 2 })
+	if !r.CanSteer || r.Pending[0].Text != "drop me" || r.Pending[1].Text != "steer me" || r.Pending[0].ID == "" {
+		t.Fatalf("row = can_steer %t pending %+v", r.CanSteer, r.Pending)
+	}
+
+	if _, ok := h.takePending(r.Pending[0].ID); !ok {
+		t.Fatal("could not drop the first pending prompt")
+	}
+	h.publishRow()
+	waitRow(t, h.key, func(r agentproto.Row) bool { return len(r.Pending) == 1 })
+
+	go h.steerPending(r.Pending[1].ID)
+	var st promptSeen
+	select {
+	case st = <-a.steers:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no steer reached the adapter")
+	}
+	if st.text != "steer me" {
+		t.Fatalf("steered %q", st.text)
+	}
+	_, _ = io.WriteString(a.out, `{"jsonrpc":"2.0","id":`+st.id.String()+`,"result":{"outcome":"injected"}}`+"\n")
+	waitRow(t, h.key, func(r agentproto.Row) bool { return len(r.Pending) == 0 })
+	a.none(t, 50*time.Millisecond)
+	a.end(p1, "end_turn")
+	waitIdle(t, h)
+	a.none(t, 50*time.Millisecond) // neither the dropped nor the steered prompt runs again
+
+	// Steered with no turn of the adapter's own: it says promptRequired,
+	// and the message goes as an ordinary prompt.
+	h.submitPrompt(turn{text: "busy"})
+	p2 := a.next(t)
+	h.submitPrompt(turn{text: "later"})
+	r = waitRow(t, h.key, func(r agentproto.Row) bool { return len(r.Pending) == 1 })
+	go h.steerPending(r.Pending[0].ID)
+	st = <-a.steers
+	_, _ = io.WriteString(a.out, `{"jsonrpc":"2.0","id":`+st.id.String()+`,"result":{"outcome":"promptRequired","reason":"noRunningTurn"}}`+"\n")
+	waitRow(t, h.key, func(r agentproto.Row) bool { return len(r.Pending) == 1 })
+	a.end(p2, "end_turn")
+	p3 := a.next(t)
+	if p3.text != "later" {
+		t.Fatalf("after promptRequired the prompt sent was %q", p3.text)
+	}
+	a.end(p3, "end_turn")
+	waitIdle(t, h)
 }

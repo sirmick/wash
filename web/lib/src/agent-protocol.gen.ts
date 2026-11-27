@@ -122,6 +122,29 @@ export interface AgentHistory {
   all?: boolean;
 }
 
+/**
+ * AgentPendingCancel drops a prompt that is waiting for the current turn
+ * to end, before it is sent.
+ */
+export interface AgentPendingCancel {
+  kind: 'agent_pending_cancel';
+  key: string;
+  id: string;
+}
+
+/**
+ * AgentPendingSteer sends a waiting prompt into the turn that is running
+ * now, where the adapter can steer (Row.CanSteer), instead of after it. The
+ * agent sees it mid-turn; the step it was generating is cut short, but the
+ * turn, its context and its tools carry on. With no turn running it goes
+ * as an ordinary prompt.
+ */
+export interface AgentPendingSteer {
+  kind: 'agent_pending_steer';
+  key: string;
+  id: string;
+}
+
 /** AgentProfile describes launch settings and an optional enforced capability profile. */
 export interface AgentProfile {
   capability?: string;
@@ -1036,6 +1059,15 @@ export interface Option {
   description?: string;
 }
 
+/** PendingPrompt is a prompt waiting for the current turn to end. */
+export interface PendingPrompt {
+  id: string;
+  /** Text is what was typed, cut to 2000 bytes for the row. */
+  text: string;
+  /** Attachments counts the blocks sent with it. */
+  attachments?: number;
+}
+
 /**
  * PendingQuestion is a question set waiting for the human, shown pinned above the
  * asking session's composer (and in its workspace tab) until answered.
@@ -1333,6 +1365,18 @@ export interface Row {
    * sent when the reply finishes, not dropped and not interleaved).
    */
   queued?: number;
+  /**
+   * Pending are those prompts, in the order they will go, so a frontend
+   * shows what was typed rather than a bare count (the text vanished from
+   * the composer and reappeared only when the turn ended).
+   */
+  pending?: PendingPrompt[];
+  /**
+   * CanSteer is whether the adapter takes a message into the turn that is
+   * running (agent_pending_steer); without it a pending prompt can only
+   * wait or be cancelled.
+   */
+  can_steer?: boolean;
   /**
    * Roots are folders this session may reach BEYOND its cwd (roots.go).
    * On the row because every surface that shows a session must be able
@@ -2025,6 +2069,8 @@ export type AgentdRequest =
   | AgentStart
   | AgentPrompt
   | AgentCancel
+  | AgentPendingCancel
+  | AgentPendingSteer
   | AgentDetach
   | AgentReattach
   | AgentStop

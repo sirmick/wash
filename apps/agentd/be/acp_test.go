@@ -899,7 +899,10 @@ func TestTurnErrorReadsAsAPersonWould(t *testing.T) {
 // in its own time, which is what makes "mid-turn" a controllable moment.
 type scriptedAdapter struct {
 	prompts chan promptSeen
-	out     *io.PipeWriter
+	// steers receives _session/steering requests; initialize is answered
+	// with steering advertised.
+	steers chan promptSeen
+	out    *io.PipeWriter
 }
 
 type promptSeen struct {
@@ -912,7 +915,7 @@ func newScriptedAdapter(t *testing.T, h *hosted) *scriptedAdapter {
 	toAgentR, toAgentW := io.Pipe()
 	toClientR, toClientW := io.Pipe()
 	h.client = acp.NewClient(toClientR, toAgentW, h)
-	a := &scriptedAdapter{prompts: make(chan promptSeen, 8), out: toClientW}
+	a := &scriptedAdapter{prompts: make(chan promptSeen, 8), steers: make(chan promptSeen, 8), out: toClientW}
 	t.Cleanup(func() { h.client.Close(); toAgentW.Close(); toClientW.Close() })
 	go func() {
 		sc := bufio.NewScanner(toAgentR)
@@ -927,14 +930,21 @@ func newScriptedAdapter(t *testing.T, h *hosted) *scriptedAdapter {
 					} `json:"prompt"`
 				} `json:"params"`
 			}
-			if json.Unmarshal(sc.Bytes(), &m) != nil || m.Method != acp.MethodSessionPrompt {
+			if json.Unmarshal(sc.Bytes(), &m) != nil {
 				continue
 			}
 			text := ""
 			for _, b := range m.Params.Prompt {
 				text += b.Text
 			}
-			a.prompts <- promptSeen{id: m.ID, text: text}
+			switch m.Method {
+			case acp.MethodInitialize:
+				_, _ = io.WriteString(toClientW, `{"jsonrpc":"2.0","id":`+m.ID.String()+`,"result":{"protocolVersion":1,"agentCapabilities":{},"agentInfo":{"name":"scripted","version":"0"},"_meta":{"steering":{"supported":true}}}}`+"\n")
+			case acp.MethodSteer:
+				a.steers <- promptSeen{id: m.ID, text: text}
+			case acp.MethodSessionPrompt:
+				a.prompts <- promptSeen{id: m.ID, text: text}
+			}
 		}
 	}()
 	return a

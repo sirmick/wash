@@ -105,6 +105,12 @@ export interface AgentStatus {
    *  semantics: the composer stays open mid-turn, what you send is queued
    *  in order, and the status line says how many are waiting. */
   queued?: number;
+  /** what those prompts say, in the order they will go. Shown as pending
+   *  bubbles under the turn: the text used to vanish from the composer and
+   *  reappear only when the turn ended. */
+  pending?: { id: string; text: string; attachments?: number }[];
+  /** the adapter can take a message into the running turn (steering). */
+  canSteer?: boolean;
 }
 
 export interface AgentSessionProps {
@@ -154,6 +160,11 @@ export interface AgentSessionProps {
   links?: PathLinks;
   /** Abort the running turn. Absent means the session cannot be stopped. */
   onCancel?: () => void;
+  /** Drop a pending prompt before it is sent. */
+  onPendingCancel?: (id: string) => void;
+  /** Send a pending prompt into the running turn now (steering). The agent
+   *  sees it mid-turn; the step it was writing is cut short. */
+  onPendingSteer?: (id: string) => void;
   /** Switch the agent's approval preset. Absent hides the control. */
   onSetMode?: (modeID: string) => void;
   /** Change one of the agent's own settings. Absent hides the controls. */
@@ -1456,6 +1467,58 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
             </Show>
           </div>
         </Show>
+
+        {/* What you typed while the agent was working: it waits for the
+            turn to end, and says so, instead of vanishing until then.
+            Send now steers it into the running turn where the adapter can. */}
+        <For each={st().pending ?? []}>
+          {(p) => (
+            <div
+              data-testid="agent-pending-message"
+              data-pending-id={p.id}
+              style={{
+                font: tokens.type.textMd,
+                'white-space': 'pre-wrap',
+                'overflow-wrap': 'anywhere',
+                'border-left': `3px dashed ${tokens.accentBlue}`,
+                padding: `${tokens.spaceMd}px ${tokens.spaceLg}px`,
+                'border-radius': tokens.radiusMd,
+                background: tokens.bgInset,
+                color: tokens.fgMuted,
+                'font-family': tokens.fontSans,
+              }}
+            >
+              <div>{p.text}<Show when={(p.attachments ?? 0) > 0}> <small>(+{p.attachments} attached)</small></Show></div>
+              <div style={{ display: 'flex', 'align-items': 'center', gap: `${tokens.spaceMd}px`, 'margin-top': `${tokens.spaceSm}px`, font: tokens.type.textSm }}>
+                <span style={{ color: tokens.fgDim }}>Pending · sent when this turn ends</span>
+                <Show when={st().canSteer && props.onPendingSteer}>
+                  <button
+                    data-wash-hit
+                    type="button"
+                    data-testid="agent-pending-steer"
+                    title="Send into the running turn now: the agent sees it mid-turn and carries on, cutting short the step it is writing"
+                    onClick={() => props.onPendingSteer!(p.id)}
+                    style={askBtn(tokens.bgInfo, tokens.fgInfo)}
+                  >
+                    Send now
+                  </button>
+                </Show>
+                <Show when={props.onPendingCancel}>
+                  <button
+                    data-wash-hit
+                    type="button"
+                    data-testid="agent-pending-cancel"
+                    title="Drop this message before it is sent"
+                    onClick={() => props.onPendingCancel!(p.id)}
+                    style={askBtn(tokens.bgNeutral, tokens.fgMuted)}
+                  >
+                    Cancel
+                  </button>
+                </Show>
+              </div>
+            </div>
+          )}
+        </For>
       </div>
 
       <QuestionPanel questions={() => props.questions?.() ?? []} onAnswer={props.onQuestionAnswer} />

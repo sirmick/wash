@@ -223,6 +223,8 @@ type hosted struct {
 // splitting it into two turns would make the agent answer the first
 // without the second.
 type turn struct {
+	// id names a turn while it waits in pending, for cancel and steer.
+	id          string
 	origin      string
 	displayText string
 	mailIDs     []string
@@ -245,6 +247,9 @@ func (t turn) empty() bool { return t.text == "" && len(t.blocks) == 0 }
 func (h *hosted) submitPrompt(t turn) (queued bool) {
 	h.mu.Lock()
 	if h.turnLive || h.agentRunning {
+		if t.id == "" {
+			t.id = pendingID()
+		}
 		h.pending = append(h.pending, t)
 		n := len(h.pending)
 		h.mu.Unlock()
@@ -691,6 +696,8 @@ type rowSnapshot struct {
 	detached, yolo    bool
 	showThinking      bool
 	queued            int
+	pending           []agentproto.PendingPrompt
+	canSteer          bool
 	used, size        int64
 	title, agentTitle string
 	mode              string
@@ -709,6 +716,8 @@ func (h *hosted) snapshot() rowSnapshot {
 		detached: h.detached, yolo: h.yolo,
 		showThinking: h.showThinking,
 		queued:       len(h.pending),
+		pending:      pendingView(h.pending),
+		canSteer:     h.client != nil && h.client.CanSteer(),
 		used:         h.used, size: h.size,
 		title: h.shownTitleLocked(), agentTitle: h.title,
 		mode:       h.mode,
@@ -756,6 +765,8 @@ func (h *hosted) publishRow() {
 		r.SessionID = h.sessionID
 		r.Detached = snap.detached
 		r.Queued = snap.queued
+		r.Pending = snap.pending
+		r.CanSteer = snap.canSteer
 		r.Used, r.Size = snap.used, snap.size
 		r.Title = snap.title
 		r.Mode, r.Modes = snap.mode, publicModes(snap.modes)
@@ -1606,6 +1617,26 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 		}
 		log.Printf("agentd: acp config key=%s %s=%s", h.key, req.ID, req.Value)
 		h.applyConfigs(res.ConfigOptions)
+		return nil
+	})
+
+	// agent_pending_cancel: drop a prompt that has not been sent yet.
+	sdk.HandleFromVoid(bus, "agent_pending_cancel", func(_ *sdk.Conn, _ string, req agentproto.AgentPendingCancel, _ wire.Sender) error {
+		if h := lookupHosted(req.Key); h != nil {
+			if t, ok := h.takePending(req.ID); ok {
+				log.Printf("agentd: acp pending prompt dropped key=%s id=%s", h.key, t.id)
+				h.publishRow()
+			}
+		}
+		return nil
+	})
+
+	// agent_pending_steer: send a waiting prompt into the running turn.
+	sdk.HandleFromVoid(bus, "agent_pending_steer", func(_ *sdk.Conn, _ string, req agentproto.AgentPendingSteer, _ wire.Sender) error {
+		if h := lookupHosted(req.Key); h != nil {
+			// Not on the bus goroutine: the adapter's answer can take a moment.
+			go h.steerPending(req.ID)
+		}
 		return nil
 	})
 

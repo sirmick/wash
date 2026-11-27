@@ -84,6 +84,25 @@ type InitializeResponse struct {
 	AgentCapabilities AgentCapabilities `json:"agentCapabilities"`
 	AgentInfo         Implementation    `json:"agentInfo"`
 	AuthMethods       []AuthMethod      `json:"authMethods,omitempty"`
+	// Meta carries extensions an agent advertises, such as steering.
+	Meta *InitializeMeta `json:"_meta,omitempty"`
+}
+
+// InitializeMeta is the part of an agent's initialize _meta wash reads.
+type InitializeMeta struct {
+	// Steering says the agent takes _session/steering: a message
+	// injected into the turn that is running (claude-agent-acp 0.81+).
+	Steering *struct {
+		Supported bool `json:"supported"`
+	} `json:"steering,omitempty"`
+}
+
+// SteerOutcome is what an agent did with a steered message: "injected"
+// into the running turn, or "promptRequired" when no turn was running and
+// the message must go as an ordinary prompt.
+type SteerOutcome struct {
+	Outcome string `json:"outcome"`
+	Reason  string `json:"reason,omitempty"`
 }
 
 // ---- sessions ----

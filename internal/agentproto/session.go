@@ -84,6 +84,23 @@ type AgentCancel struct {
 	Key string `json:"key"`
 }
 
+// AgentPendingCancel drops a prompt that is waiting for the current turn
+// to end, before it is sent.
+type AgentPendingCancel struct {
+	Key string `json:"key"`
+	ID  string `json:"id"`
+}
+
+// AgentPendingSteer sends a waiting prompt into the turn that is running
+// now, where the adapter can steer (Row.CanSteer), instead of after it. The
+// agent sees it mid-turn; the step it was generating is cut short, but the
+// turn, its context and its tools carry on. With no turn running it goes
+// as an ordinary prompt.
+type AgentPendingSteer struct {
+	Key string `json:"key"`
+	ID  string `json:"id"`
+}
+
 // AgentDetach leaves a session running with no window: its roster row
 // stays and offers Reattach, and its controller window is told to close.
 type AgentDetach struct {
@@ -192,6 +209,10 @@ func init() {
 		Doc: "Send a prompt, with attachments; queued while a turn runs."})
 	register(Spec{Kind: "agent_cancel", Dir: Request, Payload: AgentCancel{}, From: "a frontend showing the session",
 		Doc: "Stop the running turn."})
+	register(Spec{Kind: "agent_pending_cancel", Dir: Request, Payload: AgentPendingCancel{}, From: "a frontend showing the session",
+		Doc: "Drop a prompt waiting for the current turn to end."})
+	register(Spec{Kind: "agent_pending_steer", Dir: Request, Payload: AgentPendingSteer{}, From: "a frontend showing the session",
+		Doc: "Send a waiting prompt into the running turn (steering), or as a prompt when none runs."})
 	register(Spec{Kind: "agent_detach", Dir: Request, Payload: AgentDetach{}, From: "a frontend showing the session", Reply: "detach, to the session's controller",
 		Doc: "Keep the session running with no window."})
 	register(Spec{Kind: "agent_reattach", Dir: Request, Payload: AgentReattach{}, From: "any frontend",

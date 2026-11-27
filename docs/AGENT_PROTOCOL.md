@@ -116,6 +116,8 @@ edit by hand.
 | `agent_start` | [`AgentStart`](#agentstart) | a launcher (the Agents manager, an Agent window, wash-edit, wash ai --agent) | agent_started | Start a session from a catalog and model, or an adapter on its defaults. |
 | `agent_prompt` | [`AgentPrompt`](#agentprompt) | a frontend showing the session |  | Send a prompt, with attachments; queued while a turn runs. |
 | `agent_cancel` | [`AgentCancel`](#agentcancel) | a frontend showing the session |  | Stop the running turn. |
+| `agent_pending_cancel` | [`AgentPendingCancel`](#agentpendingcancel) | a frontend showing the session |  | Drop a prompt waiting for the current turn to end. |
+| `agent_pending_steer` | [`AgentPendingSteer`](#agentpendingsteer) | a frontend showing the session |  | Send a waiting prompt into the running turn (steering), or as a prompt when none runs. |
 | `agent_detach` | [`AgentDetach`](#agentdetach) | a frontend showing the session | detach, to the session's controller | Keep the session running with no window. |
 | `agent_reattach` | [`AgentReattach`](#agentreattach) | any frontend |  | Open a window onto a running session. |
 | `agent_stop` | [`AgentStop`](#agentstop) | any frontend |  | End a session and its adapter. |
@@ -264,6 +266,24 @@ AgentHistory searches the stored sessions: their metadata and, with a query, the
 | `query?` | `string` |  |
 | `limit?` | `number` | Limit bounds the answer; 0 and anything above 200 mean 200. |
 | `all?` | `boolean` | All includes the sessions a workspace launched (its members). Without it the answer is top-level sessions only: one orchestrator can launch dozens of members, and they buried the conversations people started. |
+
+#### AgentPendingCancel
+
+AgentPendingCancel drops a prompt that is waiting for the current turn to end, before it is sent.
+
+| Field | Type | |
+|---|---|---|
+| `key` | `string` |  |
+| `id` | `string` |  |
+
+#### AgentPendingSteer
+
+AgentPendingSteer sends a waiting prompt into the turn that is running now, where the adapter can steer (Row.CanSteer), instead of after it.
+
+| Field | Type | |
+|---|---|---|
+| `key` | `string` |  |
+| `id` | `string` |  |
 
 #### AgentProfile
 
@@ -883,6 +903,16 @@ Option is one choice.
 | `label` | `string` |  |
 | `description?` | `string` |  |
 
+#### PendingPrompt
+
+PendingPrompt is a prompt waiting for the current turn to end.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `text` | `string` | Text is what was typed, cut to 2000 bytes for the row. |
+| `attachments?` | `number` | Attachments counts the blocks sent with it. |
+
 #### PendingQuestion
 
 PendingQuestion is a question set waiting for the human, shown pinned above the asking session's composer (and in its workspace tab) until answered.
@@ -1076,6 +1106,8 @@ Row is one hosted agent session.
 | `commands?` | `Command[]` |  |
 | `detached?` | `boolean` | Detached marks a session still running with no window pointing at it — the sidebar offers Reattach rather than focus. |
 | `queued?` | `number` | Queued is how many prompts are waiting for the current turn to end (docs/AGENT_MESSENGER.md semantics: a message typed mid-reply is sent when the reply finishes, not dropped and not interleaved). |
+| `pending?` | `PendingPrompt[]` | Pending are those prompts, in the order they will go, so a frontend shows what was typed rather than a bare count (the text vanished from the composer and reappeared only when the turn ended). |
+| `can_steer?` | `boolean` | CanSteer is whether the adapter takes a message into the turn that is running (agent_pending_steer); without it a pending prompt can only wait or be cancelled. |
 | `roots?` | `string[]` | Roots are folders this session may reach BEYOND its cwd (roots.go). On the row because every surface that shows a session must be able to say how wide it is: a session with three extra roots is a different thing from one confined to its own folder, and only the person who widened it would otherwise know. |
 | `stale?` | `boolean` | Stale marks the row of a session that is no longer hosted: shown greyed, then dropped. |
 | `workspace?` | `RowWorkspace` | Workspace places the session in a workspace team, so the Agents window lists members under the orchestrator that leads them. Set only on the manager's projection. |

@@ -764,3 +764,28 @@ test('a long transcript renders its newest rows and shows earlier ones on reques
   expect(text()).toContain('row-0001');
   expect(queryByTestId('agent-show-earlier')).toBeNull();
 });
+
+// A message typed mid-turn shows as a pending bubble under the turn, with
+// Cancel, and Send now where the adapter can steer it into the running turn.
+test('pending prompts show under the turn with cancel and send now', () => {
+  const sent: string[] = [];
+  const status = () => ({ state: 'working', queued: 1, pending: [{ id: 'p1', text: 'use the other parser', attachments: 1 }], canSteer: true });
+  const { getByTestId, getAllByTestId } = render(() => (
+    <AgentSession events={() => []} status={status} onCancel={() => {}}
+      onPendingCancel={(id) => sent.push('cancel:' + id)} onPendingSteer={(id) => sent.push('steer:' + id)} />
+  ));
+  const bubble = getAllByTestId('agent-pending-message')[0];
+  expect(bubble.textContent).toContain('use the other parser');
+  expect(bubble.textContent).toContain('+1 attached');
+  expect(bubble.textContent).toContain('Pending');
+  fireEvent.click(getByTestId('agent-pending-steer'));
+  fireEvent.click(getByTestId('agent-pending-cancel'));
+  expect(sent).toEqual(['steer:p1', 'cancel:p1']);
+});
+
+test('no send now without steering', () => {
+  const status = () => ({ state: 'working', queued: 1, pending: [{ id: 'p1', text: 'later' }] });
+  const { queryByTestId } = render(() => <AgentSession events={() => []} status={status} onPendingCancel={() => {}} onPendingSteer={() => {}} />);
+  expect(queryByTestId('agent-pending-message')).not.toBeNull();
+  expect(queryByTestId('agent-pending-steer')).toBeNull();
+});

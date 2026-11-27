@@ -597,6 +597,19 @@ New `apps/agentd/be/acp.go`:
   the background carries it in `Row.background`; the status line and the
   roster say `background · <what>`, and a workspace member's activity is
   `background`, instead of idle.
+- **Messages typed during a turn** (2026-11-27). A prompt sent while a turn
+  runs waits for it, as before, but it now shows in the transcript as a
+  pending bubble ("Pending · sent when this turn ends") with Cancel, instead
+  of vanishing from the composer until the turn ended; the row carries the
+  queue (`pending`). Where the adapter advertises steering at initialize
+  (`_meta.steering.supported`, claude-agent-acp 0.81+), each bubble also
+  offers Send now: `_session/steering` delivers it into the running turn.
+  The agent sees it mid-turn and carries on in the same turn, keeping its
+  context and finished tools, though the step it was writing is cut short.
+  Wash asks for `idleBehavior: promptRequired`, so when no turn of the
+  adapter's is running (including the agent's own turn) the message goes
+  back to the head of the queue and on as an ordinary prompt. Enter still
+  queues; steering is always a deliberate act.
 - **Turns the agent starts itself** (2026-09-28). A background Bash that
   finishes wakes Claude Code into a turn of its own, with no
   `session/prompt` open. claude-agent-acp 0.81.2 swallows a prompt sent

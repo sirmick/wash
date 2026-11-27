@@ -550,6 +550,8 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       yolo: r?.yolo,
       showThinking: r?.show_thinking,
       queued: r?.queued,
+      pending: r?.pending,
+      canSteer: r?.can_steer,
       roots: r?.roots,
       background: r?.background,
     };
@@ -1349,6 +1351,8 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               }
               onAnswer={answer}
               onCancel={() => sendAgentd({ kind: 'agent_cancel', key: sessionKey() })}
+              onPendingCancel={(id) => sendAgentd({ kind: 'agent_pending_cancel', key: sessionKey(), id })}
+              onPendingSteer={(id) => sendAgentd({ kind: 'agent_pending_steer', key: sessionKey(), id })}
               onSetMode={(mode) => sendAgentd({ kind: 'agent_set_mode', key: sessionKey(), mode })}
               onSetConfig={(id, value) => sendAgentd({ kind: 'agent_set_config', key: sessionKey(), id, value })}
               links={links}

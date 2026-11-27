@@ -181,6 +181,30 @@ func (c *Client) Prompt(ctx context.Context, sessionID string, blocks ...Content
 	return res, err
 }
 
+// MethodSteer is the steering extension: a message delivered into the turn
+// that is running instead of queued behind it.
+const MethodSteer = "_session/steering"
+
+// CanSteer reports whether the agent advertised steering at initialize.
+func (c *Client) CanSteer() bool {
+	return c.init.Meta != nil && c.init.Meta.Steering != nil && c.init.Meta.Steering.Supported
+}
+
+// Steer delivers blocks into the session's running turn. It asks for
+// promptRequired when no turn is running, so the caller sends an ordinary
+// prompt and keeps that turn's lifecycle, rather than the agent starting a
+// detached one wash cannot see end.
+func (c *Client) Steer(ctx context.Context, sessionID string, blocks ...ContentBlock) (SteerOutcome, error) {
+	var res SteerOutcome
+	req := map[string]any{
+		"sessionId": sessionID,
+		"prompt":    blocks,
+		"_meta":     map[string]any{"steering": map[string]any{"idleBehavior": "promptRequired"}},
+	}
+	err := c.conn.Call(ctx, MethodSteer, req, &res)
+	return res, err
+}
+
 // Cancel aborts the running turn. It is a notification: the agent
 // acknowledges by ending the turn with StopCancelled, not by replying.
 func (c *Client) Cancel(sessionID string) error {

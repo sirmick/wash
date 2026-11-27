@@ -129,6 +129,14 @@ type Row struct {
 	// (docs/AGENT_MESSENGER.md semantics: a message typed mid-reply is
 	// sent when the reply finishes, not dropped and not interleaved).
 	Queued int `json:"queued,omitempty"`
+	// Pending are those prompts, in the order they will go, so a frontend
+	// shows what was typed rather than a bare count (the text vanished from
+	// the composer and reappeared only when the turn ended).
+	Pending []PendingPrompt `json:"pending,omitempty"`
+	// CanSteer is whether the adapter takes a message into the turn that is
+	// running (agent_pending_steer); without it a pending prompt can only
+	// wait or be cancelled.
+	CanSteer bool `json:"can_steer,omitempty"`
 	// Roots are folders this session may reach BEYOND its cwd (roots.go).
 	// On the row because every surface that shows a session must be able
 	// to say how wide it is: a session with three extra roots is a
@@ -396,4 +404,13 @@ type Adapter struct {
 	Note string `json:"note,omitempty"`
 	// Available is whether it can be launched here.
 	Available bool `json:"available"`
+}
+
+// PendingPrompt is a prompt waiting for the current turn to end.
+type PendingPrompt struct {
+	ID string `json:"id"`
+	// Text is what was typed, cut to 2000 bytes for the row.
+	Text string `json:"text"`
+	// Attachments counts the blocks sent with it.
+	Attachments int `json:"attachments,omitempty"`
 }
