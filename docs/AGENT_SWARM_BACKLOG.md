@@ -185,8 +185,9 @@ per-member resources) are now one design, [the workspace repository and Wash-man
   runs in a clean worktree at the recorded head, and that flags edits to test
   files since the base. Evidence: 35% of agents' "tests pass" claims were
   false when made, nearly all stale rather than invented.
-- **Unreported is a state.** Done 2026-11-27 with the queue view (R29); the
-  sidebar does not show either yet (live team view work).
+- **Unreported is a state.** Done 2026-11-27 with the queue view (R29). The
+  sidebar shows both, and each member's last reported checkout; ahead/behind
+  the target waits for managed worktrees.
 - **Wash mints work IDs (S, med).** The orchestrator reused P6-14 and
   `plan_set` upserts by ID. Refuse an upsert over a `reported` or `done` node
   unless marked as an update, or suffix IDs the way beads does.

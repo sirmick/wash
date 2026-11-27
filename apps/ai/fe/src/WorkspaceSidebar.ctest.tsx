@@ -39,3 +39,27 @@ test('with nobody ended there is no toggle', () => {
   const { queryByTestId } = sidebar([{ id: 'lead', name: 'Orchestrator', state: 'available' }]);
   expect(queryByTestId('workspace-show-ended')).toBeNull();
 });
+
+// What Wash recorded shows on the member: an unreported turn, the asks
+// queued for it, and the checkout its last result came from.
+test('a member shows unreported work, its queue and its last checkout', () => {
+  const f = {
+    workspace: {
+      id: 'w', name: 'W', state: 'active', plan: [{ id: 'K1', title: 'Timers', state: 'active' }], qa: [],
+      members: [{ id: 'lead', name: 'Orchestrator', state: 'available' }, { id: 'red', name: 'Red', state: 'available', node: 'K1', unreported: 'a2' }],
+      assignments: [
+        { id: 'a1', member_id: 'red', text: 'Review round 1', state: 'completed', identity: { dir: '/w', branch: 'wp-k1', commit: '0123456789abcdef', dirty: true, read_at: 1 } },
+        { id: 'a2', member_id: 'red', text: 'Review round 2', state: 'active' },
+      ],
+      messages: [
+        { id: 'm1', sender: 'lead', recipient: 'red', type: 'instruction', body: 'Review B12\nbrief', delivery: 'queued' },
+        { id: 'm2', sender: 'lead', recipient: 'red', type: 'progress', body: 'fyi', delivery: 'queued' },
+      ],
+    },
+  } as unknown as agentproto.WorkspaceState;
+  const { getByTestId, queryByTestId } = render(() => <WorkspaceSidebar frame={f} selected="" onSelect={() => {}} onAction={() => {}} />);
+  expect(getByTestId('workspace-unreported-red').textContent).toContain('Review round 2');
+  expect(getByTestId('workspace-queue-red').textContent).toContain('Queued: 1 · Review B12');
+  expect(getByTestId('workspace-checkout-red').textContent).toContain('wp-k1 at 0123456789 · uncommitted changes');
+  expect(queryByTestId('workspace-queue-lead')).toBeNull();
+});

@@ -45,6 +45,15 @@ export const WorkspaceSidebar: Component<{
     return order.sort((a, b) => (a === '' ? -1 : b === '' ? 1 : 0));
   }, undefined, { equals: (a, b) => a.length === b.length && a.every((c, i) => c === b[i]) });
   const membersOf = (code: string) => team().filter((m) => (m.node ?? '') === code);
+  // What a member has waiting, and the checkout its last result came from,
+  // as Wash recorded them: queued asks were invisible (WASH-R29), and a
+  // result's commit was only what the member typed.
+  const queued = (m: agentproto.Member) => (w().messages ?? []).filter((msg) =>
+    msg.recipient === m.id && msg.delivery === 'queued' && (msg.type === 'instruction' || msg.type === 'question'));
+  const lastReport = (m: agentproto.Member) => [...(w().assignments ?? [])].reverse().find((a) => a.member_id === m.id && a.identity);
+  const checkout = (id: agentproto.Identity) => id.unavailable ? `no git identity (${id.unavailable})`
+    : `${id.branch} at ${(id.commit ?? '').slice(0, 10)}${id.dirty ? ' · uncommitted changes' : ''}${id.untracked ? ' · untracked files' : ''}`;
+  const unreported = (m: agentproto.Member) => (w().assignments ?? []).find((a) => a.id === m.unreported);
   const heading = { font: tokens.type.titleSm, padding: `${tokens.spaceSm}px 0` };
   return (
     <aside data-testid="workspace-sidebar" aria-label="Agent workspace" style={{
@@ -137,6 +146,21 @@ export const WorkspaceSidebar: Component<{
           </div>
           <Show when={m.status}><div>{m.status}</div></Show>
           <Show when={m.waiting}><small style={{ color: tokens.fgMuted }}>{m.waiting}</small></Show>
+          <Show when={m.unreported}>
+            <div data-testid={`workspace-unreported-${m.id}`} style={{ color: tokens.accentRed }}>
+              <small>Unreported: ended its turn with {unreported(m)?.text ?? m.unreported} open</small>
+            </div>
+          </Show>
+          <Show when={queued(m).length > 0}>
+            <div data-testid={`workspace-queue-${m.id}`} title={queued(m).map((q) => q.body.split('\n')[0]).join('\n')} style={{ color: tokens.fgMuted }}>
+              <small>Queued: {queued(m).length} · {queued(m)[0].body.split('\n')[0]}</small>
+            </div>
+          </Show>
+          <Show when={lastReport(m)?.identity}>{(id) => (
+            <div data-testid={`workspace-checkout-${m.id}`} title={id().commit} style={{ color: id().dirty || id().unavailable ? tokens.accentRed : tokens.fgMuted, 'font-variant-numeric': 'tabular-nums' }}>
+              <small>Last result: {checkout(id())}</small>
+            </div>
+          )}</Show>
         </button>
           )}</For>
         </section>
