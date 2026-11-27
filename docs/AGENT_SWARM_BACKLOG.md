@@ -176,6 +176,71 @@ there; this list is the backlog, those files are the evidence.
 - **The `coding` slot resolves to a model this adapter rejects.** Redoubt
   catalog follow-up, "let's discuss" with the owner on 2026-10-04.
 
+## From the November firmware runs and the field survey (2026-11-26)
+
+Source: the switch-fw swarm (about 149 sessions and 1,067 commits,
+2026-11-02 to 11-24) and the survey in
+`~/reports/Swarm dev tools vs wash.md`. The common thread: Wash records
+what members *say* about commits, tests and verdicts and checks none of it.
+At matched compute every multi-agent topology loses to a single agent, and
+the losses are mostly specification, misalignment and unchecked claims, so
+these make the runtime the source of truth instead of adding coordination.
+Ordered by friction removed per unit of work.
+
+Four items below (commit identity, tree-bound receipts, handoffs from state,
+per-member resources) are now one design, [the workspace repository and Wash-managed worktrees](AGENT_WORKSPACE_REPO.md)
+(proposal, 2026-11-26); they stay listed here until it is built.
+
+- **Wash owns commit identity (M, high).** Results carry a `head`, which Wash
+  reads itself with `git rev-parse` in the member's working directory; a
+  claimed hash that differs is refused. `plan_accept` refuses a node whose
+  recorded head is not an ancestor of the target. Read-only git only. Field
+  evidence: a wrong ovs hash reported from memory, verification started on
+  the wrong commit, oldnew run 0/17 against the wrong tree.
+- **Gate receipts bound to a tree (M–L, high).** `plan_accept` gates are
+  exit codes the orchestrator asserts. Each receipt should carry the tree it
+  ran on and lapse on any later commit to the branch. Then take up the
+  deferred "checks run by Wash": one project-declared gate command that Wash
+  runs in a clean worktree at the recorded head, and that flags edits to test
+  files since the base. Evidence: 35% of agents' "tests pass" claims were
+  false when made, nearly all stale rather than invented.
+- **Unreported is a state (S–M, high).** A turn that ends with the assignment
+  active and no result gets one reminder today. Make it a visible
+  `unreported` state that wakes the orchestrator, like Claude teams' blocking
+  `TeammateIdle`. Land with the open "idle member with queued instructions
+  never takes a turn" bug and the per-member queue view (R29), plus a nudge
+  when an instruction ages behind an idle assignment (the P5-5 review sat
+  behind a warm-up assignment).
+- **Wash mints work IDs (S, med).** The orchestrator reused P6-14 and
+  `plan_set` upserts by ID. Refuse an upsert over a `reported` or `done` node
+  unless marked as an update, or suffix IDs the way beads does.
+- **Handoffs generated from state (M, med).** Prepend a Wash-written block to
+  `handoff_from`: node, assignment, verified head, gate receipts with their
+  trees, open threads, queued mail. The predecessor's narrative is labelled
+  advisory. Trigger `checkpoint` at `context_warn` rather than relying on a
+  nearly exhausted member to notice.
+- **Spill oversized results (S, low).** Over the 2000-byte limit, write the
+  body to `.wash/local/` and deliver the first line and the path, instead of
+  rejecting a verdict and making the reviewer resend.
+- **Reviewers on strong models; reproducers for blocks (S, design).** Review
+  helps one way only (Claude reviewing Codex 71.6→89.7%, Codex reviewing
+  Claude 91.4→82.8%), which cuts against cheap reviewers. A BLOCK should name
+  a reproducer or a concrete trace. Offer a fresh-context re-review after
+  many rounds; fold in the renewed-verdict fix (R23).
+- **Non-blocking `decision_request` (M, design).** Already listed above
+  (R27); the survey adds Devin's "Needs You" inbox as a model.
+- **Per-member resources (M, med).** A port, simulator instance and build
+  directory per member, and an optional worktree per node. The shared rtlsim
+  and stale build directories produced false failures.
+- **Hold the topology.** No worker-to-worker chatter beyond QA, no more
+  parallel writers. Cursor found locks cut 20 agents to the throughput of two
+  or three.
+- **Check MCP 2026-07-28 (S, verify first).** A secondary tracker says the
+  core becomes stateless with no `initialize`, and old and new do not
+  interoperate. The stdio bridge may need both; design the deferred `ask`
+  tool around `InputRequiredResult`, not elicitation. Confirm against
+  modelcontextprotocol.io before acting.
+
 # Earlier backlog, kept for reference
 
 The member-surface items (section 1) are to be reassessed once the plan and
