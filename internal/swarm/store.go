@@ -136,6 +136,9 @@ type Member struct {
 	// result, a waiting set or a handoff: the work is stalled until it
 	// reports. Cleared by any of those.
 	Unreported string `json:"unreported,omitempty"`
+	// LaunchIdentity is the member's checkout when it launched: where its
+	// first report's commit range starts.
+	LaunchIdentity *Identity `json:"launch_identity,omitempty"`
 	UpdatedAt int64    `json:"status_updated_at,omitempty"`
 	CanSpawn  bool     `json:"can_spawn"`
 	Retire    bool     `json:"retire,omitempty"`
@@ -151,6 +154,11 @@ type Assignment struct {
 	Result string `json:"result,omitempty"`
 	// Identity is the assignee's checkout when it reported the result.
 	Identity *Identity `json:"identity,omitempty"`
+	// Commits are what the assignee committed since Since, its previous
+	// recorded commit (an earlier report, or its launch), oldest first.
+	Since            string      `json:"since,omitempty"`
+	Commits          []CommitRef `json:"commits,omitempty"`
+	CommitsTruncated bool        `json:"commits_truncated,omitempty"`
 }
 type Message struct {
 	Thread     string `json:"thread_id,omitempty"`

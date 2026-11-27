@@ -7,6 +7,7 @@ package swarmgit
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -77,4 +78,62 @@ func ReadIdentity(dir string) swarm.Identity {
 		}
 	}
 	return id
+}
+
+// maxCommits bounds one recorded range: a range longer than this is
+// recorded up to here, and says so.
+const maxCommits = 500
+
+// Commits lists the commits in dir reachable from to and not from from,
+// oldest first, each with its stable patch id, so attribution survives a
+// rebase (the same change keeps its patch id under a new hash). An empty
+// from, or from equal to to, is no range. truncated says the range was
+// longer than maxCommits.
+func Commits(dir, from, to string) (out []swarm.CommitRef, truncated bool, err error) {
+	if from == "" || to == "" || from == to {
+		return nil, false, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), IdentityTimeout)
+	defer cancel()
+	spec := from + ".." + to
+	list, err := Command(ctx, dir, "log", "--reverse", "--format=%H%x00%s", "--max-count", fmt.Sprint(maxCommits+1), spec).Output()
+	if err != nil {
+		return nil, false, err
+	}
+	index := map[string]int{}
+	for _, line := range strings.Split(strings.TrimSpace(string(list)), "\n") {
+		sha, subject, ok := strings.Cut(line, "\x00")
+		if !ok {
+			continue
+		}
+		if len(out) == maxCommits {
+			truncated = true
+			break
+		}
+		index[sha] = len(out)
+		out = append(out, swarm.CommitRef{SHA: sha, Subject: subject})
+	}
+	// Patch ids for the whole range in one pass: log -p piped to patch-id.
+	logp := Command(ctx, dir, "log", "-p", "--format=commit %H", spec)
+	pid := Command(ctx, dir, "patch-id", "--stable")
+	pipe, err := logp.StdoutPipe()
+	if err != nil {
+		return out, truncated, nil
+	}
+	pid.Stdin = pipe
+	var ids strings.Builder
+	pid.Stdout = &ids
+	if logp.Start() == nil && pid.Start() == nil {
+		_ = logp.Wait()
+		_ = pid.Wait()
+	}
+	for _, line := range strings.Split(ids.String(), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 2 {
+			if i, ok := index[f[1]]; ok {
+				out[i].PatchID = f[0]
+			}
+		}
+	}
+	return out, truncated, nil
 }

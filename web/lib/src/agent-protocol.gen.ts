@@ -489,6 +489,13 @@ export interface Assignment {
   result?: string;
   /** Identity is the assignee's checkout when it reported the result. */
   identity?: Identity;
+  /**
+   * Commits are what the assignee committed since Since, its previous
+   * recorded commit (an earlier report, or its launch), oldest first.
+   */
+  since?: string;
+  commits?: CommitRef[];
+  commits_truncated?: boolean;
 }
 
 /**
@@ -578,6 +585,16 @@ export interface ClaimDenied {
 export interface Command {
   name: string;
   description?: string;
+}
+
+/**
+ * CommitRef is one commit in a member's recorded range: its hash, its
+ * stable patch id (the same change keeps it across a rebase) and subject.
+ */
+export interface CommitRef {
+  sha: string;
+  patch_id?: string;
+  subject?: string;
 }
 
 /** Config is one agent setting the session can change. */
@@ -891,6 +908,11 @@ export interface Member {
    * reports. Cleared by any of those.
    */
   unreported?: string;
+  /**
+   * LaunchIdentity is the member's checkout when it launched: where its
+   * first report's commit range starts.
+   */
+  launch_identity?: Identity;
   status_updated_at?: number;
   can_spawn: boolean;
   retire?: boolean;

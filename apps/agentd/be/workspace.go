@@ -592,6 +592,9 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 	// The slot's choice for how the member pane shows this model's thinking.
 	child.setShowThinking(settings.ShowThinking)
 	var initialAssignment *swarm.Assignment
+	// Where the member's first report's commit range starts; read before
+	// the store's lock.
+	launchAt := readIdentity(member.Cwd)
 	err = ws.store.Mutate(parent.sessionID, false, func(w *swarm.Workspace, _ *swarm.Member) error {
 		if w.State != "active" || w.ID != workspaceID {
 			return errors.New("workspace ended during spawn")
@@ -601,6 +604,7 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 			return errors.New("member ended during startup")
 		}
 		v.Session = child.sessionID
+		v.LaunchIdentity = &launchAt
 		v.LaunchSettings = &settings
 		v.InitialConfigs = initialConfigs
 		// What the adapter made of the advisory settings, beside what was

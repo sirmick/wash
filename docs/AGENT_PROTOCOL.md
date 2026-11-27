@@ -511,6 +511,9 @@ Ask is one question waiting for a human.
 | `state` | `string` |  |
 | `result?` | `string` |  |
 | `identity?` | `Identity` | Identity is the assignee's checkout when it reported the result. |
+| `since?` | `string` | Commits are what the assignee committed since Since, its previous recorded commit (an earlier report, or its launch), oldest first. |
+| `commits?` | `CommitRef[]` |  |
+| `commits_truncated?` | `boolean` |  |
 
 #### Attach
 
@@ -574,6 +577,16 @@ Command is one slash command the agent offers.
 |---|---|---|
 | `name` | `string` |  |
 | `description?` | `string` |  |
+
+#### CommitRef
+
+CommitRef is one commit in a member's recorded range: its hash, its stable patch id (the same change keeps it across a rebase) and subject.
+
+| Field | Type | |
+|---|---|---|
+| `sha` | `string` |  |
+| `patch_id?` | `string` |  |
+| `subject?` | `string` |  |
 
 #### Config
 
@@ -785,6 +798,7 @@ No fields.
 | `waiting_for?` | `string` |  |
 | `waiting_on?` | `string[]` | WaitingOn is a set of assignments this member created and is waiting for as a whole: their results are held and delivered together in one turn once every one has completed or failed. One wake-up per review round instead of one per reviewer. |
 | `unreported?` | `string` | Unreported is the assignment a member ended its turn on without a result, a waiting set or a handoff: the work is stalled until it reports. Cleared by any of those. |
+| `launch_identity?` | `Identity` | LaunchIdentity is the member's checkout when it launched: where its first report's commit range starts. |
 | `status_updated_at?` | `number` |  |
 | `can_spawn` | `boolean` |  |
 | `retire?` | `boolean` |  |

@@ -23,7 +23,11 @@ result arrived: `dir`, `branch`, `commit`, `tree`, `dirty` (tracked changes), `u
 `read_at`, or `unavailable` with the reason (2026-11-27). It is on the result message the
 assigner receives and on the assignment. Wash never parses hashes out of a member's text;
 the identity sits beside whatever the text claims. A handoff file starts with the same,
-as one line Wash writes ahead of the member's notes.
+as one line Wash writes ahead of the member's notes. The assignment also records `since`,
+the member's previous recorded commit (its last report, or `launch_identity`, the checkout
+it launched on), and `commits`, what it committed since then, oldest first, each with its
+stable `patch_id` so attribution survives a rebase. This is the provenance an audit joins
+`git blame` to.
 
 API 3.1 adds plan-mode control. `member_control` `configure` (orchestrator only) changes a live
 member's adapter settings, e.g. `configs:{"mode":"default"}` once its plan is approved; the change

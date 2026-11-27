@@ -1158,6 +1158,20 @@ func TestResultAndHandoffCarryTheCheckoutReadFromGit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// It launched on the first commit; its work since is the range.
+	launched := head
+	if err := s.Mutate("lead", true, func(w *swarm.Workspace, _ *swarm.Member) error {
+		swarm.GetMember(w, "impl").LaunchIdentity = &swarm.Identity{Commit: launched}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "isr.c"), []byte("void isr(void);\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "isr.c")
+	git("commit", "-q", "-m", "isr")
+	head = git("rev-parse", "HEAD")
 	if err := os.WriteFile(filepath.Join(repo, "new_test.c"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1175,6 +1189,11 @@ func TestResultAndHandoffCarryTheCheckoutReadFromGit(t *testing.T) {
 	}
 	if got == nil || got.Commit != head || got.Branch != "wp-k5" || got.Tree == "" || got.Dirty || !got.Untracked {
 		t.Fatalf("assignment identity = %+v, want %s on wp-k5, clean tracked files, untracked new_test.c", got, head)
+	}
+	for _, x := range w.Assignments {
+		if x.ID == a.ID && (x.Since != launched || len(x.Commits) != 1 || x.Commits[0].SHA != head || x.Commits[0].Subject != "isr" || x.Commits[0].PatchID == "") {
+			t.Fatalf("recorded range = since %s, %+v", x.Since, x.Commits)
+		}
 	}
 	var result *swarm.Message
 	for i := range w.Messages {

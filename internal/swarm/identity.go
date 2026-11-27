@@ -118,3 +118,42 @@ func LatestVerdict(w *Workspace, member, node string) *Verdict {
 	}
 	return nil
 }
+
+// CommitRef is one commit in a member's recorded range: its hash, its
+// stable patch id (the same change keeps it across a rebase) and subject.
+type CommitRef struct {
+	SHA     string `json:"sha"`
+	PatchID string `json:"patch_id,omitempty"`
+	Subject string `json:"subject,omitempty"`
+}
+
+// LastCommit is the newest commit Wash recorded for a member: its latest
+// stamped result, else the checkout it launched on. The next report's
+// range starts there.
+func LastCommit(w *Workspace, member string) string {
+	for i := len(w.Assignments) - 1; i >= 0; i-- {
+		a := w.Assignments[i]
+		if a.Member == member && a.Identity != nil && a.Identity.Commit != "" {
+			return a.Identity.Commit
+		}
+	}
+	if m := GetMember(w, member); m != nil && m.LaunchIdentity != nil {
+		return m.LaunchIdentity.Commit
+	}
+	return ""
+}
+
+// StampCommits records on assignment the commits its assignee made since
+// its previous report (or its launch): the provenance an audit joins git
+// blame to, keyed by patch id so a rebase keeps it.
+func (s *Store) StampCommits(session, assignment, since string, commits []CommitRef, truncated bool) error {
+	return s.Mutate(session, false, func(w *Workspace, m *Member) error {
+		for i := range w.Assignments {
+			if a := &w.Assignments[i]; a.ID == assignment && a.Member == m.ID {
+				a.Since, a.Commits, a.CommitsTruncated = since, commits, truncated
+				return nil
+			}
+		}
+		return fmt.Errorf("unknown assignment %s", assignment)
+	})
+}

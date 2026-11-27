@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/sirmick/wash/internal/swarm"
+	"github.com/sirmick/wash/internal/swarmgit"
 	"github.com/sirmick/wash/internal/workspacemcp"
 )
 
@@ -57,20 +58,36 @@ func resolveMember(s *swarm.Store, session, id string) (string, error) {
 	}
 	return m.ID, nil
 }
-// reportIdentity reads the caller's checkout when updates report a result,
-// outside the store's lock (git can take seconds on a large tree); nil
-// when nothing in updates reports.
-func reportIdentity(s *swarm.Store, h *hosted, updates []assignmentChange) *swarm.Identity {
+// report is what Wash reads about a reporting member's checkout, outside
+// the store's lock (git can take seconds on a large tree): its identity,
+// and the commits since its last recorded one.
+type report struct {
+	identity  swarm.Identity
+	since     string
+	commits   []swarm.CommitRef
+	truncated bool
+}
+
+// reportIdentity reads the caller's checkout when updates report a result;
+// nil when nothing in updates reports.
+func reportIdentity(s *swarm.Store, h *hosted, updates []assignmentChange) *report {
 	for _, u := range updates {
 		if u.Action == "complete" || u.Action == "fail" {
-			id := readIdentity(reportDir(s, h))
-			return &id
+			dir := reportDir(s, h)
+			r := &report{identity: readIdentity(dir)}
+			if w := s.View(h.sessionID); w != nil && r.identity.Unavailable == "" {
+				if m := workspaceMember(w, h.sessionID); m != nil {
+					r.since = swarm.LastCommit(w, m.ID)
+					r.commits, r.truncated, _ = swarmgit.Commits(dir, r.since, r.identity.Commit)
+				}
+			}
+			return r
 		}
 	}
 	return nil
 }
 
-func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange, ident *swarm.Identity) ([]any, error) {
+func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange, rep *report) ([]any, error) {
 	if len(updates) > 100 {
 		return nil, errors.New("maximum 100 assignment changes")
 	}
@@ -119,8 +136,13 @@ func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange, ide
 			if err := s.Complete(h.sessionID, u.ID, u.Body, u.Action == "fail"); err != nil {
 				return fail(i, err)
 			}
-			if ident != nil {
-				if err := s.StampIdentity(h.sessionID, u.ID, *ident); err != nil {
+			var ident *swarm.Identity
+			if rep != nil {
+				ident = &rep.identity
+				if err := s.StampIdentity(h.sessionID, u.ID, rep.identity); err != nil {
+					return fail(i, err)
+				}
+				if err := s.StampCommits(h.sessionID, u.ID, rep.since, rep.commits, rep.truncated); err != nil {
 					return fail(i, err)
 				}
 			}
@@ -434,8 +456,11 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 		if err := ws.unarchiveQA(h.sessionID, reopen); err != nil {
 			return nil, err
 		}
-		ident := reportIdentity(ws.store, h, p.Results)
-		if ident == nil && p.Verdict != nil {
+		rep := reportIdentity(ws.store, h, p.Results)
+		var ident *swarm.Identity
+		if rep != nil {
+			ident = &rep.identity
+		} else if p.Verdict != nil {
 			id := readIdentity(reportDir(ws.store, h))
 			ident = &id
 		}
@@ -446,7 +471,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 					return nil, errors.New("assignment_results only accepts complete/fail; create assignments with assignment_update")
 				}
 			}
-			results, err := applyAssignments(s, h, p.Results, ident)
+			results, err := applyAssignments(s, h, p.Results, rep)
 			if err != nil {
 				return nil, err
 			}
@@ -586,9 +611,9 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 		if len(p.Updates) == 0 {
 			return nil, errors.New("updates required")
 		}
-		ident := reportIdentity(ws.store, h, p.Updates)
+		rep := reportIdentity(ws.store, h, p.Updates)
 		return ws.store.Transaction(h.sessionID, c.Name, p.Request, c.Arguments, false, func(s *swarm.Store) (any, error) {
-			results, err := applyAssignments(s, h, p.Updates, ident)
+			results, err := applyAssignments(s, h, p.Updates, rep)
 			if err != nil || p.Wait == nil {
 				return results, err
 			}
