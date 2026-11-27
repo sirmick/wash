@@ -194,16 +194,37 @@ func (ws *workspaceService) contextNudges() {
 			if slices.Contains(w.Nudged, key) {
 				continue
 			}
-			body := fmt.Sprintf("%s has used %d%% of its context window (%d of %d tokens). Before it stalls: have it write a handoff (member_update handoff), end it, and launch a replacement with handoff_from:%q.", m.Name, int(100*share), u.Used, u.Size, memberRef(m))
+			body := fmt.Sprintf("%s has used %d%% of its context window (%d of %d tokens). Wash has queued it a checkpoint: it saves its work, writes its handoff and waits. Then end it and launch a replacement with handoff_from:%q.", m.Name, int(100*share), u.Used, u.Size, memberRef(m))
 			if step > 0 {
 				body = fmt.Sprintf("%s is still running at %d%% of its context window (%d of %d tokens). Have it write its handoff at the next commit boundary (member_update handoff), end it, and launch a replacement with handoff_from:%q.", m.Name, int(100*share), u.Used, u.Size, memberRef(m))
 			}
 			_ = ws.store.Mutate(workspaceLeadSession(w), false, func(w *swarm.Workspace, _ *swarm.Member) error {
 				swarm.NudgeOnce(w, key, body)
+				if step == 0 {
+					autoCheckpoint(w, m.ID)
+				}
 				return nil
 			})
 			ws.signal()
 		}
+	}
+}
+
+// autoCheckpoint queues the checkpoint instruction for a member that has
+// just crossed context_warn, as the lead of its next turn. Members were left
+// to notice their own context: the warning went to the orchestrator, which
+// had to send a checkpoint, and by then members had run out mid-task
+// (switch-fw sched-rates, P4-4, P4-5, P7). This does not interrupt a running
+// turn or supersede the orchestrator's instructions; a checkpoint already
+// on its way (the orchestrator's) is enough.
+func autoCheckpoint(w *swarm.Workspace, member string) {
+	for _, msg := range w.Messages {
+		if msg.Recipient == member && msg.Priority == "checkpoint" && (msg.State == "queued" || msg.State == "dispatched") {
+			return
+		}
+	}
+	if v, err := swarm.AddMessage(w, "wash", member, "instruction", checkpointInstruction+"\n\n(Sent by Wash: your context window passed the workspace's context_warn.)", "", "", ""); err == nil {
+		v.Priority = "checkpoint"
 	}
 }
 

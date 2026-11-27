@@ -990,6 +990,20 @@ func TestContextUseIsReportedAtEachTenthAndShownOnThePlan(t *testing.T) {
 	if n, last := notes(); n != 2 || !strings.Contains(last, "still running at 73%") {
 		t.Fatalf("one tenth on: %d %q", n, last)
 	}
+	// Crossing the threshold also queued the member one checkpoint, as the
+	// lead of its next turn, and only one.
+	checkpoints := 0
+	for _, msg := range s.View("lead").Messages {
+		if msg.Recipient == "impl" && msg.Sender == "wash" && msg.Priority == "checkpoint" && msg.State == "queued" {
+			checkpoints++
+		}
+	}
+	if checkpoints != 1 {
+		t.Fatalf("checkpoints queued for the member = %d, want 1", checkpoints)
+	}
+	if batch, _ := s.Next("ctx-impl-s"); len(batch) == 0 || batch[0].Priority != "checkpoint" || !strings.HasPrefix(batch[0].Body, "Checkpoint:") {
+		t.Fatalf("next turn = %+v, want the checkpoint first", batch)
+	}
 	got, err := qaFileCall(t, ws, &hosted{sessionID: "lead"}, "plan_get", map[string]any{})
 	if err != nil {
 		t.Fatal(err)

@@ -186,6 +186,9 @@ template into every setup. An unknown key is an error naming it. A role's instru
 are put before the instructions of every new member with that role. `context_warn`
 (default 0.6) is the share of its context window at which a member's use is reported to
 the orchestrator, with the handoff to make, and again at each further tenth of the window.
+At the first crossing Wash also queues the member the checkpoint instruction itself, as
+the lead of its next turn (2026-11-27), unless a checkpoint is already on its way. It does
+not interrupt the running turn or supersede the orchestrator's queued instructions.
 
 - Omitted fields stay. A member's `model` names a slot of the workspace catalog, or a
   model id that must come from provider choices. An adapter's own list (`anthropic`)
