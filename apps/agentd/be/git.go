@@ -11,7 +11,6 @@ package agentd
 
 import (
 	"context"
-	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/sirmick/wash/internal/agentproto"
 	"github.com/sirmick/wash/internal/swarm"
+	"github.com/sirmick/wash/internal/swarmgit"
 )
 
 // gitTimeout bounds one lookup. A repo on a stalled network mount must
@@ -101,17 +101,10 @@ func refreshGitAfterTool(cwd string) {
 	go resolveGit(cwd)
 }
 
-// gitCommand runs git in dir the way Wash must in a checkout an agent
-// controls. The repository's own config is the agent's to write, and some
-// of it runs programs: core.fsmonitor is executed by status, so it is
-// switched off, and hooks are pointed nowhere. --no-optional-locks keeps
-// status from refreshing the index, which takes index.lock and could make
-// the member's own git commit fail while this sweep runs.
+// gitCommand is swarmgit.Command: git run in a checkout an agent controls,
+// with none of the repository's own config allowed to run.
 func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	base := []string{"--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", dir}
-	cmd := exec.CommandContext(ctx, "git", append(base, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
-	return cmd
+	return swarmgit.Command(ctx, dir, args...)
 }
 
 // lookupGit runs the two git commands. Anything unexpected — not a repo,
@@ -167,54 +160,5 @@ func applyGit(cwd string, info gitInfo) {
 	})
 }
 
-// identityTimeout bounds reading a reporting member's checkout. Longer than
-// the roster's lookup: a status of a large tree takes a while, and this
-// runs once per report rather than on every sweep.
-var identityTimeout = 5 * time.Second
-
-// readIdentity reads dir's checkout for a result or handoff: commit, tree,
-// branch, and whether anything is uncommitted or untracked. It never fails
-// a report; whatever stops it is recorded as Unavailable.
-func readIdentity(dir string) swarm.Identity {
-	id := swarm.Identity{Dir: dir, ReadAt: time.Now().UnixMilli()}
-	if dir == "" {
-		id.Unavailable = "no working directory"
-		return id
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), identityTimeout)
-	defer cancel()
-	out, err := gitCommand(ctx, dir, "rev-parse", "HEAD", "HEAD^{tree}", "--abbrev-ref", "HEAD").Output()
-	if err != nil {
-		id.Unavailable = "not a git checkout, or it has no commit"
-		if ctx.Err() != nil {
-			id.Unavailable = "git took longer than " + identityTimeout.String()
-		}
-		return id
-	}
-	lines := strings.Fields(string(out))
-	if len(lines) != 3 {
-		id.Unavailable = "unexpected rev-parse output"
-		return id
-	}
-	id.Commit, id.Tree, id.Branch = lines[0], lines[1], lines[2]
-	if id.Branch == "HEAD" {
-		id.Branch = "detached"
-	}
-	st, err := gitCommand(ctx, dir, "status", "--porcelain", "--untracked-files=normal").Output()
-	if err != nil {
-		id.Unavailable = "git status failed"
-		if ctx.Err() != nil {
-			id.Unavailable = "git status took longer than " + identityTimeout.String()
-		}
-		return id
-	}
-	for _, line := range strings.Split(string(st), "\n") {
-		switch {
-		case strings.HasPrefix(line, "??"):
-			id.Untracked = true
-		case strings.TrimSpace(line) != "":
-			id.Dirty = true
-		}
-	}
-	return id
-}
+// readIdentity is swarmgit.ReadIdentity, for a result or handoff.
+func readIdentity(dir string) swarm.Identity { return swarmgit.ReadIdentity(dir) }
