@@ -284,7 +284,7 @@ func TestRuleScope(t *testing.T) {
 
 func TestMergeLeavesTheBuiltInLaunchAloneWhenNothingIsConfigured(t *testing.T) {
 	var p Policy
-	base := Launch{Command: "/usr/bin/gemini", Args: []string{"--experimental-acp"}}
+	base := Launch{Command: "/usr/bin/gemini", Args: []string{"--acp"}}
 	got := p.Merge("gemini", base)
 	if got.Command != base.Command {
 		t.Errorf("command = %q", got.Command)

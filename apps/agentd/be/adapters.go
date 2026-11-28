@@ -78,7 +78,9 @@ var adapters = []adapterDef{
 		Name:    "Gemini CLI",
 		Command: "gemini",
 		// Gemini speaks ACP natively rather than through an adapter.
-		Args: []string{"--experimental-acp"},
+		// --acp since 0.71 (--experimental-acp is deprecated there).
+		Args:    []string{"--acp"},
+		Package: "@google/gemini-cli",
 	},
 	{
 		ID:      "opencode",

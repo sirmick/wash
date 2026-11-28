@@ -43,7 +43,7 @@ The table in `apps/agentd/be/adapters.go`: **Claude Code**
 (`claude-agent-acp`, npm `@agentclientprotocol/claude-agent-acp`),
 **Codex** (`codex-acp`, npm `@agentclientprotocol/codex-acp`),
 **OpenCode** (`opencode acp`, npm `opencode-ai`) and **Gemini CLI**
-(`gemini --experimental-acp`, no npm fallback). A binary on `PATH` wins,
+(`gemini --acp`, npm `@google/gemini-cli`; `--experimental-acp` before 0.71). A binary on `PATH` wins,
 else `npx --yes <package>`; an adapter that can't launch is greyed with the
 reason. wash's packages ship no adapter and no Node dependency. Claude,
 Codex and OpenCode are verified against real adapters (§6); Gemini is in the

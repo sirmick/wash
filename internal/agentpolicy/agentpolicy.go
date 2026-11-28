@@ -406,7 +406,7 @@ func (p *Policy) AgentFor(id string) AgentConfig {
 //
 //   - command: the user's wins outright when set.
 //   - args: built-in FIRST, then the user's. The built-in args are what
-//     make the process an ACP adapter (`--experimental-acp`); appending
+//     make the process an ACP adapter (`--acp`); appending
 //     keeps them and still lets a later flag override an earlier one,
 //     which is how every CLI resolves a repeat.
 //   - env: added to what the process inherits, never replacing it.
