@@ -602,7 +602,8 @@ New `apps/agentd/be/acp.go`:
   pending bubble ("Pending · sent when this turn ends") with Cancel, instead
   of vanishing from the composer until the turn ended; the row carries the
   queue (`pending`). Where the adapter advertises steering at initialize
-  (`_meta.steering.supported`, claude-agent-acp 0.81+), each bubble also
+  (`_meta.steering.supported`: claude-agent-acp 0.81+, and codex-acp 2.12+, which
+  maps it onto Codex's own `turn/steer` and declines review and compact turns), each bubble also
   offers Send now: `_session/steering` delivers it into the running turn.
   The agent sees it mid-turn and carries on in the same turn, keeping its
   context and finished tools, though the step it was writing is cut short.
