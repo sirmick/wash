@@ -48,6 +48,12 @@ const (
 	// class so receivers replace any cached copy (RFC 6762 §10.2). Set on
 	// our SRV/TXT/A (we own them); left off the shared PTR.
 	cacheFlush = 0x8000
+
+	// minAnnounceGap is the least time between two multicasts of our records
+	// on one interface (RFC 6762 §6). Without it every query copy — and an
+	// mDNS reflector hands us one per subnet it bridges — draws a full
+	// response, which the reflector then copies back into every subnet.
+	minAnnounceGap = time.Second
 )
 
 // fqService is "_wash._tcp.local." — the PTR query/answer name.
@@ -110,6 +116,11 @@ type Server struct {
 	advertise *ServiceInfo
 
 	sendMu sync.Mutex // SetMulticastInterface mutates shared conn state
+	// lastAnnounce is when our records were last multicast, by interface
+	// index. Guarded by sendMu.
+	lastAnnounce map[int]time.Time
+	// write, if set, replaces the socket write (tests).
+	write func(ifi *net.Interface, pkt []byte) error
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -255,7 +266,10 @@ func (s *Server) readLoop(ctx context.Context) {
 			s.dbgf("mdns: dropped self packet from %s", ua.IP)
 			continue // our own packet looped back
 		}
-		_ = cm
+		ifIndex := 0
+		if cm != nil {
+			ifIndex = cm.IfIndex
+		}
 		var msg dnsmessage.Message
 		if err := msg.Unpack(buf[:n]); err != nil {
 			continue
@@ -268,24 +282,59 @@ func (s *Server) readLoop(ctx context.Context) {
 				s.handleResponse(&msg)
 			}
 		} else if s.advertise != nil {
-			s.handleQuery(&msg)
+			s.handleQuery(&msg, ifIndex)
 		}
 	}
 }
 
 // handleQuery answers a query that asks for our service (PTR on
-// "_wash._tcp.local.") with a single self-contained response packet.
-func (s *Server) handleQuery(msg *dnsmessage.Message) {
+// "_wash._tcp.local.") with a single self-contained response packet, on
+// the interface the query arrived on (ifIndex 0, unknown, means all). A
+// querier that already lists our PTR as a known answer gets no reply.
+func (s *Server) handleQuery(msg *dnsmessage.Message, ifIndex int) {
+	if !asksForService(msg) {
+		return
+	}
+	if s.knownAnswer(msg) {
+		s.dbgf("mdns: querier already knows us; reply suppressed")
+		return
+	}
+	pkt, err := s.buildAnnouncement()
+	if err != nil {
+		return
+	}
+	s.sendAnnouncement(pkt, ifIndex, time.Now())
+}
+
+// asksForService reports whether msg has a PTR/ANY question for our service.
+func asksForService(msg *dnsmessage.Message) bool {
 	want := strings.ToLower(fqService())
 	for _, q := range msg.Questions {
 		if q.Type != dnsmessage.TypePTR && q.Type != dnsmessage.TypeALL {
 			continue
 		}
 		if strings.ToLower(q.Name.String()) == want {
-			s.announce()
-			return
+			return true
 		}
 	}
+	return false
+}
+
+// knownAnswer reports whether the query's known-answer section already
+// holds our PTR with at least half its TTL left (RFC 6762 §7.1).
+func (s *Server) knownAnswer(msg *dnsmessage.Message) bool {
+	want := strings.ToLower(fqService())
+	inst := strings.ToLower(s.advertise.Instance + "." + fqService())
+	for _, r := range msg.Answers {
+		ptr, ok := r.Body.(*dnsmessage.PTRResource)
+		if !ok || strings.ToLower(r.Header.Name.String()) != want {
+			continue
+		}
+		if strings.ToLower(ptr.PTR.String()) == inst && r.Header.TTL >= recordTTL/2 {
+			return true
+		}
+	}
+	return false
 }
 
 // handleResponse assembles peers from a response and emits each via
@@ -381,7 +430,47 @@ func (s *Server) announce() {
 	if err != nil {
 		return
 	}
-	s.send(pkt)
+	s.sendAnnouncement(pkt, 0, time.Now())
+}
+
+// sendAnnouncement multicasts pkt out of the joined interface with index
+// ifIndex — or every joined interface if ifIndex is 0 or not one we joined —
+// skipping any interface our records went out on within minAnnounceGap.
+func (s *Server) sendAnnouncement(pkt []byte, ifIndex int, now time.Time) {
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	if s.lastAnnounce == nil {
+		s.lastAnnounce = map[int]time.Time{}
+	}
+	targets := s.ifaces
+	for i := range s.ifaces {
+		if s.ifaces[i].Index == ifIndex {
+			targets = s.ifaces[i : i+1]
+			break
+		}
+	}
+	for i := range targets {
+		ifi := &targets[i]
+		if last, ok := s.lastAnnounce[ifi.Index]; ok && now.Sub(last) < minAnnounceGap {
+			s.dbgf("mdns: announce on %s rate-limited", ifi.Name)
+			continue
+		}
+		if s.writeOn(ifi, pkt) == nil {
+			s.lastAnnounce[ifi.Index] = now
+		}
+	}
+}
+
+// writeOn multicasts pkt out of ifi. Caller holds sendMu.
+func (s *Server) writeOn(ifi *net.Interface, pkt []byte) error {
+	if s.write != nil {
+		return s.write(ifi, pkt)
+	}
+	if err := s.pc.SetMulticastInterface(ifi); err != nil {
+		return err
+	}
+	_, err := s.pc.WriteTo(pkt, nil, s.dst)
+	return err
 }
 
 // query sends a PTR question for the wash service on every joined interface.
@@ -454,16 +543,14 @@ func (s *Server) queryLoop(ctx context.Context) {
 	}
 }
 
-// send writes pkt to the multicast group out of each joined interface.
+// send writes pkt to the multicast group out of each joined interface. Used
+// for queries; announcements go through sendAnnouncement's rate limit.
 // SetMulticastInterface mutates conn state, so it's serialized.
 func (s *Server) send(pkt []byte) {
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
 	for i := range s.ifaces {
-		if err := s.pc.SetMulticastInterface(&s.ifaces[i]); err != nil {
-			continue
-		}
-		_, _ = s.pc.WriteTo(pkt, nil, s.dst)
+		_ = s.writeOn(&s.ifaces[i], pkt)
 	}
 }
 

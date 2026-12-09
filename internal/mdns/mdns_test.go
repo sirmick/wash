@@ -3,6 +3,7 @@ package mdns
 import (
 	"net"
 	"testing"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -128,6 +129,101 @@ func TestForeignServiceIgnored(t *testing.T) {
 	}
 	if got[0].Instance != "realbox" {
 		t.Errorf("emitted wrong instance %q (foreign service leaked?)", got[0].Instance)
+	}
+}
+
+// replyServer is an advertising Server on two fake interfaces that records
+// which interface each write went out of, instead of touching a socket.
+func replyServer(sent *[]int) *Server {
+	return &Server{
+		ifaces:    []net.Interface{{Index: 2, Name: "eth0"}, {Index: 3, Name: "eth1"}},
+		advertise: &ServiceInfo{Instance: "carrier", Port: 22, IPv4: []net.IP{net.IPv4(10, 0, 0, 2)}},
+		write: func(ifi *net.Interface, _ []byte) error {
+			*sent = append(*sent, ifi.Index)
+			return nil
+		},
+	}
+}
+
+func washQuery(known ...dnsmessage.Resource) *dnsmessage.Message {
+	return &dnsmessage.Message{
+		Questions: []dnsmessage.Question{{Name: dnsmessage.MustNewName(fqService()), Type: dnsmessage.TypePTR, Class: dnsmessage.ClassINET}},
+		Answers:   known,
+	}
+}
+
+// TestQueryAnsweredOnArrivalInterface: a query is answered only on the
+// interface it came in on, not multicast out of every joined interface
+// (where an mDNS reflector would copy it into every other subnet again).
+func TestQueryAnsweredOnArrivalInterface(t *testing.T) {
+	var sent []int
+	s := replyServer(&sent)
+	s.handleQuery(washQuery(), 3)
+	if len(sent) != 1 || sent[0] != 3 {
+		t.Fatalf("sent on %v, want [3]", sent)
+	}
+	// Unknown arrival interface (no control message): answer everywhere.
+	sent = nil
+	s.lastAnnounce = nil
+	s.handleQuery(washQuery(), 0)
+	if len(sent) != 2 {
+		t.Fatalf("unknown iface: sent on %v, want both", sent)
+	}
+}
+
+// TestAnnounceRateLimitedPerInterface: a burst of queries (a reflector
+// hands us one copy per subnet it bridges) draws at most one response per
+// interface per second (RFC 6762 §6).
+func TestAnnounceRateLimitedPerInterface(t *testing.T) {
+	var sent []int
+	s := replyServer(&sent)
+	pkt, err := s.buildAnnouncement()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Now()
+	s.sendAnnouncement(pkt, 2, t0)
+	s.sendAnnouncement(pkt, 2, t0.Add(300*time.Millisecond)) // limited
+	s.sendAnnouncement(pkt, 3, t0.Add(300*time.Millisecond)) // other iface: fine
+	s.sendAnnouncement(pkt, 0, t0.Add(600*time.Millisecond)) // both limited
+	s.sendAnnouncement(pkt, 2, t0.Add(minAnnounceGap))       // gap elapsed
+	want := []int{2, 3, 2}
+	if len(sent) != len(want) {
+		t.Fatalf("sent on %v, want %v", sent, want)
+	}
+	for i := range want {
+		if sent[i] != want[i] {
+			t.Fatalf("sent on %v, want %v", sent, want)
+		}
+	}
+}
+
+// TestKnownAnswerSuppression: a querier that already lists our PTR with
+// at least half its TTL left gets no reply (RFC 6762 §7.1); a stale one,
+// or another instance's PTR, still does.
+func TestKnownAnswerSuppression(t *testing.T) {
+	ptr := func(inst string, ttl uint32) dnsmessage.Resource {
+		return dnsmessage.Resource{
+			Header: dnsmessage.ResourceHeader{Name: dnsmessage.MustNewName(fqService()), Type: dnsmessage.TypePTR, Class: dnsmessage.ClassINET, TTL: ttl},
+			Body:   &dnsmessage.PTRResource{PTR: dnsmessage.MustNewName(inst + "." + fqService())},
+		}
+	}
+	cases := []struct {
+		name  string
+		known dnsmessage.Resource
+		reply bool
+	}{
+		{"fresh own PTR", ptr("Carrier", recordTTL), false},
+		{"stale own PTR", ptr("carrier", recordTTL/2-1), true},
+		{"other instance", ptr("otherbox", recordTTL), true},
+	}
+	for _, c := range cases {
+		var sent []int
+		s := replyServer(&sent)
+		s.handleQuery(washQuery(c.known), 2)
+		if got := len(sent) > 0; got != c.reply {
+			t.Errorf("%s: replied=%v, want %v", c.name, got, c.reply)
+		}
 	}
 }
 
