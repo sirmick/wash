@@ -40,6 +40,8 @@ wash-display/build/
 wash-display/*.deb
 # Vendored wlroots is committed as SOURCE; its Meson build output is not.
 wash-display/third_party/wlroots/build/
+# ...nor is its install prefix (Makefile WLROOTS_PREFIX, WLROOTS_VENDORED=1).
+wash-display/.wlroots/
 
 # Vendored reference sources (mac-phoenix, greenfield) for the
 # compositor work — heavy borrow, never committed.
