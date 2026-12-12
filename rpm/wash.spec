@@ -1,5 +1,5 @@
 Name:           wash
-Version:        0.22.0
+Version:        0.23.0
 Release:        1%{?dist}
 Summary:        Lightweight remote-admin desktop environment
 
@@ -205,6 +205,21 @@ fi
 exit 0
 
 %changelog
+* Sat Dec 12 2026 sirmick <sirmick@gmail.com> - 0.23.0-1
+- Agents (security): git lookups in agent checkouts run none of the
+  repository's config (core.fsmonitor could run a program in agentd).
+- Agents: mid-turn messages show as pending, with Cancel and Send now
+  (steering); Gemini CLI on --acp; GPT-6.3 verified via Codex/OpenCode.
+- Agents: transcript links in bold, code and commands; files outside the
+  session folder open again.
+- Workspaces: results carry their git checkout and commits; verdicts,
+  blocking decisions, unreported turns, checkpoints, oversize results.
+- Router: a refused open shows a toast.
+- Long uptime: background tabs stop reconnecting every ~95s.
+- Edit: File > Download.
+- Discovery: mDNS replies once per interface per second, on the
+  arrival interface only.
+
 * Fri Nov 13 2026 sirmick <sirmick@gmail.com> - 0.22.0-1
 - wash-login (security): the su backend accepted any password when run
   as root, and tty line editing let edited passwords ("pw\njunk") pass;

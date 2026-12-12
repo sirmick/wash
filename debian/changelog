@@ -1,3 +1,41 @@
+wash (0.23.0-1) unstable; urgency=medium
+
+  * Agents (security): agentd's branch/dirty sweep ran git status in
+    checkouts agents control, so a member could run a program inside
+    agentd through its own .git/config (core.fsmonitor). Those lookups
+    now run with none of the repository's config, and no longer take
+    index.lock out from under a member's own commit.
+  * Agents: a message typed mid-turn shows as a pending bubble with
+    Cancel, and, where the adapter supports steering (Claude Code,
+    Codex), Send now delivers it into the running turn. Gemini CLI
+    launches with --acp and falls back to npx. GPT-6.3 (gpt-6.3-astra)
+    verified through Codex and OpenCode; on a ChatGPT login it needs a
+    recent Codex (0.177.3 offers it, 0.157.1 does not).
+  * Agents: transcript links. One scanner for every transcript text, so
+    URLs in bold and code and paths in commands are clickable, and a
+    file outside the session folder opens again.
+  * Workspaces: each result carries the checkout Wash read from git
+    (branch, commit, changes) and the commits its member made, by patch
+    id. A reviewer's verdict is its own record and the newest counts. An
+    owner decision can block the plan nodes it names rather than its
+    asker. A member that ends its turn with nothing reported is shown as
+    unreported; one crossing context_warn is queued a checkpoint; a
+    result over the report limit is saved, not refused; a reused id with
+    a new title is refused. A member whose idle never comes no longer
+    sits on its mail. The team sidebar shows unreported work, queues and
+    checkouts.
+  * Router: a refused open says so in a toast instead of a log line.
+  * Long uptime: a background tab no longer reconnects every ~95s and
+    re-renders every transcript (the "out of memory" stutter after days
+    up).
+  * Edit: File > Download saves the open document, unsaved edits
+    included, to the browser.
+  * Discovery: mDNS answers a query once, on the interface it arrived
+    on, at most once a second per interface. Behind an mDNS reflector a
+    multi-homed box used to flood the LAN with responses.
+
+ -- Michael <sirmick@gmail.com>  Sat, 12 Dec 2026 05:06:02 +0000
+
 wash (0.22.0-1) unstable; urgency=high
 
   * wash-login (security): the default su backend accepted wrong
