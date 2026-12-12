@@ -415,6 +415,14 @@ releases; Fable 5.1 and every Codex model are pinned IDs. Codex's `read-only`
 mode still asks rather than refusing ("Always ask to edit external files"),
 so it does not make a reviewer read-only.
 
+**GPT-6.3 (2026-12-12).** `gpt-6.3-astra` passes every capture scenario
+(`internal/acp/testdata/wire/*-gpt-6.3-astra-*`) three ways: codex-acp 2.14.0
+on a ChatGPT login, codex-acp 2.14.0 on OpenRouter (`openai/gpt-6.3-astra`),
+and OpenCode 1.19.6 on OpenRouter. On the ChatGPT login the model list comes
+from the installed Codex: 0.157.1 still offers only `gpt-6-*` and
+`gpt-5.6-luna`, while 0.177.3 adds `gpt-6.1-*`, `gpt-6.2-*` and
+`gpt-6.3-astra`. The OpenAI catalogs keep `gpt-6-*`, which every Codex offers.
+
 ### Catalogs, connections and keys (2026-09-24, renamed 2026-09-25)
 
 The launcher picks a **catalog** and a **model** rather than an adapter. A

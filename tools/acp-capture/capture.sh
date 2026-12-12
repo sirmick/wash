@@ -13,6 +13,10 @@
 #                        keys.json, or its own login)
 #   claude-openrouter    Claude Code on the OpenRouter key (claude@openrouter)
 #
+# WASH_ACP_MODEL overrides the OpenRouter model of codex-openrouter and
+# opencode-openrouter (e.g. openai/gpt-6.3-astra); the capture label then
+# names it (codex-openrouter-gpt-6.3-astra).
+#
 # Keys come from ~/.config/wash/keys.json, as wash's connections inject them,
 # and never reach the captures (the test redacts them).
 set -euo pipefail
@@ -25,7 +29,7 @@ need_key() { [ -n "$1" ] || { echo "capture.sh: no $2 key in $keys" >&2; exit 1;
 bin_or_npx() { if command -v "$1" >/dev/null; then echo "$1 ${*:3}"; else echo "npx --yes $2 ${*:3}"; fi; }
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-model=deepseek/deepseek-v4.1-flash
+model=${WASH_ACP_MODEL:-deepseek/deepseek-v4.1-flash}
 
 case $preset in
 codex-openrouter | codex-chatgpt)
@@ -73,5 +77,7 @@ claude-openrouter)
 	;;
 esac
 
-export WASH_ACP_CAPTURE_LABEL=${WASH_ACP_CAPTURE_LABEL:-$preset}
+label=$preset
+if [ -n "${WASH_ACP_MODEL:-}" ]; then label=$preset-${WASH_ACP_MODEL##*/}; fi
+export WASH_ACP_CAPTURE_LABEL=${WASH_ACP_CAPTURE_LABEL:-$label}
 GOMAXPROCS=${GOMAXPROCS:-4} go test ./internal/acp/ -run '^TestCaptureAgainstRealAdapter$' -v -count=1 -timeout 30m

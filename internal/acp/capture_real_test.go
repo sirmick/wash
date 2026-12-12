@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"syscall"
@@ -570,6 +571,8 @@ func (x recWriter) Write(p []byte) (int, error) {
 
 func (w *wireRecorder) writer(wr io.Writer) io.Writer { return recWriter{w: wr, rec: w} }
 
+var emailRE = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+
 func (w *wireRecorder) jsonl(redact [][2]string) []byte {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -584,6 +587,10 @@ func (w *wireRecorder) jsonl(redact [][2]string) []byte {
 			s = strings.ReplaceAll(s, strings.Trim(string(esc), `"`), r[1])
 			s = strings.ReplaceAll(s, r[0], r[1])
 		}
+		// An adapter on a personal login reports the account (Codex's
+		// auth/status_update carries the ChatGPT email), so no address
+		// survives into a capture.
+		s = emailRE.ReplaceAllString(s, "$$EMAIL")
 		buf.WriteString(s)
 		buf.WriteByte('\n')
 	}
