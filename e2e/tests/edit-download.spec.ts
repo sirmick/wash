@@ -48,3 +48,29 @@ test('a folder downloads as a zip', async ({ page, router }) => {
   expect(download.suggestedFilename()).toBe('sub.zip');
   expect(readFileSync((await download.path())!).subarray(0, 2).toString('latin1')).toBe('PK');
 });
+
+// File ▸ Download sends the open document as it stands in the editor, so
+// an edit that was never saved is in the download and not on disk.
+test('File > Download saves the open document, unsaved edits included', async ({ page, router }) => {
+  const editor = await openEditor(page, router.url);
+  await editor.locator('[data-testid="edit-menubar-file"]').click();
+  await expect(page.locator('[data-testid="edit-menu-download"]')).toBeDisabled();
+  // The open menu covers the sidebar row; a press outside it dismisses.
+  await page.locator('body').dispatchEvent('pointerdown');
+  await expect(page.locator('[data-testid="edit-menu-file"]')).toHaveCount(0);
+
+  await editor.locator('[data-testid="edit-entry-plain.txt"]').dblclick();
+  const content = editor.locator('.cm-content');
+  await expect(content).toContainText('download me');
+  await content.click();
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.type('unsaved ');
+
+  await editor.locator('[data-testid="edit-menubar-file"]').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('[data-testid="edit-menu-download"]').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('plain.txt');
+  expect(readFileSync((await download.path())!, 'utf8')).toBe('unsaved ' + BODY);
+  expect(readFileSync(join(router.fmRoot, 'plain.txt'), 'utf8')).toBe(BODY);
+});

@@ -2576,6 +2576,28 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     onError: (msg) => setStatusError(msg),
   });
 
+  // downloadActive is File ▸ Download: the active tab lands in the
+  // browser's downloads. A buffer is sent as it stands — unsaved edits
+  // included, an Untitled one too — in the bytes a save would write
+  // (the tab's line endings), but without the on-save cleanups, which
+  // rewrite the buffer and are no business of a download. A blocked tab
+  // has no buffer to send (binary, too large, not UTF-8), so its file is
+  // streamed from disk, exactly as the sidebar's Download does.
+  const canDownloadActive = () => {
+    const t = activeTab();
+    return !!t && !t.diff && !(t.blocked && !t.path);
+  };
+  const downloadActive = () => {
+    const t = activeTab();
+    if (!t || !canDownloadActive()) return;
+    if (t.blocked) {
+      void downloads.run([t.path]);
+      return;
+    }
+    const bytes = new TextEncoder().encode(toDisk(tabContent(t), t.eol));
+    saveDownload(baseName(t.path) || t.displayName, [bytes], 'edit-download-anchor');
+  };
+
   // ---- CodeMirror ----
   //
   // The view is created once in onMount against a mount div ref;
@@ -3515,6 +3537,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
             <MenuItem label="Save As…" trailing={<kbd style={kbdStyle}>Ctrl+Shift+S</kbd>} disabled={!activeTab()} onClick={run(saveAsActive)} data-testid="edit-menu-save-as" />
             <MenuItem label="Save All" trailing={<kbd style={kbdStyle}>Ctrl+Alt+S</kbd>} disabled={dirtyTabs().length === 0} onClick={run(() => void saveAll())} data-testid="edit-menu-save-all" />
             <MenuItem label="Revert" disabled={!activeTab()?.path || !!activeTab()?.blocked || !!activeTab()?.diff} onClick={run(revertActive)} data-testid="edit-menu-revert" />
+            <MenuItem label="Download" icon={<DownloadIcon size={14} />} disabled={!canDownloadActive()} onClick={run(downloadActive)} data-testid="edit-menu-download" />
             <MenuSeparator />
             <MenuItem label="Close Tab" trailing={<kbd style={kbdStyle}>Ctrl+W</kbd>} disabled={!activeTab()} onClick={run(() => requestCloseTab(activeID()))} data-testid="edit-menu-close-tab" />
             <MenuItem label="Close Others" disabled={tabs().length < 2} onClick={run(closeOtherTabs)} data-testid="edit-menu-close-others" />
