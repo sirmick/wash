@@ -55,6 +55,9 @@ function fmtRelTime(mtime: number): string {
 const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
   // ----- state -----
 
+  const [filePage, setFilePage] = createSignal(0);
+  const [pageCount, setPageCount] = createSignal(1);
+  let fileList: HTMLDivElement | undefined;
   const [files, setFiles] = createSignal<LogFile[]>([]);
   const [selected, setSelected] = createSignal<string>('');
   const [asRoot, setAsRoot] = createSignal(false);
@@ -76,6 +79,9 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
     if (!m || typeof m !== 'object') return;
     switch (m.kind) {
       case 'files':
+        setFilePage(m.page ?? 0);
+        setPageCount(m.pages ?? 1);
+        if (fileList) fileList.scrollTop = 0;
         setFiles(Array.isArray(m.files) ? (m.files as LogFile[]) : []);
         return;
       case 'lines': {
@@ -115,7 +121,7 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
     requestStream(path, { asRoot: useRoot });
   };
 
-  const { send, saveState } = createAppBus(props, { onMsg: handleBE, onState });
+  const { send, saveState } = createAppBus(props, { onMsg: handleBE, onState, onReconnect: (): void => loadPage(filePage(), true) });
 
   // ----- send select / lifecycle -----
 
@@ -148,7 +154,8 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
     requestStream(selected(), { asRoot: true });
     persist();
   };
-  const refreshFiles = () => send({ kind: 'refresh_files' });
+  const loadPage = (page: number, refresh = false): void => send({ kind: 'refresh_files', page, refresh });
+  const refreshFiles = () => loadPage(0, true);
 
   // ----- scroll handling -----
 
@@ -189,6 +196,8 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
   // ----- mount -----
 
   onMount(() => {
+    // Request after the listener is attached, including after a reload.
+    refreshFiles();
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === '/' && document.activeElement !== filterEl) {
         ev.preventDefault();
@@ -339,7 +348,14 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
             <RefreshCw size={13} />
           </Button>
         </div>
-        <div style={{ overflow: 'auto', flex: 1 }}>
+        <Show when={pageCount() > 1}>
+          <div style={sidebarHeadStyle}>
+            <Button disabled={filePage() === 0} onClick={() => loadPage(filePage() - 1)}>Previous</Button>
+            <span>{filePage() + 1} / {pageCount()}</span>
+            <Button disabled={filePage() + 1 >= pageCount()} onClick={() => loadPage(filePage() + 1)}>Next</Button>
+          </div>
+        </Show>
+        <div ref={fileList} style={{ overflow: 'auto', flex: 1 }}>
           <Show
             when={sortedFiles().length > 0}
             fallback={

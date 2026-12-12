@@ -1,5 +1,6 @@
 import { test, expect, afterEach } from 'vitest';
-import { render, cleanup } from '@solidjs/testing-library';
+import { render, cleanup, waitFor } from '@solidjs/testing-library';
+import { PathLinksProvider, pathResolver } from './path-links';
 import { Markdown } from './markdown.tsx';
 
 afterEach(cleanup);
@@ -162,4 +163,18 @@ test("a Markdown link's target keeps its brackets", () => {
 test('an underscore inside a word is not emphasis', () => {
   const { container } = render(() => <Markdown text={'Checking provisioning/fat_cfm.py and merge_gate.sh, _really_.'} />);
   expect([...container.querySelectorAll('em')].map((e) => e.textContent)).toEqual(['really']);
+});
+
+test('inline filenames with spaces, command arguments and local file URLs resolve independently', async () => {
+  const names = ['my report.md', 'src/main.go', 'file:///tmp/report%20one.md'];
+  const resolver = pathResolver({
+    probe: async (tokens) => tokens.filter((token) => names.includes(token)).map((token) => ({ token, path: token })),
+    open: () => {},
+  });
+  const { container } = render(() => (
+    <PathLinksProvider resolver={resolver}>
+      <Markdown text="`my report.md` and `cat src/main.go` and file:///tmp/report%20one.md" />
+    </PathLinksProvider>
+  ));
+  await waitFor(() => expect([...container.querySelectorAll('[data-testid="agent-path-link"]')].map((a) => a.textContent)).toEqual(names));
 });

@@ -1,5 +1,5 @@
 Name:           wash
-Version:        0.23.0
+Version:        0.24.0
 Release:        1%{?dist}
 Summary:        Lightweight remote-admin desktop environment
 
@@ -205,6 +205,11 @@ fi
 exit 0
 
 %changelog
+* Sat Dec 12 2026 sirmick <sirmick@gmail.com> - 0.24.0-1
+- Open Agent links in Edit or Files across the allowed filesystem.
+- Fix stale selections, singleton startup races and SFTP mount recovery.
+- Page System Logs, improve short tabs and restore Alpine VM login.
+
 * Sat Dec 12 2026 sirmick <sirmick@gmail.com> - 0.23.0-1
 - Agents (security): git lookups in agent checkouts run none of the
   repository's config (core.fsmonitor could run a program in agentd).

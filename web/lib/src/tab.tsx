@@ -115,6 +115,9 @@ export const Tab: Component<TabProps> = (props) => {
             local.onClose?.();
           }}
           style={{
+            // A minimum-width tab can be wider than its label. Keep the
+            // middle available for activation and double-click rename.
+            'margin-left': 'auto',
             width: '14px',
             height: '14px',
             'flex-shrink': 0,

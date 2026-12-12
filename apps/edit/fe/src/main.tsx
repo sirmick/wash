@@ -1964,14 +1964,16 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   };
 
   // agentLinks makes an agent tab's file references links: the BE says
-  // which are files under the session's folder (internal/pathlink), and a
-  // click opens one here, at its line.
+  // which files exist and rechecks each click before routing it.
   const agentLinks = (cwd: string): PathLinks => ({
     probe: async (paths) => {
       const reply = await sendWithReply({ kind: 'agent.path_probe', base: cwd, paths });
       return reply.kind === 'agent.path_probe_ok' ? (reply.hits ?? []) as PathHit[] : [];
     },
-    open: (hit) => void openAt(hit.path, hit.line, hit.col),
+    open: async (hit) => {
+      const reply = await sendWithReply({ kind: 'agent.path_open', base: cwd, token: hit.token });
+      if (reply.kind !== 'agent.path_open_ok') setStatusError(String(reply.msg ?? reply.kind));
+    },
   });
 
   // openAgentTab starts a coding-agent session in the pane, in the folder

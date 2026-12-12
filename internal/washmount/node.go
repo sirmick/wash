@@ -1,6 +1,7 @@
 package washmount
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"hash/fnv"
@@ -194,6 +195,9 @@ func (n *sftpNode) Read(ctx context.Context, f fs.FileHandle, dest []byte, off i
 
 func (n *sftpNode) Write(ctx context.Context, f fs.FileHandle, data []byte, off int64) (uint32, syscall.Errno) {
 	h := f.(*fileHandle)
+	// As with Read, a timed-out worker can outlive go-fuse's buffer.
+	// Snapshot the bytes before starting it, even if it waits for h.mu.
+	data = bytes.Clone(data)
 	var num int
 	if errno := n.root.run(ctx, "write", func(cl *sftp.Client) error {
 		h.mu.Lock()

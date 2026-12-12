@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	wfs "github.com/sirmick/wash/internal/fs"
 )
 
 func TestSplit(t *testing.T) {
@@ -36,6 +38,7 @@ func TestSplit(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
+	fs := wfs.New("")
 	top := t.TempDir()
 	base := filepath.Join(top, "proj")
 	mk := func(rel string) {
@@ -59,7 +62,7 @@ func TestResolve(t *testing.T) {
 
 	ok := func(tok, path string, line, col int) {
 		t.Helper()
-		h, found := Resolve(base, tok)
+		h, found := Resolve(fs, base, tok)
 		want := Hit{Token: tok, Path: path, Line: line, Col: col, Dir: strings.HasSuffix(path, "src") || strings.HasSuffix(path, "proj")}
 		if !found || h != want {
 			t.Errorf("Resolve(%q) = %+v %v, want %+v", tok, h, found, want)
@@ -67,7 +70,7 @@ func TestResolve(t *testing.T) {
 	}
 	no := func(tok string) {
 		t.Helper()
-		if h, found := Resolve(base, tok); found {
+		if h, found := Resolve(fs, base, tok); found {
 			t.Errorf("Resolve(%q) = %+v, want no link", tok, h)
 		}
 	}
@@ -82,23 +85,53 @@ func TestResolve(t *testing.T) {
 	ok("src/app.ts#L7", filepath.Join(base, "src/app.ts"), 7, 0)                   // a forge anchor
 	ok(filepath.Join(top, "outside.txt"), filepath.Join(top, "outside.txt"), 0, 0) // absolute: explicit, anywhere it exists
 	ok(base, base, 0, 0)                                                           // the folder itself, absolute
-	no("../outside.txt")                                                           // relative, above the folder
-	no("escape.txt")                                                               // a relative link that leads out
-	no("src/../../outside.txt")                                                    // lexical escape
-	no(filepath.Join(top, "nowhere.txt"))                                          // absolute but missing
-	if _, found := Resolve("", "main.go"); found {
+	ok("../outside.txt", filepath.Join(top, "outside.txt"), 0, 0)
+	ok("escape.txt", filepath.Join(base, "escape.txt"), 0, 0)
+	ok("file://"+filepath.Join(top, "outside.txt")+"#L5", filepath.Join(top, "outside.txt"), 5, 0)
+	no("file://remote/etc/hosts")
+	for _, tok := range []string{"../outside.txt", "escape.txt", filepath.Join(top, "outside.txt")} {
+		if _, ok := Resolve(wfs.New(base), base, tok); ok {
+			t.Errorf("escaped filesystem root: %s", tok)
+		}
+	}
+	no(filepath.Join(top, "nowhere.txt")) // absolute but missing
+	if _, found := Resolve(fs, "", "main.go"); found {
 		t.Error("an empty base resolved a token")
 	}
-	if _, found := Resolve("proj", "main.go"); found {
+	if _, found := Resolve(fs, "proj", "main.go"); found {
 		t.Error("a relative base resolved a token")
 	}
 
-	got := Probe(base, []string{"main.go", "nope", "src/app.ts:1"})
+	got := Probe(fs, base, []string{"main.go", "nope", "src/app.ts:1"})
 	want := []Hit{
 		{Token: "main.go", Path: filepath.Join(base, "main.go")},
 		{Token: "src/app.ts:1", Path: filepath.Join(base, "src/app.ts"), Line: 1},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Probe = %+v, want %+v", got, want)
+	}
+}
+
+func TestUseFiles(t *testing.T) {
+	dir := t.TempDir()
+	if !(Hit{Path: dir, Dir: true}).UseFiles() {
+		t.Fatal("folder should open in Files")
+	}
+	for _, tc := range []struct {
+		name, body string
+		files      bool
+	}{
+		{"notes.md", "# hello", false}, {"Makefile", "all:\n", false}, {"empty", "", false},
+		{"unicode", strings.Repeat("a", 8191) + "π", false},
+		{"data.txt", "a\x00b", true}, {"invalid", "\xff", true}, {"document.PDF", "%PDF-1.7", true},
+		{"large.log", strings.Repeat("a", wfs.EditorReadLimit+1), true},
+	} {
+		path := filepath.Join(dir, tc.name)
+		if err := os.WriteFile(path, []byte(tc.body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got := (Hit{Path: path}).UseFiles(); got != tc.files {
+			t.Errorf("%s: UseFiles = %v", tc.name, got)
+		}
 	}
 }

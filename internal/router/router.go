@@ -266,7 +266,8 @@ type Router struct {
 	// in EvtAppMsg / ShellAppMsgSend. Mutations always happen
 	// while r.mu is held — same lock that guards r.apps — so the
 	// lookup stays consistent with the live instance map.
-	singletons map[string]*AppInstance
+	singletons      map[string]*AppInstance
+	singletonStarts map[string]chan struct{} // under mu, closed after registration or failure
 
 	// pendingAttach tracks router-spawned children awaiting their
 	// dial-back. Keyed by pid; the spawn caller blocks on the
@@ -354,6 +355,7 @@ func NewRouter(cfg Config, reg *Registry, log Logger) *Router {
 		appMsgWatchers:    make(map[string]map[string]chan map[string]any),
 		appMsgStreams:     make(map[string]map[*appMsgStream]struct{}),
 		singletons:        make(map[string]*AppInstance),
+		singletonStarts:   make(map[string]chan struct{}),
 		pendingAttach:     make(map[int]*pendingAttach),
 		pendingByToken:    make(map[string]*tokenPending),
 		cliSessions:       make(map[string]*cliSession),
@@ -1014,18 +1016,6 @@ func (r *Router) broadcastInstanceGone(dead *AppInstance) {
 	}
 }
 
-// spawnAndRun spawns the given app, runs its handshake, registers it,
-// declares it to attached shells, sends the initial mapped event for
-// windowed apps, and runs the app's frame loop in a goroutine. The
-// goroutine handles cleanup on exit.
-//
-// All three caller paths — spawn.request from an app, the control
-// socket, and the initial / session bootstraps — go through here.
-//
-// Singleton short-circuit: if entry's manifest declares
-// instancing:"singleton" and an instance is already running, return
-// THAT instance instead of starting a second one. This is how
-// sentinel addressing converges every dispatch on the same process.
 // resolveOpen finds the registered app that handles path's extension via
 // each manifest's Opens (wash's mime association). First enabled match wins
 // (registry order is stable). Returns nil if the path has no extension or no
@@ -1048,11 +1038,61 @@ func (r *Router) resolveOpen(path string) *Entry {
 	return nil
 }
 
+// claimSingleton reserves a cold start until the child has dialed back.
+// A lookup alone leaves a gap where simultaneous subscribers can each
+// spawn a service. Wait without holding mu: bringUp needs it to register.
+// On failure the next waiter can retry with its own context.
+func (r *Router) claimSingleton(ctx context.Context, id string) (*AppInstance, func(), error) {
+	for {
+		r.mu.Lock()
+		if inst := r.singletons[id]; inst != nil {
+			r.mu.Unlock()
+			return inst, nil, nil
+		}
+		if done := r.singletonStarts[id]; done != nil {
+			r.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return nil, nil, ctx.Err()
+			case <-done:
+				continue
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			r.mu.Unlock()
+			return nil, nil, err
+		}
+		done := make(chan struct{})
+		r.singletonStarts[id] = done
+		r.mu.Unlock()
+		return nil, func() {
+			r.mu.Lock()
+			delete(r.singletonStarts, id)
+			close(done)
+			r.mu.Unlock()
+		}, nil
+	}
+}
+
+// spawnAndRun spawns the given app, runs its handshake, registers it,
+// declares it to attached shells, sends the initial mapped event for
+// windowed apps, and runs the app's frame loop in a goroutine. The
+// goroutine handles cleanup on exit.
+//
+// All three caller paths — spawn.request from an app, the control
+// socket, and the initial / session bootstraps — go through here.
+//
+// Singleton short-circuit: if entry's manifest declares
+// instancing:"singleton" and an instance is already running, return
+// THAT instance instead of starting a second one. This is how
+// sentinel addressing converges every dispatch on the same process.
 func (r *Router) spawnAndRun(ctx context.Context, entry *Entry, kiosk bool, extraArgs ...string) (*AppInstance, error) {
 	if entry.Manifest.Instancing == InstancingSingleton {
-		if existing := r.singletonInstance(entry.Manifest.ID); existing != nil {
-			return existing, nil
+		existing, release, err := r.claimSingleton(ctx, entry.Manifest.ID)
+		if existing != nil || err != nil {
+			return existing, err
 		}
+		defer release()
 	}
 	if r.cfg.ControlSocket == "" {
 		return nil, fmt.Errorf("spawn %s: control socket disabled (apps dial WASH_DISPLAY)", entry.Manifest.ID)

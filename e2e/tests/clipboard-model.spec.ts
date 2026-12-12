@@ -27,7 +27,13 @@ function bufferText(host: Locator): Promise<string> {
     const buf = el.__washTerm?.buffer.active;
     if (!buf) return '';
     let out = '';
-    for (let y = 0; y < buf.length; y++) out += (buf.getLine(y)?.translateToString(true) ?? '') + '\n';
+    // A long working directory in the prompt can wrap the pasted path.
+    // Only real line breaks separate logical lines in the terminal.
+    for (let y = 0; y < buf.length; y++) {
+      const line = buf.getLine(y);
+      if (y && !line?.isWrapped) out += '\n';
+      out += line?.translateToString(true) ?? '';
+    }
     return out;
   });
 }

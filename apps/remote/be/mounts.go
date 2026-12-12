@@ -198,7 +198,9 @@ var (
 			"-o", "ServerAliveCountMax=3",
 			// "--": the host is user/LAN-supplied; never let ssh read it as
 			// an option (sshtarget.Validate in mount() is the first line).
-			"--", host, "-s", "sftp")
+			// The subsystem flag must precede "--" or ssh treats "-s"
+			// as the remote command and never starts SFTP.
+			"-s", "--", host, "sftp")
 		// Backstop: if wash-remote dies abruptly, the kernel SIGTERMs this
 		// sftp ssh instead of orphaning it (REVIEW-RECONNECT H5).
 		cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}

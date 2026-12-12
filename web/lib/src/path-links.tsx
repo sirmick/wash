@@ -105,6 +105,7 @@ export function trimURL(url: string): string {
  *  `main.go`, and wrong for prose. */
 export function looksLikePath(tok: string, bare = false): boolean {
   if (tok.length < 2 || tok.length > 512) return false;
+  if (/^file:\/\/(?:localhost)?\//i.test(tok)) return true;
   if (SCHEME_RE.test(tok) || tok.startsWith('www.')) return false;
   const path = tok.replace(POSITION_RE, '');
   if (!path || /\s/.test(path)) return false;
@@ -194,6 +195,7 @@ export function pathResolver(links: PathLinks): PathResolver {
     batch.push(t);
     if (!flush) {
       flush = Promise.resolve().then(async () => {
+        const request = flush;
         const asked = batch;
         batch = [];
         flush = null;
@@ -202,6 +204,9 @@ export function pathResolver(links: PathLinks): PathResolver {
         const hits = (await Promise.all(chunks.map((c) => links.probe(c).catch(() => [] as PathHit[])))).flat();
         const byToken = new Map(hits.map((h) => [h.token, h]));
         for (const a of asked) {
+          // A write can invalidate an issued probe before it returns.
+          // Never replace a newer result or remove its pending request.
+          if (inflight.get(a) !== request) continue;
           known.set(a, byToken.get(a) ?? null);
           inflight.delete(a);
         }
@@ -224,6 +229,7 @@ export function pathResolver(links: PathLinks): PathResolver {
     },
     open: (hit) => links.open(hit),
     forget() {
+      inflight.clear();
       for (const [t, hit] of known) if (!hit) known.delete(t);
       setEpoch(epoch() + 1);
     },
@@ -272,7 +278,7 @@ export const useHits = (found: () => PathToken[]) => useProbe(found).hits;
 
 /** The title a link carries: where it goes, with the line when it has one. */
 export const hitTitle = (h: PathHit) =>
-  h.dir ? `Open ${h.path} in the file manager` : `Open ${h.path}${h.line ? `:${h.line}${h.col ? `:${h.col}` : ''}` : ''} in the editor`;
+  h.dir ? `Open ${h.path} in the file manager` : `Open ${h.path}${h.line ? `:${h.line}${h.col ? `:${h.col}` : ''}` : ''}`;
 
 const linkStyle: JSX.CSSProperties = {
   color: tokens.accentBlue,
@@ -331,8 +337,21 @@ interface Live extends PathToken {
 function useLinks(text: () => string, code?: boolean): Accessor<Live[]> {
   const linked = !!usePathLinks();
   const found = createMemo(() => linkTokens(text(), { code, paths: linked }));
-  const hits = useHits(found);
+  // An inline code span can be a filename with spaces or a command.
+  // Prefer the entire span only if it exists, otherwise keep word links.
+  const whole = createMemo(() => {
+    const token = text().trim();
+    if (!linked || !code || !token.includes(' ') || token.length > 4096 || found().some((t) => t.url)) return;
+    const start = text().indexOf(token);
+    return { token, start, end: start + token.length };
+  });
+  const hits = useHits(() => {
+    const span = whole();
+    return span ? [span, ...found()] : found();
+  });
   return createMemo(() => {
+    const span = whole();
+    if (span && hits().has(span.token)) return [{ ...span, hit: hits().get(span.token) }];
     const out: Live[] = [];
     for (const t of found()) {
       if (t.url) out.push(t);

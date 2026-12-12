@@ -18,13 +18,13 @@
 // remains as a fallback if priv itself rejects the request.
 //
 // Wire shapes (BE→FE):
-//   {kind:"files", files:[{path, name, size, mtime}]}
+//   {kind:"files", page, pages, files:[{path, name, size, mtime}]}
 //   {kind:"lines", gen, lines:[LogEntry]}
 //   {kind:"stream_state", gen, status, error}
 //
 // Wire (FE→BE):
 //   {kind:"select", path, as_root}
-//   {kind:"refresh_files"}
+//   {kind:"refresh_files", page, refresh}
 //   {kind:"stop"}
 
 package syslogs
@@ -105,7 +105,6 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	st = &be{conn: c}
 	bus := sdk.NewBus(c)
 	registerHandlers(bus)
-	go pushFiles(c)
 	// No auto-stream on launch — unlike wash-journal there's no
 	// natural "all sources merged" view; the user picks a file.
 }
@@ -125,9 +124,14 @@ func registerHandlers(b *sdk.Bus) {
 		go startStream(c, req)
 		return nil
 	})
-	sdk.HandleVoid(b, "refresh_files", func(c *sdk.Conn, _ string, _ emptyReq) error {
-		go pushFiles(c)
-		return nil
+	// Keep one sorted snapshot per window so paging through a busy log
+	// directory neither duplicates nor skips rows. Scan only on refresh.
+	var files []LogFile
+	sdk.HandleVoid(b, "refresh_files", func(c *sdk.Conn, _ string, req filesReq) error {
+		if req.Refresh || files == nil {
+			files = listLogFiles("/var/log")
+		}
+		return c.SendAppMsg(filePage(files, req.Page))
 	})
 	sdk.HandleVoid(b, "stop", func(_ *sdk.Conn, _ string, _ emptyReq) error {
 		stopStream()

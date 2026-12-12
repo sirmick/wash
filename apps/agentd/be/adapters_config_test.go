@@ -42,6 +42,7 @@ func TestLaunchWithHonoursAConfiguredCommand(t *testing.T) {
 }
 
 func TestCodexFallbackUsesTheInstalledCodex(t *testing.T) {
+	t.Setenv("CODEX_PATH", "") // Exercise discovery even when the parent has an override.
 	dir := t.TempDir()
 	for _, name := range []string{"npx", "codex"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o755); err != nil {

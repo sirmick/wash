@@ -170,6 +170,13 @@ func (r *sftpRoot) markDead(c *sftp.Client) {
 // wait forever. A transport-level failure drops the client so the next op
 // reconnects.
 func (r *sftpRoot) run(ctx context.Context, what string, fn func(cl *sftp.Client) error) syscall.Errno {
+	// A FUSE INTERRUPT is advisory (even a runtime signal can cause one).
+	// SFTP cannot cancel an individual operation. Finish it under our own
+	// deadline instead of reporting a spurious EIO and dropping the shared
+	// connection, or inviting a retry of a mutation already in progress.
+	if _, ok := ctx.(*fuse.Context); ok {
+		ctx = context.WithoutCancel(ctx)
+	}
 	cctx, cancel := context.WithTimeout(ctx, r.opTimeout)
 	defer cancel()
 

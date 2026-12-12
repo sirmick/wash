@@ -49,7 +49,9 @@ ZFS_PKGS=""
 if [ "${WASH_VM_ZFS:-0}" = "1" ]; then
   ZFS_PKGS="zfs zfs-lts"
 fi
-PKGS="$NM_PKGS $STORAGE_PKGS $REMOTE_PKGS $ZFS_PKGS"
+# wash-vmlogin runs su as nobody so the guest validates the password.
+# Alpine's base busybox lacks the dedicated helper for that operation.
+PKGS="$NM_PKGS $STORAGE_PKGS $REMOTE_PKGS busybox-suid $ZFS_PKGS"
 # The guest runs the wash desktop as the unprivileged 'wash' user (in the netdev
 # group so NM/polkit lets it manage networking — see 49-wash-nm.rules).
 # Create the wash user AND give it a real shadow password ("wash"): the login
@@ -86,6 +88,9 @@ RFS="$BUILD/root"
 rm -rf "$RFS"
 mkdir -p "$RFS"
 tar -C "$RFS" -xf "$ROOTFS_TAR"
+# Preserve Alpine's su helper across unprivileged extraction and cpio
+# packing. The packer needs owner read access and sets guest ownership.
+chmod 4511 "$RFS/bin/bbsuid"
 # Kernel comes from the same linux-lts package as the in-rootfs modules.
 cp "$RFS/boot/vmlinuz-lts" "$OUT/vmlinuz"
 # linux-lts drags in ~900M of linux-firmware + a /boot we don't need in the

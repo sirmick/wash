@@ -100,3 +100,23 @@ test('pathResolver asks about a miss again after forget, never a hit', async () 
   expect([...(await r.resolve(['a.go', 'new.go'])).keys()].sort()).toEqual(['a.go', 'new.go']);
   expect(probes).toEqual([['a.go', 'new.go'], ['new.go']]);
 });
+
+test('a delayed miss cannot hide a file created during a probe', async () => {
+  let finishOld!: () => void;
+  const old = new Promise<[]>(resolve => { finishOld = () => resolve([]); });
+  let made = false;
+  const r = pathResolver({
+    probe: async () => made ? [{ token: 'new.md', path: '/w/new.md' }] : old,
+    open: () => {},
+  });
+  const first = r.resolve(['new.md']);
+  await Promise.resolve(); // dispatch the first probe before the write
+  made = true;
+  r.forget();
+  const second = r.resolve(['new.md']);
+  await Promise.resolve();
+  finishOld();
+  await first;
+  expect((await second).has('new.md')).toBe(true);
+  expect((await r.resolve(['new.md'])).has('new.md')).toBe(true);
+});

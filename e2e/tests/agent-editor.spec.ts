@@ -4,7 +4,7 @@
 // session's folder, like the editor beside an IDE's agent pane: the Editor
 // button opens it the first time and brings it forward after, and a file
 // the agent names — a tool row, or `notes.md:2` in its prose — opens there,
-// at its line. Only files at or below the session's folder are links.
+// at its line. The configured filesystem root limits links.
 //
 // The same links work in wash-edit's own agent tabs, where the file opens
 // in the buffer above the transcript.
@@ -20,6 +20,8 @@ import { AGENT_APPS, FAKE_DIR, closeButtonOf, startAgentSession } from '../fixtu
 // dotfile for the hidden-files toggle.
 function project(dir: string): void {
   mkdirSync(join(dir, 'src'));
+  writeFileSync(join(dir, 'my report.md'), '# report\nsecond line\n');
+  writeFileSync(join(dir, 'build.bin'), Buffer.from([0, 1, 2]));
   writeFileSync(join(dir, 'notes.md'), '# notes\nsecond line\n');
   writeFileSync(join(dir, 'src', 'app.go'), 'package app\n');
   writeFileSync(join(dir, '.env'), 'A=1\n');
@@ -27,7 +29,7 @@ function project(dir: string): void {
 
 test.use({
   routerOpts: {
-    apps: [...AGENT_APPS, 'edit'],
+    apps: [...AGENT_APPS, 'edit', 'fm'],
     extraEnv: { PATH: `${FAKE_DIR}:${process.env.PATH ?? ''}` },
     fmSeed: project,
   },
@@ -49,6 +51,63 @@ async function prompt(win: Locator, text: string) {
 
 test.describe('the Agent window and its editor', () => {
   test.setTimeout(90_000);
+
+  test('links outside the project reuse Edit and Files within the filesystem root', async ({ page, router }) => {
+    const dir = router.fmRoot;
+    await page.goto(router.url);
+    await expect(page.locator('wash-app-session')).toBeVisible();
+    const win = await startAgentSession(page, undefined, { cwd: join(dir, 'src') });
+    await prompt(win, 'mentionartifacts');
+    const links = win.locator('[data-testid="agent-path-link"]');
+    await expect(links).toHaveText(['report', '../build.bin', '../src/'], { timeout: 20_000 });
+    await links.first().click();
+    const edit = page.locator('wash-app-edit');
+    await expect(edit.locator('[data-testid="edit-status-cursor"]')).toHaveText(/Ln 2, Col 1/);
+    await raise(win);
+    await links.nth(1).click();
+    const fm = page.locator('wash-app-fm');
+    await expect(fm.locator('[data-testid="fm-entry-build.bin"]')).toHaveAttribute('data-selected', 'true');
+    await raise(win);
+    await links.last().click();
+    await expect(fm).toHaveCount(1);
+    await expect(fm.locator('[data-testid="fm-path"]')).toHaveValue(join(dir, 'src'));
+    await raise(win);
+    await links.nth(1).click();
+    await expect(fm.locator('[data-testid="fm-path"]')).toHaveValue(dir);
+    await expect(fm.locator('[data-testid="fm-entry-build.bin"]')).toHaveAttribute('data-selected', 'true');
+    await expect(fm).toHaveCount(1);
+  });
+
+  test('the last link wins when two clicks start Files together', async ({ page, router }) => {
+    const dir = join(router.fmRoot, 'src');
+    await page.goto(router.url);
+    await expect(page.locator('wash-app-session')).toBeVisible();
+    const win = await startAgentSession(page, undefined, { cwd: dir });
+    await prompt(win, 'mentionartifacts');
+    const links = win.locator('[data-testid="agent-path-link"]');
+    await expect(links).toHaveCount(3);
+    // Both clicks in one turn, before a new Files window can mount.
+    await links.evaluateAll((nodes) => {
+      (nodes[1] as HTMLElement).click();
+      (nodes[2] as HTMLElement).click();
+    });
+    const fm = page.locator('wash-app-fm');
+    await expect(fm.locator('[data-testid="fm-path"]')).toHaveValue(dir);
+    await expect(fm.locator('[data-testid="fm-entry-app.go"]')).toBeVisible();
+    // Deliver the shell's initial state late. Wait for the replay before
+    // asserting, so a momentarily correct selection cannot pass the test.
+    await fm.evaluate((el) => new Promise<void>((resolve) => {
+      const onMessage = (ev: Event) => {
+        if ((ev as CustomEvent).detail.kind !== 'reveal') return;
+        el.removeEventListener('wash:msg', onMessage);
+        resolve();
+      };
+      el.addEventListener('wash:msg', onMessage);
+      el.dispatchEvent(new CustomEvent('wash:state', { detail: null }));
+    }));
+    await expect(fm.locator('[data-testid="fm-path"]')).toHaveValue(dir, { timeout: 1500 });
+    await expect(fm).toHaveCount(1);
+  });
 
   test('one editor per Agent window; the files its agent names open there, at their line', async ({ page, router }) => {
     const dir = router.fmRoot;
@@ -75,10 +134,9 @@ test.describe('the Agent window and its editor', () => {
     await raise(win);
     await prompt(win, 'mentionfiles');
 
-    // The two files under the folder are links, and so is /etc/hosts: an
-    // absolute path names its place and resolves wherever it exists.
+    // The session filesystem root excludes /etc/hosts.
     const links = win.locator('[data-testid="agent-path-link"]');
-    await expect(links).toHaveText(['notes.md:2', 'src/app.go', '/etc/hosts'], { timeout: 20_000 });
+    await expect(links).toHaveText(['notes.md:2', 'src/app.go'], { timeout: 20_000 });
 
     // notes.md:2 opens in that editor — in source, a line being a place in
     // the source — with the caret on line 2.
@@ -117,7 +175,7 @@ test.describe('the Agent window and its editor', () => {
     await composer.press('Enter');
 
     const links = pane.locator('[data-testid="agent-path-link"]');
-    await expect(links).toHaveText(['notes.md:2', 'src/app.go', '/etc/hosts'], { timeout: 30_000 });
+    await expect(links).toHaveText(['notes.md:2', 'src/app.go'], { timeout: 30_000 });
     await links.first().click();
     await expect(edit.locator(`[data-testid="edit-tab-${join(dir, 'notes.md')}"]`)).toBeVisible();
     await expect(edit.locator('[data-testid="edit-status-cursor"]')).toHaveText(/Ln 2, Col 1/);

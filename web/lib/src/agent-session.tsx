@@ -13,7 +13,7 @@
 
 import { QuestionPanel, type QuestionPanelProps } from './question-panel';
 import type * as agentproto from './agent-protocol.gen';
-import { For, Show, createEffect, createMemo, createSignal, on, onMount } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js';
 import type { Component, JSX } from 'solid-js';
 import { tokens } from './tokens';
 import { Tab } from './tab';
@@ -1175,6 +1175,12 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
     let n = 0;
     for (const e of props.events()) if (e.kind === 'tool' && e.status === 'completed' && MAY_WRITE.has(e.tool_kind ?? '')) n++;
     return n;
+  });
+  // A file may also have appeared outside this agent's tool calls.
+  onMount(() => {
+    if (!resolver) return;
+    window.addEventListener('focus', resolver.forget);
+    onCleanup(() => window.removeEventListener('focus', resolver.forget));
   });
   createEffect(on(writesDone, () => resolver?.forget(), { defer: true }));
 

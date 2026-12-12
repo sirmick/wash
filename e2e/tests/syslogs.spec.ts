@@ -72,6 +72,17 @@ test.describe('syslogs app', () => {
       () => page.locator('[data-testid="syslogs-file-row"]').count(),
       { timeout: 5_000 },
     ).toBeGreaterThan(0);
+    const first = page.locator('[data-testid="syslogs-file-row"]').first();
+    const next = page.getByRole('button', { name: 'Next', exact: true });
+    if (await next.isVisible()) {
+      const path = await first.getAttribute('data-file-path');
+      await next.click();
+      await expect(first).not.toHaveAttribute('data-file-path', path!);
+      await page.getByRole('button', { name: 'Previous', exact: true }).click();
+      await expect(first).toHaveAttribute('data-file-path', path!);
+    }
+    await page.reload();
+    await expect(first).toBeVisible();
   });
 
   test('selecting a file starts tailing and emits lines', async ({ page, router }) => {

@@ -2,6 +2,8 @@ package remote
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -198,5 +200,24 @@ func TestMountPointCollisionGetsSuffix(t *testing.T) {
 	}
 	if _, _, ok := m.reserve("box", "/srv/project"); ok {
 		t.Fatal("re-reserving the suffixed target must report already mounted")
+	}
+}
+
+func TestDialSFTPRequestsSubsystemBeforeHost(t *testing.T) {
+	dir := t.TempDir()
+	ssh := filepath.Join(dir, "ssh")
+	// Record the invocation and end the pipe before the SFTP handshake.
+	if err := os.WriteFile(ssh, []byte("#!/bin/sh\necho \"$@\" > \"$0.args\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := dialSFTP(ssh, "user@host"); err == nil {
+		t.Fatal("expected EOF from stub")
+	}
+	args, err := os.ReadFile(ssh + ".args")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(strings.TrimSpace(string(args)), "-s -- user@host sftp") {
+		t.Fatalf("ssh args: %s", args)
 	}
 }

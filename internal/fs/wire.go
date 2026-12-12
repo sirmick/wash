@@ -111,6 +111,9 @@ func MarshalReply(v any) ([]byte, error) {
 	return json.Marshal(v)
 }
 
+// EditorReadLimit is the largest file Edit can load into a buffer.
+const EditorReadLimit = 4 * 1024 * 1024
+
 // LooksBinary reports whether a byte slice appears to be binary content,
 // using the heuristic wash-fm and wash-edit both need: a NUL byte in the
 // sampled prefix means "don't render as text" (it sets ReadReply.Binary).

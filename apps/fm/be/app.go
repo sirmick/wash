@@ -150,7 +150,7 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	go pushFilesClipboardToFE(c)
 }
 
-// launchDir is the folder a `--open <path>` launch asked for (see
+// launchDir is the folder a launch or the latest Places link asked for (see
 // resolveLaunchDir); empty for a normal launch. launchReveal is the path
 // itself — the folder, or the file inside launchDir — which the FE selects.
 var launchDir, launchReveal string
@@ -299,7 +299,21 @@ func registerHandlers(b *sdk.Bus) {
 		}
 		return nil
 	})
-	group.Register(b, nil)
+	group.Register(b, func(c places.Conn, req places.Show) {
+		if req.Path == "" {
+			return
+		}
+		dir, target := resolveLaunchDir(req.Path)
+		if target == "" {
+			_ = c.Fail("Could not open link", fmt.Errorf("%s is missing or inaccessible", req.Path))
+			return
+		}
+		// request_initial may follow this invitation if the frontend is
+		// still mounting. Replay the latest click, including when two
+		// clicks shared one spawn. Both handlers run on the SDK event loop.
+		launchDir, launchReveal = dir, target
+		b.EmitOrLog("reveal", map[string]string{"path": target, "dir": dir})
+	})
 	c := b.Conn()
 	fmWatch = sdk.NewWatchClient(c) // intercepts the service's fs_event pushes
 

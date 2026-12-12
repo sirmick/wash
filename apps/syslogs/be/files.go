@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	"github.com/sirmick/wash/pkg/sdk"
 )
 
 // LogFile is one row in the sidebar — a regular file directly under
@@ -19,18 +17,20 @@ type LogFile struct {
 	MTime int64  `json:"mtime"` // unix seconds
 }
 
-// pushFiles enumerates /var/log/* once and ships the list to the FE.
-// Best-effort: an unreadable /var/log returns an empty list (the FE
-// will then show its empty state and the user can click "Refresh" or
-// relaunch via Root System Logs).
-func pushFiles(c *sdk.Conn) {
-	files := listLogFiles("/var/log")
-	if err := c.SendAppMsg(map[string]any{
-		"kind":  "files",
-		"files": files,
-	}); err != nil {
-		log.Printf("wash-syslogs files send: %v", err)
-	}
+type filesReq struct {
+	Page    int  `json:"page"`
+	Refresh bool `json:"refresh"`
+}
+
+// A single log directory may contain tens of thousands of snapshots.
+// Bound the size of both the wire message and the sidebar DOM.
+const filesPerPage = 250
+
+func filePage(files []LogFile, requested int) map[string]any {
+	pages := max(1, (len(files)+filesPerPage-1)/filesPerPage)
+	page := min(max(0, requested), pages-1)
+	start := page * filesPerPage
+	return map[string]any{"kind": "files", "page": page, "pages": pages, "files": files[start:min(start+filesPerPage, len(files))]}
 }
 
 // listLogFiles walks the given directory non-recursively, plus one

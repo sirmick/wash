@@ -1,3 +1,18 @@
+wash (0.24.0-1) unstable; urgency=medium
+
+  * Agent links open text in Edit at the requested line and reveal other
+    files in Files. Resolve paths outside the project within the session's
+    filesystem root, including local file URLs and paths with spaces.
+  * Prevent stale lookups and directory listings from losing a new file
+    or overriding the latest selection.
+  * Start one copy of each singleton service when callers arrive together.
+  * Fix SSH subsystem selection for remote mounts. Keep healthy SFTP
+    connections on FUSE interrupts and protect timed-out write buffers.
+  * Page large System Logs listings and keep short tabs easy to select.
+  * Restore login in the Alpine test VM.
+
+ -- Michael <sirmick@gmail.com>  Sat, 12 Dec 2026 15:02:50 +0000
+
 wash (0.23.0-1) unstable; urgency=medium
 
   * Agents (security): agentd's branch/dirty sweep ran git status in

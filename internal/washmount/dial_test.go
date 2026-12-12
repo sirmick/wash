@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/hanwen/go-fuse/v2/fs"
+	"github.com/hanwen/go-fuse/v2/fuse"
 	"github.com/pkg/sftp"
 	"github.com/sirmick/wash/internal/sftptest"
 )
@@ -183,5 +186,58 @@ func TestStaleHandleReopensOnNewClient(t *testing.T) {
 	root.clientMu.Unlock()
 	if cur != b {
 		t.Fatal("the live client was marked dead by a stale-handle op")
+	}
+}
+
+func TestFuseInterruptKeepsClientButDeadlineDropsIt(t *testing.T) {
+	client := new(sftp.Client)
+	root := &sftpRoot{cur: client, sem: make(chan struct{}, 1), opTimeout: time.Second}
+	interrupt := make(chan struct{})
+	close(interrupt)
+	ctx := &fuse.Context{Cancel: interrupt}
+	if e := root.run(ctx, "lstat", func(*sftp.Client) error { return nil }); e != 0 || root.cur != client {
+		t.Fatalf("interrupted lookup: errno=%v, kept client=%v", e, root.cur == client)
+	}
+	root.opTimeout = 25 * time.Millisecond
+	release := make(chan struct{})
+	defer close(release)
+	if e := root.run(ctx, "lstat", func(*sftp.Client) error { <-release; return nil }); e != syscall.EIO || root.cur != nil {
+		t.Fatalf("stalled lookup: errno=%v, kept client=%v", e, root.cur != nil)
+	}
+}
+
+// A borrowed client survives a timeout. Hold the handle until go-fuse
+// would have recycled the request buffer, then let the worker write.
+func TestTimedOutWriteOwnsItsData(t *testing.T) {
+	cl, cleanup, err := sftptest.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	path := t.TempDir() + "/out"
+	f, err := cl.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	root := &sftpRoot{cur: cl, sem: make(chan struct{}, 1), opTimeout: 25 * time.Millisecond}
+	node := &sftpNode{root: root}
+	fs.NewNodeFS(node, &fs.Options{})
+	h := &fileHandle{owner: cl, f: f}
+	data := []byte("first")
+	h.mu.Lock()
+	_, errno := node.Write(context.Background(), h, data, 0)
+	copy(data, "other")
+	h.mu.Unlock()
+	if errno != syscall.EIO {
+		t.Fatalf("write: %v, want timeout", errno)
+	}
+	select {
+	case root.sem <- struct{}{}: // the worker released its slot
+	case <-time.After(5 * time.Second):
+		t.Fatal("write worker did not finish")
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "first" {
+		t.Fatalf("late write = %q, %v", got, err)
 	}
 }

@@ -28,7 +28,7 @@ import { tokens } from './tokens';
 import { washCopyText } from './clipboard';
 import { highlightSpans, syntaxLang } from './syntax';
 import type { SyntaxRole } from './syntax';
-import { LinkText, LinkedCode, PathLink, WebLink, codeToken, isWebURL, trimURL, useHits, usePathLinks } from './path-links';
+import { LinkText, LinkedCode, PathLink, WebLink, isWebURL, trimURL, useHits, usePathLinks } from './path-links';
 
 type Block =
   | { t: 'p'; lines: string[] }
@@ -205,7 +205,7 @@ type Span =
 // address, not one cut at its first `)`.
 // An `_` inside a word is not emphasis (CommonMark agrees): fat_cfm.py and
 // merge_gate.sh are names, and italicising between them split the path.
-const INLINE_RE = /(`[^`]+`)|(\[[^\]]+\]\((?:[^()\s]|\([^()\s]*\))+\))|(https?:\/\/[^\s<>"'`]+)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|((?<!\w)_[^_]+_(?!\w))/;
+const INLINE_RE = /(`[^`]+`)|(\[[^\]]+\]\((?:[^()\n]|\([^()\n]*\))+\))|(https?:\/\/[^\s<>"'`]+)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|((?<!\w)_[^_]+_(?!\w))/;
 
 export function parseInline(src: string): Span[] {
   const out: Span[] = [];
@@ -341,7 +341,7 @@ const codeStyle: JSX.CSSProperties = {
 // nothing is lost and nothing runs.
 const LinkSpan: Component<{ label: string; href: string }> = (p) => {
   const linked = !!usePathLinks();
-  const hits = useHits(() => (linked ? codeToken(p.href) : []));
+  const hits = useHits(() => (linked && !isWebURL(p.href) ? [{ token: p.href.trim(), start: 0, end: p.href.length }] : []));
   const hit = () => hits().get(p.href.trim());
   return (
     <Show

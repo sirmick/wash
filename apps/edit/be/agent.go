@@ -21,6 +21,7 @@ import (
 	"github.com/sirmick/wash/internal/agentproto"
 	wfs "github.com/sirmick/wash/internal/fs"
 	"github.com/sirmick/wash/internal/pathlink"
+	"github.com/sirmick/wash/internal/places"
 	"github.com/sirmick/wash/pkg/sdk"
 	"github.com/sirmick/wash/pkg/wire"
 )
@@ -196,10 +197,15 @@ func tellOwnerClosing(c *sdk.Conn) {
 }
 
 // pathProbeReq asks which of an agent tab's path-shaped tokens are files
-// under the folder the tab's session works in.
+// reachable from the tab.
 type pathProbeReq struct {
 	Base  string   `json:"base"`
 	Paths []string `json:"paths"`
+}
+
+type pathOpenReq struct {
+	Base  string `json:"base"`
+	Token string `json:"token"`
 }
 
 type pathProbeReply struct {
@@ -322,13 +328,27 @@ func registerAgentHandlers(b *sdk.Bus) {
 		return bus.Emit("cmd.open_file", editorShowReq{Path: abs, Line: req.Line, Col: req.Col})
 	})
 	// agent.path_probe: which tokens in an agent tab's transcript are files
-	// under the session's folder, so only those become links.
+	// within the configured filesystem root.
 	sdk.Handle(b, "agent.path_probe", func(_ *sdk.Conn, _ string, req pathProbeReq) (pathProbeReply, error) {
 		base, err := editFS.Confine(req.Base)
 		if err != nil {
 			return pathProbeReply{}, sdk.Err{Code: wfs.ErrCode(err), Msg: err.Error()}
 		}
-		return pathProbeReply{Hits: pathlink.Probe(base, req.Paths)}, nil
+		return pathProbeReply{Hits: pathlink.Probe(editFS, base, req.Paths)}, nil
+	})
+	sdk.Handle(b, "agent.path_open", func(c *sdk.Conn, _ string, req pathOpenReq) (struct{}, error) {
+		base, err := editFS.Confine(req.Base)
+		if err != nil {
+			return struct{}{}, err
+		}
+		hit, ok := pathlink.Resolve(editFS, base, req.Token)
+		if !ok {
+			return struct{}{}, sdk.Errf(sdk.ErrBadRequest, "%s is missing or inaccessible", req.Token)
+		}
+		if hit.UseFiles() {
+			return struct{}{}, group.Click(c, places.AppFiles, hit.Path, hit.Path, 0, 0)
+		}
+		return struct{}{}, bus.Emit("cmd.open_file", editorShowReq{Path: hit.Path, Line: hit.Line, Col: hit.Col})
 	})
 	// agent.stop ends the session for good — the other answer to "what do
 	// I do with the agent when its tab closes".

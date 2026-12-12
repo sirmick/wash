@@ -61,11 +61,11 @@ const (
 	// surfaces a "too large to open here" placeholder rather than
 	// trying to hold them in memory. Generous enough for any source
 	// file a human would actually edit.
-	maxReadBytes = 4 * 1024 * 1024
+	maxReadBytes = wfs.EditorReadLimit
 
 	// Cap on write size. Mirrors maxReadBytes — a save that exceeds
 	// the read cap shouldn't be allowed either.
-	maxWriteBytes = 4 * 1024 * 1024
+	maxWriteBytes = maxReadBytes
 
 	// Cap on directory listing for the sidebar tree.
 	maxListEntries = 5_000

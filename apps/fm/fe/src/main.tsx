@@ -553,13 +553,15 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       if (refresh) cur.again = true;
       return;
     }
-    listInFlight.set(p, { again: false, at: Date.now() });
+    const entry = { again: false, at: Date.now() };
+    listInFlight.set(p, entry);
     void sendWithReply({ kind: 'list', path: p }, LIST_INFLIGHT_STALE_MS).then((reply) => {
-      const entry = listInFlight.get(p);
+      // A timed-out request may finish after its replacement started.
+      if (listInFlight.get(p) !== entry) return;
       listInFlight.delete(p);
-      if (reply.kind === 'list_ok') onListOk(reply);
+      if (reply.kind === 'list_ok') onListOk(reply, entry.again);
       else onListErr(p, reply);
-      if (entry?.again) requestList(p, true);
+      if (entry.again) requestList(p, true);
     });
   };
   // sendList fetches a directory we have no listing for; invalidateAndList
@@ -669,7 +671,17 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         onListOk(m);
         return;
       case 'reveal':
-        // The path this window was launched on (fm's resolveLaunchDir).
+        // Places can target an already-open window in another directory.
+        if (baseName(String(m.path)).startsWith('.')) setShowHidden(true);
+        if (m.dir) {
+          const dir = String(m.dir);
+          const target = String(m.path);
+          closeFilter();
+          pendingReveal = null;
+          if (dir === target) selectPath(dir, true);
+          else revealHit(target);
+          return;
+        }
         revealLaunch(String(m.path));
         return;
       case 'list_err':
@@ -775,16 +787,17 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // onListOk swaps in a directory's fresh listing (replacing whatever was
   // cached — rows whose content is unchanged keep their DOM, see the
   // <FileTree> identity-stabilising layer).
-  const onListOk = (m: BEMessage) => {
+  const onListOk = (m: BEMessage, refreshing = false) => {
     const p = String(m.path);
     const entries = m.entries as Entry[];
     if (navSnapshot?.target === p) navSnapshot = null; // navigation landed
     setListings(p, entries);
     if (pendingReveal && parentPath(pendingReveal) === p) {
       const target = pendingReveal;
-      pendingReveal = null;
       const entry = entries.find((e) => e.name === baseName(target)) ?? null;
-      if (entry) selectRevealed(target, entry);
+      // A listing started before the file existed may still be arriving.
+      if (entry || !refreshing) pendingReveal = null;
+      if (entry && path() === p) selectRevealed(target, entry);
     }
     if (m.truncated) setTruncatedDirs(p, { shown: entries.length, total: Number(m.total) || 0 });
     else if (truncatedDirs[p]) setTruncatedDirs(produce((s) => { delete s[p]; }));
@@ -826,6 +839,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // directory could not be listed (gone, unreadable, outside the
   // sandbox), so its rows — and any expanded subtree under it — go.
   const onListErr = (p: string, m: BEMessage) => {
+    if (pendingReveal && parentPath(pendingReveal) === p) pendingReveal = null;
     // A directory we HAD is gone/unreadable: drop it and everything under
     // it. One we never had (an ancestor probe above the sandbox root, a
     // path-bar typo) only loses its expansion flag — its descendants may
@@ -896,6 +910,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   };
 
   const selectPath = (p: string, pushHistory: boolean) => {
+    pendingReveal = null;
     setStatusOverride(null);
     // Navigation resets the multi-selection. Without this the
     // "Home → drag file to empty pane" path would target the
@@ -2459,16 +2474,18 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // revealHit leaves search mode and shows the hit in the tree: navigate to
   // its folder and select it once that listing lands (pendingReveal).
   const revealHit = (p: string) => {
-    pendingReveal = p;
     closeFilter();
     const par = parentPath(p);
+    const alreadyLoading = listInFlight.has(par);
     selectPath(par, true);
-    if (listings[par]) {
-      // Already listed: onListOk won't fire, select now.
-      const entry = findEntry(p);
-      pendingReveal = null;
-      if (entry) selectRevealed(p, entry);
+    const entry = findEntry(p);
+    if (entry) {
+      selectRevealed(p, entry);
+      return;
     }
+    pendingReveal = p;
+    // A cached or already requested listing may predate this file.
+    if (listings[par] || alreadyLoading) requestList(par, true);
   };
   // revealLaunch selects the path this window was opened on (the BE's
   // `reveal`, after its initial list_ok). The folder being shown is

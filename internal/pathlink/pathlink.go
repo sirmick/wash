@@ -1,25 +1,25 @@
 // Package pathlink resolves the file references an agent writes in its
 // transcript — `apps/edit/be/app.go:42`, `./run.sh`, `/abs/x.go:7:3`,
 // `docs/`, `a.c:146-148`, `x.go#L42` — to
-// a file on disk, confined to the session's folder.
+// a file on disk within the configured filesystem root.
 //
 // The frontend finds the path-shaped tokens; this decides which of them
 // are real. Both the Agent window and wash-edit's agent tabs answer their
 // FE's probes with it, and resolve a clicked token again with it rather
 // than trusting the path the FE sends back.
-//
-// A relative token resolves at or below the session folder: one that
-// climbs out, or a symlink that leads out, is not a link. An absolute or
-// `~/` token names its place explicitly and resolves wherever it exists.
-// Folders are links too (Dir), for the file manager.
 package pathlink
 
 import (
+	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
+
+	wfs "github.com/sirmick/wash/internal/fs"
 )
 
 // MaxProbe caps one probe. A transcript renders a message at a time, and a
@@ -75,41 +75,44 @@ func Split(tok string) (path string, line, col int) {
 	return path, line, col
 }
 
-// Resolve turns tok into a Hit when it names a file or folder: relative
-// tokens against base and confined to it, `~/` against the home folder,
-// absolute ones as they are. base must be absolute; empty resolves nothing.
-func Resolve(base, tok string) (Hit, bool) {
-	if base == "" || !filepath.IsAbs(base) || tok == "" {
+// Resolve uses the conversation folder as a starting point. Only the
+// configured filesystem root limits where a user can follow a link.
+func Resolve(fs *wfs.FS, base, tok string) (Hit, bool) {
+	if tok == "" {
 		return Hit{}, false
 	}
 	p, line, col := Split(tok)
-	explicit := true
+	if len(p) >= 5 && strings.EqualFold(p[:5], "file:") {
+		u, err := url.Parse(p)
+		if err != nil || (u.Host != "" && !strings.EqualFold(u.Host, "localhost")) || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !filepath.IsAbs(u.Path) {
+			return Hit{}, false
+		}
+		p = u.Path
+	}
 	switch {
 	case p == "~" || strings.HasPrefix(p, "~/"):
 		home, err := os.UserHomeDir()
 		if err != nil || home == "" {
 			return Hit{}, false
 		}
-		p = filepath.Join(home, strings.TrimPrefix(p[1:], "/"))
-	case filepath.IsAbs(p):
-		p = filepath.Clean(p)
-	default:
-		explicit = false
-		p = filepath.Join(base, p)
-	}
-	base = filepath.Clean(base)
-	if !explicit {
-		if !Inside(base, p) {
+		p = filepath.Join(home, p[1:])
+	case !filepath.IsAbs(p):
+		if !filepath.IsAbs(base) {
 			return Hit{}, false
 		}
-		// The same question again with links followed, so a symlink inside
-		// the folder cannot lead a click outside it.
-		realBase, err := filepath.EvalSymlinks(base)
+		p = filepath.Join(base, p)
+	}
+	p, err := fs.Confine(p)
+	if err != nil {
+		return Hit{}, false
+	}
+	if fs.Root() != "" {
+		real, err := filepath.EvalSymlinks(p)
 		if err != nil {
 			return Hit{}, false
 		}
-		real, err := filepath.EvalSymlinks(p)
-		if err != nil || !Inside(realBase, real) {
+		root, err := filepath.EvalSymlinks(fs.Root())
+		if err != nil || !Inside(root, real) {
 			return Hit{}, false
 		}
 	}
@@ -120,14 +123,56 @@ func Resolve(base, tok string) (Hit, bool) {
 	return Hit{Token: tok, Path: p, Line: line, Col: col, Dir: info.IsDir()}, true
 }
 
+// UseFiles samples only on click. A probe over a long transcript should
+// never read the contents of every file mentioned in it.
+func (h Hit) UseFiles() bool {
+	if h.Dir {
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(h.Path)) {
+	case ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".zip", ".gz", ".xz", ".tar", ".7z", ".rar", ".mp3", ".mp4", ".wav", ".ogg", ".webm", ".docx", ".xlsx", ".pptx":
+		return true
+	}
+	f, err := os.Open(h.Path)
+	if err != nil {
+		return true
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || info.Size() > wfs.EditorReadLimit {
+		return true
+	}
+	var buf [8192]byte
+	n, err := io.ReadFull(f, buf[:])
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return true
+	}
+	b := buf[:n]
+	if wfs.LooksBinary(b) {
+		return true
+	}
+	// The sample may end part way through a UTF-8 character.
+	for len(b) > 0 {
+		if n == len(buf) && !utf8.FullRune(b) {
+			break
+		}
+		r, size := utf8.DecodeRune(b)
+		if r == utf8.RuneError && size == 1 {
+			return true
+		}
+		b = b[size:]
+	}
+	return false
+}
+
 // Probe resolves up to MaxProbe tokens and returns the ones that are files.
-func Probe(base string, toks []string) []Hit {
+func Probe(fs *wfs.FS, base string, toks []string) []Hit {
 	hits := []Hit{}
 	for i, tok := range toks {
 		if i >= MaxProbe {
 			break
 		}
-		if h, ok := Resolve(base, tok); ok {
+		if h, ok := Resolve(fs, base, tok); ok {
 			hits = append(hits, h)
 		}
 	}
