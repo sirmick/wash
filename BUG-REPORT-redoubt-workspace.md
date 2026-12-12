@@ -698,3 +698,9 @@ project_root, that it is led by another session and name the two routes (resume 
 `workspace_end` + rebuild); (2) a lead-handover: let a paused workspace whose lead is not running be
 adopted by a new orchestrator session (`workspace_configure {adopt:"<id>"}` or a `member_control
 adopt`), keeping members and their sessions. The owner first chose to resume the old session, then had the new session end 7bce76dc and rebuild (8ac51843): five members with context lost, as predicted.
+
+## WASH-R44 (2026-10-21): instructions to a member inside a long tool call arrive 20+ minutes late, with no sign to the sender
+An instruction to sched5-implementer-3 sat queued for about 22 minutes while the member was inside one Terminal call. The quiet-slot hold reached it only after it had started host tests on the quiet cores. message_send answered "queued"; workspace_get team showed undelivered.queued 2, but nothing told the orchestrator the hold was not yet in force. Ask: an orchestrator-priority delivery that interrupts a tool call (as checkpoint does), or a delivery receipt the sender can wait on.
+
+## WASH-R45 (2026-10-21): an ephemeral implementer retires when its investigation task completes, and the follow-up is lost
+K35's first implementer had the task "measure, then propose". It reported its result, and the task completing retired it. The orchestrator's stage-1 go was sent as an answer (reply_to) to that result, and the workspace accepted it without error, though the member was gone. Only the Architect's later reply ("not an active member") showed it. Ask: refuse or warn on a message_send to a retired member, or keep an ephemeral member alive while a reply to its result is open.
