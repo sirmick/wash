@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { createSignal } from 'solid-js';
-import { cleanup, render, fireEvent } from '@solidjs/testing-library';
-import { CodexContext } from './CodexContext.tsx';
+import { cleanup, render, fireEvent, screen } from '@solidjs/testing-library';
+import { CodexContext, CodexContextMenu } from './CodexContext.tsx';
 
 afterEach(cleanup);
 
@@ -39,13 +39,32 @@ test('existing custom sizes stay editable and require a positive integer', () =>
   expect(length()).toBe(262144);
 });
 
-test('Session distinguishes the usable window from the saved host default', () => {
+test('Session popout marks the default and saves presets directly', () => {
   const [length, setLength] = createSignal(500000);
-  const view = render(() => <CodexContext tokens={length()} sessionSize={258400} onSave={setLength} />);
-  const menu = view.getByRole('combobox') as HTMLSelectElement;
-  expect(menu.value).toBe('500000');
-  fireEvent.input(menu, { target: { value: '872000' } });
-  fireEvent.click(view.getByText('Save default'));
+  render(() => (
+    <CodexContextMenu x={10} y={20} tokens={length()} sessionSize={258400}
+      onSave={setLength} onDismiss={() => {}} />
+  ));
+  expect(screen.getByText(/258,400 usable tokens/)).toBeTruthy();
+  expect(screen.getByText('500,000').closest('button')?.textContent).toContain('✓');
+  fireEvent.click(screen.getByText('872,000'));
   expect(length()).toBe(872000);
-  expect(view.getByText(/258,400 usable tokens/).textContent).toContain('resume it from History');
+  fireEvent.click(screen.getByText(/Adapter default/));
+  expect(length()).toBe(0);
+});
+
+test('Session popout edits custom counts inline and displays save errors', () => {
+  const [length, setLength] = createSignal(128000);
+  render(() => (
+    <CodexContextMenu x={10} y={20} tokens={length()} error="Save failed"
+      onSave={setLength} onDismiss={() => {}} />
+  ));
+  const field = screen.getByLabelText('Custom token count') as HTMLInputElement;
+  expect(field.value).toBe('128000');
+  fireEvent.input(field, { target: { value: '1.5' } });
+  expect((screen.getByText('Save') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.input(field, { target: { value: '262144' } });
+  fireEvent.click(screen.getByText('Save'));
+  expect(length()).toBe(262144);
+  expect(screen.getByRole('alert').textContent).toBe('Save failed');
 });

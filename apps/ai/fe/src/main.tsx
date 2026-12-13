@@ -9,7 +9,7 @@ import { WorkspaceLayout } from './WorkspaceLayout';
 import { HistoryPanel, historyAction, historySignature } from './HistoryPanel.tsx';
 import { defaultCatalog, defaultCwd } from './default-catalog.ts';
 import { Launcher, startMessage, emptyForm, labelStyle, type LaunchForm } from './Launcher.tsx';
-import { CodexContext } from './CodexContext.tsx';
+import { CodexContext, CodexContextMenu, contextLabel } from './CodexContext.tsx';
 import { CatalogPane, type CatalogResult } from './CatalogPane.tsx';
 import { Connections, type KeyResult } from './Connections.tsx';
 import { Permissions, type PolicyResult } from './Permissions.tsx';
@@ -185,8 +185,6 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // History panel or the Session menu — sending one key-or-id addressed
   // verb. The dialogs are here rather than in the lists because the
   // lists are shared renderers that own no state.
-  const [contextOpen, setContextOpen] = createSignal(false);
-  const [contextError, setContextError] = createSignal('');
   const [renameFor, setRenameFor] = createSignal<{ key?: string; session_id?: string; title: string } | null>(null);
   const [renameDraft, setRenameDraft] = createSignal('');
   const openRename = (t: { key?: string; session_id?: string; title?: string }) => {
@@ -387,7 +385,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       case 'codex_context_saved':
         if (staleTranscript(m)) break;
         setContextError(m.error ?? '');
-        if (!m.error) setContextOpen(false);
+        if (!m.error) setContextAt(undefined);
         break;
       case 'catalog_saved':
         setCatalogResult(m.id, m.error ? { ok: false, detail: m.error } : { ok: true, detail: 'Saved.' });
@@ -585,6 +583,8 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     return msgs.length ? (msgs[msgs.length - 1].text ?? '') : '';
   };
 
+  const [contextAt, setContextAt] = createSignal<{ x: number; y: number }>();
+  const [contextError, setContextError] = createSignal('');
   const configs = () => row()?.configs ?? [];
   // The setting whose values are popped out beside the Session menu, and
   // where. By id, so the list follows the roster while it is open.
@@ -757,14 +757,6 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
                 onClick={() => { close(); sendAgentd({ kind: 'agent_set_thinking', key: sessionKey(), on: !status().showThinking }); }}
                 data-testid="ai-menu-thinking"
               />
-              <Show when={row()?.agent === 'codex'}>
-                <MenuItem
-                  label="Codex context length…"
-                  title="Change the default for new and resumed Codex sessions"
-                  onClick={() => { close(); setContextError(''); setContextOpen(true); }}
-                  data-testid="ai-menu-codex-context"
-                />
-              </Show>
               <MenuItem
                 label="Rename session…"
                 disabled={!sessionKey()}
@@ -800,7 +792,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
                 data-testid="ai-menu-show-editor"
               />
               <MenuSeparator />
-              <Show when={configs().length === 0}>
+              <Show when={configs().length === 0 && row()?.agent !== 'codex'}>
                 <MenuItem label="No settings offered" disabled onClick={() => {}} />
               </Show>
               {/* One row per setting the agent exposes, saying what it is
@@ -824,6 +816,21 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
                   />
                 )}
               </For>
+              <Show when={row()?.agent === 'codex'}>
+                <MenuItem
+                  label={`Context length: ${contextLabel(launch().codex_context_length)}`}
+                  title="Default for new and resumed Codex sessions"
+                  popup={{ expanded: false }}
+                  trailing={<span style={{ color: tokens.fgMuted }}>▸</span>}
+                  onClick={(ev) => {
+                    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+                    close();
+                    setContextError('');
+                    setContextAt({ x: r.right, y: r.top });
+                  }}
+                  data-testid="ai-menu-codex-context"
+                />
+              </Show>
             </Menu>
           ),
         },
@@ -1295,21 +1302,21 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   const sessionView = (
     <>
     {closeDialog}
-    <Show when={contextOpen() && row()?.agent === 'codex'}>
-      <Overlay onDismiss={() => setContextOpen(false)} data-testid="ai-codex-context-dialog">
-        <CodexContext
+    <Show when={row()?.agent === 'codex' && contextAt()}>
+      {(at) => (
+        <CodexContextMenu
+          x={at().x}
+          y={at().y}
           tokens={launch().codex_context_length}
-          sessionSize={row()?.size ?? 0}
+          sessionSize={row()?.size}
+          error={contextError()}
+          onDismiss={() => setContextAt(undefined)}
           onSave={(tokens) => {
             setContextError('');
             sendAgentd({ kind: 'agent_set_codex_context', key: sessionKey(), tokens });
           }}
         />
-        <Show when={contextError()}><div role="alert" style={{ color: tokens.sevWarn }}>{contextError()}</div></Show>
-        <div style={{ display: 'flex', 'justify-content': 'flex-end', 'margin-top': `${tokens.spaceMd}px` }}>
-          <Button onClick={() => setContextOpen(false)}>Cancel</Button>
-        </div>
-      </Overlay>
+      )}
     </Show>
     <Show when={configPicker() && pickerConfig()}>
       <MenuPicker
