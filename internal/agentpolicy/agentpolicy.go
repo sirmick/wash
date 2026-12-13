@@ -74,6 +74,9 @@ type Policy struct {
 // "start an agent" means, and the two permission settings it starts with —
 // the adapter's own approval preset and wash's auto-approval.
 type LaunchPrefs struct {
+	// CodexContextLength overrides the Codex context window in tokens.
+	// Zero leaves the adapter configuration unchanged.
+	CodexContextLength int `json:"codex_context_length,omitempty"`
 	// Catalog is the catalog id a start that names none of its own uses,
 	// and Model the slot or model id within it. This is what the Editor's
 	// "new agent here", the Places agent icon and `wash ai <dir>` all

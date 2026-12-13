@@ -18,6 +18,7 @@ package agentd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -172,6 +173,33 @@ func (a adapterDef) launchWith(cfg agentpolicy.AgentConfig) (cmd string, args []
 	// --yes so a first run does not sit at npm's install prompt with its
 	// stdout — which is the ACP wire — waiting on a human.
 	return npx, append([]string{"--yes", a.Package}, a.Args...), "via npx " + a.Package, true
+}
+
+// codexContextEnv merges into the effective codex-acp config. Preserve
+// unrelated settings verbatim and never include config contents in errors.
+func codexContextEnv(env []string, tokens int) ([]string, error) {
+	if tokens == 0 {
+		return env, nil
+	}
+	if tokens < 0 {
+		return nil, errors.New("Codex context length cannot be negative")
+	}
+	raw := os.Getenv("CODEX_CONFIG")
+	for _, entry := range env {
+		if value, ok := strings.CutPrefix(entry, "CODEX_CONFIG="); ok {
+			raw = value
+		}
+	}
+	config := make(map[string]json.RawMessage)
+	if raw != "" && (json.Unmarshal([]byte(raw), &config) != nil || config == nil) {
+		return nil, errors.New("cannot set Codex context length: CODEX_CONFIG must be a JSON object")
+	}
+	config["model_context_window"] = json.RawMessage(fmt.Sprint(tokens))
+	merged, err := json.Marshal(config)
+	if err != nil {
+		return nil, err
+	}
+	return append(env, "CODEX_CONFIG="+string(merged)), nil
 }
 
 // Probe reports which adapters this box can actually launch. Cheap enough
@@ -333,6 +361,12 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 		return nil, err
 	}
 	run.Env = append(append(a.builtinEnv(cfg), run.Env...), connEnv...)
+	if agentID == "codex" && pol.Launch != nil {
+		run.Env, err = codexContextEnv(run.Env, pol.Launch.CodexContextLength)
+		if err != nil {
+			return nil, err
+		}
+	}
 	// A reviewer's restriction comes last of all: neither agents.json nor a
 	// connection may loosen it.
 	if capability == "reviewer" && agentID == "opencode" {

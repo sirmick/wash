@@ -9,6 +9,7 @@ import { WorkspaceLayout } from './WorkspaceLayout';
 import { HistoryPanel, historyAction, historySignature } from './HistoryPanel.tsx';
 import { defaultCatalog, defaultCwd } from './default-catalog.ts';
 import { Launcher, startMessage, emptyForm, labelStyle, type LaunchForm } from './Launcher.tsx';
+import { CodexContext } from './CodexContext.tsx';
 import { CatalogPane, type CatalogResult } from './CatalogPane.tsx';
 import { Connections, type KeyResult } from './Connections.tsx';
 import { Permissions, type PolicyResult } from './Permissions.tsx';
@@ -1147,6 +1148,10 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           results={keyResults()}
           onSave={(name, value) => { setKeyResult(name, {}); sendAgentd({ kind: 'agent_set_key', name, value }); }}
           onTest={(name, value) => { setKeyResult(name, { busy: true }); sendAgentd({ kind: 'agent_test_key', name, value }); }}
+        />
+        <CodexContext
+          tokens={roster().launch?.codex_context_length}
+          onSave={(codex_context_length) => sendAgentd({ kind: 'agent_set_launch', launch: { ...(roster().launch ?? {}), codex_context_length } })}
         />
         {/* A prompt that silently prefixes every new session is the kind
             of magic that gets blamed on the agent, so its state is a

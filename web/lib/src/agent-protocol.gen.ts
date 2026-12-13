@@ -814,6 +814,11 @@ export interface KeyView {
  */
 export interface LaunchPrefs {
   /**
+   * CodexContextLength overrides the Codex context window in tokens.
+   * Zero leaves the adapter configuration unchanged.
+   */
+  codex_context_length?: number;
+  /**
    * Catalog is the catalog id a start that names none of its own uses,
    * and Model the slot or model id within it. This is what the Editor's
    * "new agent here", the Places agent icon and `wash ai <dir>` all

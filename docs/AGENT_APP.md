@@ -78,6 +78,18 @@ One tab for the machine's agent configuration
   plain JSON — no keychain), tested against OpenRouter, shown afterwards
   only as "set" + last four. Connections (`opencode@openrouter`,
   `claude@openrouter`) inject it into the adapter's environment.
+- **Codex context length** sets the context window in tokens for new and
+  resumed Codex sessions on this host, including workspace members.
+  **Adapter default** lets Codex choose per model. The presets reflect the
+  GPT catalog observed with Codex CLI 0.177.3. It listed 272,000 as the
+  default for GPT-6 Astra, Sol and Luna, 500,000 for GPT-6.2 Sol and
+  GPT-6.1 Terra, and 872,000 as their maximum. These values can vary by
+  installation. A fixed choice affects every Codex model. Choose **Custom**
+  for other sizes and click **Save** to apply. The equivalent setting in
+  `agents.json` is, for example, `"launch": {"codex_context_length": 500000}`.
+  Wash overrides only `model_context_window` in codex-acp's effective
+  `CODEX_CONFIG` JSON object. This setting cannot increase a provider's
+  limit. Running sessions and other adapters are unaffected.
 - **Default prompt** — `$XDG_CONFIG_HOME/wash/agent-default-prompt.txt`,
   sent as the first prompt of every new session (visible in the
   transcript; not repeated on resume).

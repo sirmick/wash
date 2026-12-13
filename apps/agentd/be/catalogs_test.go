@@ -574,3 +574,24 @@ func TestPickStartCatalog(t *testing.T) {
 		t.Errorf("the error should name the default's reason: %v", err)
 	}
 }
+
+func TestCodexContextLaunchPrefs(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for _, prefs := range []agentproto.LaunchPrefs{
+		{CodexContextLength: 128000},
+		{Catalog: "openai", Model: "example", CodexContextLength: 128000},
+		{Catalog: "openai", Model: "example"},
+		{},
+	} {
+		if err := setLaunch(prefs); err != nil {
+			t.Fatal(err)
+		}
+		got := publishLaunch(hostedPolicy())
+		if got.CodexContextLength != prefs.CodexContextLength || got.Catalog != prefs.Catalog || got.Model != prefs.Model {
+			t.Fatalf("got %+v, want %+v", got, prefs)
+		}
+	}
+	if err := setLaunch(agentproto.LaunchPrefs{CodexContextLength: -1}); err == nil {
+		t.Fatal("accepted negative context length")
+	}
+}

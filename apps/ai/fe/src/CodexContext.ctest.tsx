@@ -1,0 +1,40 @@
+import { afterEach, expect, test } from 'vitest';
+import { createSignal } from 'solid-js';
+import { cleanup, render, fireEvent } from '@solidjs/testing-library';
+import { CodexContext } from './CodexContext.tsx';
+
+afterEach(cleanup);
+
+test('selecting a preset or adapter default only applies on Save', () => {
+  const [length, setLength] = createSignal(272000);
+  const view = render(() => <CodexContext tokens={length()} onSave={setLength} />);
+  const menu = view.getByRole('combobox') as HTMLSelectElement;
+  const save = view.getByText('Save');
+  expect(Array.from(menu.options, (o) => o.value)).toEqual(['0', '272000', '500000', '872000', 'custom']);
+  expect(menu.value).toBe('272000');
+  expect(view.queryByRole('textbox')).toBeNull();
+  fireEvent.input(menu, { target: { value: '872000' } });
+  expect(length()).toBe(272000);
+  fireEvent.click(save);
+  expect(length()).toBe(872000);
+  fireEvent.input(menu, { target: { value: '0' } });
+  fireEvent.click(save);
+  expect(length()).toBe(0);
+  fireEvent.input(menu, { target: { value: 'custom' } });
+  expect(view.getByRole('textbox')).toBeTruthy();
+});
+
+test('existing custom sizes stay editable and require a positive integer', () => {
+  const [length, setLength] = createSignal(128000);
+  const view = render(() => <CodexContext tokens={length()} onSave={setLength} />);
+  const field = view.getByLabelText('Custom token count') as HTMLInputElement;
+  const save = view.getByText('Save') as HTMLButtonElement;
+  expect(field.value).toBe('128000');
+  for (const value of ['', '0', '-3', '1.2', '100k']) {
+    fireEvent.input(field, { target: { value } });
+    expect(save.disabled).toBe(true);
+  }
+  fireEvent.input(field, { target: { value: '262144' } });
+  fireEvent.click(save);
+  expect(length()).toBe(262144);
+});

@@ -362,6 +362,9 @@ func deleteCatalog(id string) error {
 // setLaunch stores the launcher's remembered default: the catalog and model
 // "start an agent" means, and the permissions it starts with.
 func setLaunch(prefs agentproto.LaunchPrefs) error {
+	if prefs.CodexContextLength < 0 {
+		return errors.New("Codex context length cannot be negative")
+	}
 	for adapter, mode := range prefs.Mode {
 		if _, ok := adapterByID(adapter); !ok {
 			return fmt.Errorf("unknown adapter %q", adapter)
@@ -383,7 +386,7 @@ func setLaunch(prefs agentproto.LaunchPrefs) error {
 		if _, err := resolveCatalog(catalogs, bad, prefs.Catalog, prefs.Model); err != nil {
 			return err
 		}
-	} else if prefs.Model != "" {
+	} else if prefs.Catalog == "" && prefs.Model != "" {
 		return errors.New("a default model needs a default catalog")
 	}
 	return agentpolicy.Update(agentpolicy.Path(), func(p *agentpolicy.Policy) error {
@@ -392,12 +395,13 @@ func setLaunch(prefs agentproto.LaunchPrefs) error {
 		// catalog with no mode and no yolo is a real setting, and dropping
 		// the block because the PERMISSION fields are empty would discard it
 		// silently on save.
-		if prefs.Catalog != "" || prefs.Model != "" || len(prefs.Mode) > 0 || prefs.Yolo {
+		if prefs.Catalog != "" || prefs.Model != "" || len(prefs.Mode) > 0 || prefs.Yolo || prefs.CodexContextLength != 0 {
 			p.Launch = &agentpolicy.LaunchPrefs{
-				Catalog: prefs.Catalog,
-				Model:   prefs.Model,
-				Mode:    maps.Clone(prefs.Mode),
-				Yolo:    prefs.Yolo,
+				CodexContextLength: prefs.CodexContextLength,
+				Catalog:            prefs.Catalog,
+				Model:              prefs.Model,
+				Mode:               maps.Clone(prefs.Mode),
+				Yolo:               prefs.Yolo,
 			}
 		}
 		return nil
@@ -410,10 +414,11 @@ func publishLaunch(pol agentpolicy.Policy) agentproto.LaunchPrefs {
 		return agentproto.LaunchPrefs{}
 	}
 	return agentproto.LaunchPrefs{
-		Catalog: pol.Launch.Catalog,
-		Model:   pol.Launch.Model,
-		Mode:    maps.Clone(pol.Launch.Mode),
-		Yolo:    pol.Launch.Yolo,
+		CodexContextLength: pol.Launch.CodexContextLength,
+		Catalog:            pol.Launch.Catalog,
+		Model:              pol.Launch.Model,
+		Mode:               maps.Clone(pol.Launch.Mode),
+		Yolo:               pol.Launch.Yolo,
 	}
 }
 

@@ -368,6 +368,9 @@ type ConnectionView struct {
 // LaunchPrefs is the remembered default for a launch: what "start an agent"
 // means when nobody says otherwise.
 type LaunchPrefs struct {
+	// CodexContextLength overrides the Codex context window in tokens.
+	// Zero leaves the adapter configuration unchanged.
+	CodexContextLength int `json:"codex_context_length,omitempty"`
 	// Catalog is the catalog id a start with no catalog of its own uses,
 	// when it can start here. Otherwise (or unset) agentd uses the catalog
 	// used most recently, then the first that can start — the launcher's
