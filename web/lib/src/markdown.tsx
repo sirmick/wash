@@ -5,14 +5,14 @@
 //
 // The important decision here is what this DOESN'T do: it never produces
 // an HTML string, and nothing ever reaches innerHTML. Every node is built
-// as a Solid element, so agent output — which is model-generated text
+// with Solid or the KaTeX DOM API, so agent output — which is model-generated text
 // wash does not control — has no path to executing anything, and there is
 // no sanitiser to get subtly wrong. That is worth more than completeness:
 // this is a deliberately partial Markdown, covering what models actually
 // emit in a chat reply.
 //
 // Supported: ATX headings, fenced code blocks, blockquotes, unordered and
-// ordered lists, paragraphs, and inline code / bold / italic / links.
+// ordered lists, paragraphs, TeX math, and inline code / bold / italic / links.
 // Everything unrecognised renders as its own literal text, which is the
 // correct failure for a renderer whose input is untrusted.
 //
@@ -22,7 +22,7 @@
 // reply is the commonest thing anyone does with one. Their URLs and the
 // files they name are links, as in prose (path-links.tsx).
 
-import { For, Show, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createSignal, onCleanup, onMount } from 'solid-js';
 import type { Component, JSX } from 'solid-js';
 import { tokens } from './tokens';
 import { washCopyText } from './clipboard';
@@ -31,6 +31,7 @@ import type { SyntaxRole } from './syntax';
 import { LinkText, LinkedCode, PathLink, WebLink, isWebURL, trimURL, useHits, usePathLinks } from './path-links';
 
 type Block =
+  | { t: 'math'; source: string }
   | { t: 'p'; lines: string[] }
   | { t: 'h'; level: number; text: string }
   | { t: 'code'; lang: string; lines: string[] }
@@ -117,6 +118,22 @@ export function parseBlocks(src: string): Block[] {
       continue;
     }
 
+    // Keep multiline TeX opaque to lists, tables and emphasis. A missing
+    // closer during streaming must never swallow a following code fence.
+    const open = line.trim();
+    if (open === '\\[' || open === '$$') {
+      const close = open === '$$' ? '$$' : '\\]';
+      let end = i + 1;
+      while (end < lines.length && lines[end].trim() !== close &&
+             lines[end].trim() !== open && !fenceOpen(lines[end])) end++;
+      if (lines[end]?.trim() === close) {
+        flushPara(para);
+        out.push({ t: 'math', source: lines.slice(i, end + 1).join('\n').trim() });
+        i = end + 1;
+        continue;
+      }
+    }
+
     const h = H_RE.exec(line);
     if (h) {
       flushPara(para);
@@ -190,6 +207,7 @@ export function parseBlocks(src: string): Block[] {
 }
 
 type Span =
+  | { t: 'math'; s: string }
   | { t: 'text'; s: string }
   | { t: 'code'; s: string }
   | { t: 'strong'; s: string }
@@ -205,7 +223,8 @@ type Span =
 // address, not one cut at its first `)`.
 // An `_` inside a word is not emphasis (CommonMark agrees): fat_cfm.py and
 // merge_gate.sh are names, and italicising between them split the path.
-const INLINE_RE = /(`[^`]+`)|(\[[^\]]+\]\((?:[^()\n]|\([^()\n]*\))+\))|(https?:\/\/[^\s<>"'`]+)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|((?<!\w)_[^_]+_(?!\w))/;
+// Leave single dollars alone: prices and shell variables are common here.
+const INLINE_RE = /(?<!\\)(?:\\\(.+?\\\)|\\\[.+?\\\]|\$\$.+?\$\$)|(`[^`]+`)|(\[[^\]]+\]\((?:[^()\n]|\([^()\n]*\))+\))|(https?:\/\/[^\s<>"'`]+)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|((?<!\w)_[^_]+_(?!\w))/;
 
 export function parseInline(src: string): Span[] {
   const out: Span[] = [];
@@ -217,6 +236,8 @@ export function parseInline(src: string): Span[] {
     let tok = m[0];
     if (tok.startsWith('`')) {
       out.push({ t: 'code', s: tok.slice(1, -1) });
+    } else if (tok.startsWith('\\') || tok.startsWith('$$')) {
+      out.push({ t: 'math', s: tok });
     } else if (tok.startsWith('[')) {
       const close = tok.indexOf(']');
       out.push({ t: 'link', s: tok.slice(1, close), href: tok.slice(close + 2, -1) });
@@ -368,6 +389,37 @@ const LinkSpan: Component<{ label: string; href: string }> = (p) => {
   );
 };
 
+// Native MathML needs no global stylesheet or bundled fonts. Each token
+// has its own Solid owner, including when streaming replaces a message.
+const Equation: Component<{ source: string }> = (p) => {
+  const display = !p.source.startsWith('\\(');
+  const tex = p.source.slice(2, -2).trim();
+  let host!: HTMLSpanElement;
+  let disposed = false;
+  onCleanup(() => { disposed = true; });
+  onMount(async () => {
+    if (!tex || tex.length > 8192) return;
+    try {
+      const { default: katex } = await import('katex');
+      if (disposed) return;
+      katex.render(tex, host, {
+        output: 'mathml', displayMode: display,
+        // Returning false would replace the entire expression with a red command name.
+        trust: () => { throw new Error('Untrusted TeX command'); },
+        throwOnError: true, maxExpand: 500, maxSize: 20,
+      });
+    } catch {
+      // Unsupported TeX or an unavailable chunk. render clears its target.
+      host.textContent = p.source;
+    }
+  });
+  return (
+    <span ref={host} style={display ? {
+      display: 'block', 'overflow-x': 'auto', 'white-space': 'pre-wrap', padding: '0.3em 0',
+    } : undefined}>{p.source}</span>
+  );
+};
+
 // Every span's text goes through LinkText, so a URL or a file named in
 // prose, in bold or in backticks is a link — the file when the host can
 // open it.
@@ -375,6 +427,9 @@ const Inline: Component<{ text: string }> = (p) => (
   <For each={parseInline(p.text)}>
     {(s) => (
       <Show when={s.t !== 'text'} fallback={<LinkText text={s.s} />}>
+        <Show when={s.t === 'math'}>
+          <Equation source={s.s} />
+        </Show>
         <Show when={s.t === 'code'}>
           <code style={codeStyle}><LinkText text={s.s} code /></code>
         </Show>
@@ -405,6 +460,7 @@ export const Markdown: Component<MarkdownProps> = (props) => (
     <For each={parseBlocks(props.text)}>
       {(b) => (
         <>
+          {b.t === 'math' && <Equation source={b.source} />}
           <Show when={b.t === 'p'}>
             <div style={{ 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' }}>
               <Inline text={(b as { lines: string[] }).lines.join('\n')} />

@@ -1,3 +1,4 @@
+import { createSignal } from 'solid-js';
 import { test, expect, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@solidjs/testing-library';
 import { PathLinksProvider, pathResolver } from './path-links';
@@ -177,4 +178,50 @@ test('inline filenames with spaces, command arguments and local file URLs resolv
     </PathLinksProvider>
   ));
   await waitFor(() => expect([...container.querySelectorAll('[data-testid="agent-path-link"]')].map((a) => a.textContent)).toEqual(names));
+});
+
+test('renders TeX in prose, table cells and multiline display blocks', async () => {
+  const { container } = render(() => (
+    <Markdown text={String.raw`Angle \(\theta\)
+
+| Power |
+| --- |
+| \(6.6 \times 10^{11}\) W |
+
+\[
+p=\frac{1-\cos\theta}{2}
++ x_1
+\]
+
+$$y^2$$`} />
+  ));
+  await waitFor(() => expect(container.querySelectorAll('math')).toHaveLength(4));
+  expect(container.querySelector('td math msup')).toBeTruthy();
+  expect(container.querySelectorAll('math[display="block"]')).toHaveLength(2);
+  expect(container.querySelector('math mfrac')).toBeTruthy();
+  expect(container.querySelector('math msub')).toBeTruthy();
+  expect(container.querySelector('annotation')?.textContent).toBe('\\theta');
+});
+
+test('leaves code, prices, unsafe and unsupported TeX literal', async () => {
+  const source = [
+    '`\\(x\\)` costs $5 or $10',
+    '~~~tex', '\\[x\\]', '~~~',
+    String.raw`\(\unknown{x}\) \(\href{https://example.org}{x}\) \(y\)`,
+  ].join('\n');
+  const { container } = render(() => <Markdown text={source} />);
+  await waitFor(() => expect(container.querySelector('math mi')?.textContent).toBe('y'));
+  expect(container.querySelectorAll('math')).toHaveLength(1);
+  expect(container.querySelector('a')).toBeNull();
+  expect(container.textContent).toContain('\\(x\\) costs $5 or $10');
+  expect(container.querySelector('pre')?.textContent).toBe('\\[x\\]');
+  expect(container.textContent).toContain('\\(\\unknown{x}\\)');
+});
+
+test('a streamed display becomes math only when closed', async () => {
+  const [text, setText] = createSignal('\\[\nx^2');
+  const { container } = render(() => <Markdown text={text()} />);
+  expect(container.textContent).toBe(text());
+  setText(text() + '\n\\]');
+  await waitFor(() => expect(container.querySelector('math msup')).toBeTruthy());
 });
