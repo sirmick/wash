@@ -97,6 +97,7 @@ edit by hand.
 
 | Kind | Payload | From | Reply / class | What it does |
 |---|---|---|---|---|
+| `agent_set_codex_context` | [`AgentSetCodexContext`](#agentsetcodexcontext) | a Codex session's controller | codex_context_saved | Set the host default for new and resumed Codex sessions. Zero restores the adapter default. |
 | `agent_set_catalog` | [`AgentSetCatalog`](#agentsetcatalog) | a manager (manager_subscribe) | catalog_saved | Store a catalog, whole, in agents.json. |
 | `agent_delete_catalog` | [`AgentDeleteCatalog`](#agentdeletecatalog) | a manager (manager_subscribe) | catalog_saved | Remove a catalog from agents.json: a built-in reverts, the user's own is deleted. |
 | `agent_set_launch` | [`AgentSetLaunch`](#agentsetlaunch) | a manager (manager_subscribe) |  | Store the launcher's remembered permission default. |
@@ -139,6 +140,7 @@ edit by hand.
 
 | Kind | Payload | To | Reply / class | What it does |
 |---|---|---|---|---|
+| `codex_context_saved` | [`CodexContextSaved`](#codexcontextsaved) | the requesting controller | interactive, keyed | The outcome of saving the Codex context length. |
 | `catalog_saved` | [`CatalogSaved`](#catalogsaved) | the asker | interactive | The outcome of storing or removing a catalog. |
 | `session_claimed` | [`SessionClaimed`](#sessionclaimed) | the claimant | interactive, keyed | The lease is yours. |
 | `claim_denied` | [`ClaimDenied`](#claimdenied) | the claimant | interactive, keyed | Another window holds the lease. |
@@ -374,6 +376,15 @@ AgentSetCatalog stores one catalog under agents.json `catalogs`, whole, as the S
 | `id` | `string` |  |
 | `catalog` | `CatalogSpec` |  |
 
+#### AgentSetCodexContext
+
+AgentSetCodexContext changes only the launch default, never a running adapter.
+
+| Field | Type | |
+|---|---|---|
+| `key` | `string` |  |
+| `tokens` | `number` |  |
+
 #### AgentSetConfig
 
 AgentSetConfig changes one of the agent's own settings (Row.Configs): model, reasoning effort, plan mode, …
@@ -588,6 +599,13 @@ ClaimDenied refuses the lease: another instance holds it, and has been raised.
 | Field | Type | |
 |---|---|---|
 | `key` | `string` |  |
+
+#### CodexContextSaved
+
+| Field | Type | |
+|---|---|---|
+| `key` | `string` |  |
+| `error?` | `string` |  |
 
 #### Command
 

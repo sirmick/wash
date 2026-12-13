@@ -113,6 +113,9 @@ func sessionView(state agentproto.State, key string) agentproto.State {
 	for _, r := range state.Rows {
 		if r.Key == key {
 			out.Rows = []agentproto.Row{r}
+			if r.Agent == "codex" {
+				out.Launch.CodexContextLength = state.Launch.CodexContextLength
+			}
 			break
 		}
 	}

@@ -238,3 +238,43 @@ func TestRolesAreClaimedNotAppIDs(t *testing.T) {
 		t.Fatal("an unattributed sender controls a session")
 	}
 }
+
+func TestCodexControllerContextDefault(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	resetControllersForTest()
+	t.Cleanup(resetControllersForTest)
+	h := &hosted{agent: "codex", key: "acp:context"}
+	hostedMu.Lock()
+	hostedAll[h.key] = h
+	hostedMu.Unlock()
+	t.Cleanup(func() {
+		hostedMu.Lock()
+		delete(hostedAll, h.key)
+		hostedMu.Unlock()
+	})
+	claimController(h.key, "owner")
+	if err := setLaunch(agentproto.LaunchPrefs{Catalog: "openai", Model: "example", Mode: map[string]string{"codex": "read-only"}, Yolo: true}); err != nil {
+		t.Fatal(err)
+	}
+	req := agentproto.AgentSetCodexContext{Key: h.key, Tokens: 500000}
+	if err := setControllerContext("other", req); err == nil {
+		t.Fatal("accepted a write from another window")
+	}
+	for _, n := range []int{500000, 0} {
+		req.Tokens = n
+		if err := setControllerContext("owner", req); err != nil {
+			t.Fatal(err)
+		}
+		prefs := publishLaunch(hostedPolicy())
+		if prefs.CodexContextLength != n || prefs.Catalog != "openai" || prefs.Model != "example" || !prefs.Yolo || prefs.Mode["codex"] != "read-only" {
+			t.Fatalf("unexpected launch preferences: %+v", prefs)
+		}
+		state := agentproto.State{Launch: prefs, Rows: []agentproto.Row{{Key: h.key, Agent: "codex"}, {Key: "other", Agent: "claude"}}}
+		if view := sessionView(state, h.key).Launch; view.CodexContextLength != n || view.Yolo || view.Mode != nil || view.Catalog != "" || view.Model != "" {
+			t.Fatalf("unexpected Codex view: %+v", view)
+		}
+		if sessionView(state, "other").Launch.CodexContextLength != 0 {
+			t.Fatal("shared Codex setting with another adapter")
+		}
+	}
+}

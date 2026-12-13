@@ -390,22 +390,22 @@ func setLaunch(prefs agentproto.LaunchPrefs) error {
 		return errors.New("a default model needs a default catalog")
 	}
 	return agentpolicy.Update(agentpolicy.Path(), func(p *agentpolicy.Policy) error {
-		p.Launch = nil
-		// Every field counts toward "is there anything to store" — a default
-		// catalog with no mode and no yolo is a real setting, and dropping
-		// the block because the PERMISSION fields are empty would discard it
-		// silently on save.
-		if prefs.Catalog != "" || prefs.Model != "" || len(prefs.Mode) > 0 || prefs.Yolo || prefs.CodexContextLength != 0 {
-			p.Launch = &agentpolicy.LaunchPrefs{
-				CodexContextLength: prefs.CodexContextLength,
-				Catalog:            prefs.Catalog,
-				Model:              prefs.Model,
-				Mode:               maps.Clone(prefs.Mode),
-				Yolo:               prefs.Yolo,
-			}
-		}
+		p.Launch = storedLaunch(prefs)
 		return nil
 	})
+}
+
+func storedLaunch(prefs agentproto.LaunchPrefs) *agentpolicy.LaunchPrefs {
+	if prefs.Catalog == "" && prefs.Model == "" && len(prefs.Mode) == 0 && !prefs.Yolo && prefs.CodexContextLength == 0 {
+		return nil
+	}
+	return &agentpolicy.LaunchPrefs{
+		CodexContextLength: prefs.CodexContextLength,
+		Catalog:            prefs.Catalog,
+		Model:              prefs.Model,
+		Mode:               maps.Clone(prefs.Mode),
+		Yolo:               prefs.Yolo,
+	}
 }
 
 // publishLaunch is agents.json's launch default as the roster carries it.
@@ -422,9 +422,26 @@ func publishLaunch(pol agentpolicy.Policy) agentproto.LaunchPrefs {
 	}
 }
 
-// The Setup tab's and the Permissions row's writes. Only a manager may
-// change machine configuration, as with keys; the roster push that
-// follows is how every window, including the writer, sees the result.
+// A controller has only a filtered view of the preferences. Patch this
+// one field under the policy write lock to preserve concurrent manager edits.
+func setControllerContext(instance string, req agentproto.AgentSetCodexContext) error {
+	if instance == "" || controllerFor(req.Key) != instance {
+		return errors.New("this window no longer controls the session")
+	}
+	if h := lookupHosted(req.Key); h == nil || h.agent != "codex" {
+		return errors.New("a running Codex session is required")
+	}
+	if req.Tokens < 0 {
+		return errors.New("Codex context length cannot be negative")
+	}
+	return agentpolicy.Update(agentpolicy.Path(), func(p *agentpolicy.Policy) error {
+		prefs := publishLaunch(*p)
+		prefs.CodexContextLength = req.Tokens
+		p.Launch = storedLaunch(prefs)
+		return nil
+	})
+}
+
 func registerCatalogHandlers(bus *sdk.Bus) {
 	sdk.HandleFromVoid(bus, "agent_set_catalog", func(conn *sdk.Conn, _ string, req agentproto.AgentSetCatalog, from wire.Sender) error {
 		if !isManager(from.InstanceID) {
@@ -448,6 +465,15 @@ func registerCatalogHandlers(bus *sdk.Bus) {
 			reply.Error = err.Error()
 		} else {
 			log.Printf("agentd: catalog %s removed from agents.json", req.ID)
+			mutateState(func(s *agentproto.State) { refreshLaunchers(s) })
+		}
+		return agentproto.Send(conn, wire.Recipient{InstanceID: from.InstanceID}, reply)
+	})
+	sdk.HandleFromVoid(bus, "agent_set_codex_context", func(conn *sdk.Conn, _ string, req agentproto.AgentSetCodexContext, from wire.Sender) error {
+		reply := agentproto.CodexContextSaved{Key: req.Key}
+		if err := setControllerContext(from.InstanceID, req); err != nil {
+			reply.Error = err.Error()
+		} else {
 			mutateState(func(s *agentproto.State) { refreshLaunchers(s) })
 		}
 		return agentproto.Send(conn, wire.Recipient{InstanceID: from.InstanceID}, reply)

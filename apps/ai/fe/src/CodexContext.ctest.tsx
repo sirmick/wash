@@ -38,3 +38,14 @@ test('existing custom sizes stay editable and require a positive integer', () =>
   fireEvent.click(save);
   expect(length()).toBe(262144);
 });
+
+test('Session distinguishes the usable window from the saved host default', () => {
+  const [length, setLength] = createSignal(500000);
+  const view = render(() => <CodexContext tokens={length()} sessionSize={258400} onSave={setLength} />);
+  const menu = view.getByRole('combobox') as HTMLSelectElement;
+  expect(menu.value).toBe('500000');
+  fireEvent.input(menu, { target: { value: '872000' } });
+  fireEvent.click(view.getByText('Save default'));
+  expect(length()).toBe(872000);
+  expect(view.getByText(/258,400 usable tokens/).textContent).toContain('resume it from History');
+});

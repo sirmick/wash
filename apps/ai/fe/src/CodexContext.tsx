@@ -13,6 +13,8 @@ const options: [string, string][] = [
 
 export const CodexContext: Component<{
   tokens?: number;
+  /** Present in the Session menu. Zero means no usage report yet. */
+  sessionSize?: number;
   onSave: (length: number) => void;
 }> = (props) => {
   const [choice, setChoice] = createSignal<string>();
@@ -46,13 +48,21 @@ export const CodexContext: Component<{
             setChoice(undefined);
             setCustom(undefined);
           }}
-        >Save</Button>
+        >{props.sessionSize === undefined ? 'Save' : 'Save default'}</Button>
       </div>
       <span style={{ font: tokens.type.textSm, color: tokens.fgMuted }}>
         <Show when={valid()} fallback="Enter a positive whole number.">
           Adapter default follows each model. A fixed size applies to all new and resumed Codex sessions.
         </Show>
       </span>
+      <Show when={props.sessionSize !== undefined}>
+        <div style={{ font: tokens.type.textSm, 'max-width': '48ch' }}>
+          <Show when={props.sessionSize}>
+            This session has {props.sessionSize?.toLocaleString('en-US')} usable tokens.{' '}
+          </Show>
+          Saving leaves this session unchanged. To apply the default here, terminate the session and resume it from History.
+        </div>
+      </Show>
     </section>
   );
 };

@@ -90,6 +90,10 @@ One tab for the machine's agent configuration
   Wash overrides only `model_context_window` in codex-acp's effective
   `CODEX_CONFIG` JSON object. This setting cannot increase a provider's
   limit. Running sessions and other adapters are unaffected.
+  **Session → Codex context length…** edits the same host default and shows
+  the current usable window once Codex reports usage. To apply a change to
+  this conversation, terminate the session and resume it from History.
+  Detaching and reattaching keeps the existing adapter running.
 - **Default prompt** — `$XDG_CONFIG_HOME/wash/agent-default-prompt.txt`,
   sent as the first prompt of every new session (visible in the
   transcript; not repeated on resume).

@@ -57,7 +57,22 @@ type AgentSetLaunch struct {
 	Launch LaunchPrefs `json:"launch"`
 }
 
+// AgentSetCodexContext changes only the launch default, never a running adapter.
+type AgentSetCodexContext struct {
+	Key    string `json:"key"`
+	Tokens int    `json:"tokens"`
+}
+
+type CodexContextSaved struct {
+	Key   string `json:"key"`
+	Error string `json:"error,omitempty"`
+}
+
 func init() {
+	register(Spec{Kind: "agent_set_codex_context", Dir: Request, Payload: AgentSetCodexContext{}, From: "a Codex session's controller", Reply: "codex_context_saved",
+		Doc: "Set the host default for new and resumed Codex sessions. Zero restores the adapter default."})
+	register(Spec{Kind: "codex_context_saved", Dir: Push, Payload: CodexContextSaved{}, From: "the requesting controller", Keyed: true,
+		Doc: "The outcome of saving the Codex context length."})
 	register(Spec{Kind: "agent_set_catalog", Dir: Request, Payload: AgentSetCatalog{}, From: "a manager (manager_subscribe)", Reply: "catalog_saved",
 		Doc: "Store a catalog, whole, in agents.json."})
 	register(Spec{Kind: "agent_delete_catalog", Dir: Request, Payload: AgentDeleteCatalog{}, From: "a manager (manager_subscribe)", Reply: "catalog_saved",

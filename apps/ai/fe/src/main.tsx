@@ -185,6 +185,8 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // History panel or the Session menu — sending one key-or-id addressed
   // verb. The dialogs are here rather than in the lists because the
   // lists are shared renderers that own no state.
+  const [contextOpen, setContextOpen] = createSignal(false);
+  const [contextError, setContextError] = createSignal('');
   const [renameFor, setRenameFor] = createSignal<{ key?: string; session_id?: string; title: string } | null>(null);
   const [renameDraft, setRenameDraft] = createSignal('');
   const openRename = (t: { key?: string; session_id?: string; title?: string }) => {
@@ -381,6 +383,11 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         break;
       case 'key_test':
         setKeyResult(m.name, { ok: m.ok, detail: m.detail });
+        break;
+      case 'codex_context_saved':
+        if (staleTranscript(m)) break;
+        setContextError(m.error ?? '');
+        if (!m.error) setContextOpen(false);
         break;
       case 'catalog_saved':
         setCatalogResult(m.id, m.error ? { ok: false, detail: m.error } : { ok: true, detail: 'Saved.' });
@@ -750,6 +757,14 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
                 onClick={() => { close(); sendAgentd({ kind: 'agent_set_thinking', key: sessionKey(), on: !status().showThinking }); }}
                 data-testid="ai-menu-thinking"
               />
+              <Show when={row()?.agent === 'codex'}>
+                <MenuItem
+                  label="Codex context length…"
+                  title="Change the default for new and resumed Codex sessions"
+                  onClick={() => { close(); setContextError(''); setContextOpen(true); }}
+                  data-testid="ai-menu-codex-context"
+                />
+              </Show>
               <MenuItem
                 label="Rename session…"
                 disabled={!sessionKey()}
@@ -1280,6 +1295,22 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   const sessionView = (
     <>
     {closeDialog}
+    <Show when={contextOpen() && row()?.agent === 'codex'}>
+      <Overlay onDismiss={() => setContextOpen(false)} data-testid="ai-codex-context-dialog">
+        <CodexContext
+          tokens={launch().codex_context_length}
+          sessionSize={row()?.size ?? 0}
+          onSave={(tokens) => {
+            setContextError('');
+            sendAgentd({ kind: 'agent_set_codex_context', key: sessionKey(), tokens });
+          }}
+        />
+        <Show when={contextError()}><div role="alert" style={{ color: tokens.sevWarn }}>{contextError()}</div></Show>
+        <div style={{ display: 'flex', 'justify-content': 'flex-end', 'margin-top': `${tokens.spaceMd}px` }}>
+          <Button onClick={() => setContextOpen(false)}>Cancel</Button>
+        </div>
+      </Overlay>
+    </Show>
     <Show when={configPicker() && pickerConfig()}>
       <MenuPicker
         x={configPicker()!.x}

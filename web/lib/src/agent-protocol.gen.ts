@@ -273,6 +273,13 @@ export interface AgentSetCatalog {
   catalog: CatalogSpec;
 }
 
+/** AgentSetCodexContext changes only the launch default, never a running adapter. */
+export interface AgentSetCodexContext {
+  kind: 'agent_set_codex_context';
+  key: string;
+  tokens: number;
+}
+
 /**
  * AgentSetConfig changes one of the agent's own settings (Row.Configs):
  * model, reasoning effort, plan mode, …
@@ -602,6 +609,12 @@ export interface CatalogView {
 export interface ClaimDenied {
   kind: 'claim_denied';
   key: string;
+}
+
+export interface CodexContextSaved {
+  kind: 'codex_context_saved';
+  key: string;
+  error?: string;
 }
 
 /** Command is one slash command the agent offers. */
@@ -2055,6 +2068,7 @@ export interface WorkspaceTranscript {
 
 /** Every request, discriminated by kind. */
 export type AgentdRequest =
+  | AgentSetCodexContext
   | AgentSetCatalog
   | AgentDeleteCatalog
   | AgentSetLaunch
@@ -2096,6 +2110,7 @@ export type AgentdRequestKind = AgentdRequest['kind'];
 
 /** Every push, discriminated by kind. */
 export type AgentdPush =
+  | CodexContextSaved
   | CatalogSaved
   | SessionClaimed
   | ClaimDenied
