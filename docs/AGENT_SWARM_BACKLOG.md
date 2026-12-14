@@ -606,11 +606,14 @@ and acceptance. After its final answer, Wash dispatched the same 11 results
 plus a closing lifecycle message together. The oldest result waited about
 17 minutes. All 12 messages shared a dispatch timestamp. No result was missing.
 
-Trace the boundary between Wash and the adapter before assigning cause.
-In `apps/agentd/be/workspace.go`, check the orchestrator's busy state and
-`h.claim()` before `store.Next`. Compare creation, explicit read, turn end,
-claim, dispatch and ACP delivery times with Codex, Claude and the fake adapter.
-Check whether a read intentionally leaves a message eligible for delivery.
+The current Wash code explains the batch without an adapter failure.
+`inbox_read` in `apps/agentd/be/workspace.go` reads a snapshot without
+changing delivery state. The dispatch loop calls `h.claim()` before
+`store.Next`. The claim in `apps/agentd/be/acp.go` refuses an open turn,
+and `internal/swarm/store.go` marks the batch dispatched before submitting
+it to ACP. Compare creation, explicit read, turn end, claim, dispatch and
+ACP delivery times with Codex, Claude and the fake adapter to check for
+any additional delay after a turn ends.
 
 Reproduce with a long-running orchestrator, one explicit inbox read, a later
 unread result and a transition to closing. Test the idle and reconnect cases
