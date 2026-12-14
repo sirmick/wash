@@ -42,7 +42,6 @@
 package agentd
 
 import (
-	"bufio"
 	"encoding/json"
 	"log"
 	"os"
@@ -63,7 +62,8 @@ const indexFileName = "search.idx"
 // indexVer is bumped when the on-disk shape changes. A mismatch rebuilds
 // rather than migrating — the data is derived, so the cheap answer is the
 // right one.
-const indexVer = 1
+// v1 could cache a partial index after a large image.
+const indexVer = 2
 
 // minTermLen is the shortest query that can use the index. Below three
 // characters there is no trigram to look up, so those queries fall back
@@ -136,8 +136,7 @@ func scanTranscriptGrams(path string) ([]string, error) {
 	}
 	defer f.Close()
 	seen := map[string]bool{}
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), maxImageBytes+(1<<16))
+	sc := transcriptScanner(f)
 	for sc.Scan() {
 		var e agentproto.Event
 		if json.Unmarshal(sc.Bytes(), &e) != nil {
@@ -150,10 +149,8 @@ func scanTranscriptGrams(path string) ([]string, error) {
 		trigramsOf(e.Title, seen)
 	}
 	if err := sc.Err(); err != nil {
-		// A truncated final line is normal for an append-only file being
-		// written right now. Index what we read; the next reconcile picks
-		// up the rest, because the size will have changed.
-		log.Printf("agentd: index scan %s: %v (indexed what was readable)", filepath.Base(path), err)
+		// Never cache an incomplete scan under the full file size.
+		return nil, err
 	}
 	grams := make([]string, 0, len(seen))
 	for g := range seen {

@@ -729,7 +729,10 @@ func resumeHostedCapability(agentID, cwd, sessionID string, svcConn *sdk.Conn, l
 	h.applyConfigs(res.ConfigOptions)
 	// The replay has landed by the time LoadSession answers, so this is
 	// the moment the stored and replayed records can be settled.
-	reconcileResume(h.key, sessionID, h.record(), h.cwd, time.Now())
+	if err := reconcileResume(h.key, sessionID, h.record(), h.cwd, time.Now()); err != nil {
+		h.retire()
+		return nil, fmt.Errorf("reopen %s: %w", sessionID, err)
+	}
 	h.journal("agent.resume", "session resumed")
 	// Logged like the started path, so "resumed with settings" and
 	// "resumed without" are visible rather than inferred. A started

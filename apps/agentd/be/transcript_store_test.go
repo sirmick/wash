@@ -1,8 +1,10 @@
 package agentd
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/sirmick/wash/internal/acp"
 	"github.com/sirmick/wash/internal/agentproto"
+	"github.com/sirmick/wash/pkg/wire"
 )
 
 // withStateDir points the store at a throwaway XDG_STATE_HOME and clears
@@ -817,5 +820,61 @@ func TestResumeKeepsTheLaunchRecord(t *testing.T) {
 	m, ok := readSessionMeta(transcriptPath("sess-l"))
 	if !ok || m.Connection != "opencode@openrouter" || m.Catalog != "openrouter-budget" || m.LaunchModel != "coding" || m.Agent != "opencode" {
 		t.Fatalf("after resume: %+v", m)
+	}
+}
+
+// The attachment limit counts decoded bytes. Each JSONL reader must also
+// accommodate the larger base64 representation and find the following row.
+func TestResumeAfterLargePastedImage(t *testing.T) {
+	withStateDir(t)
+	now := time.Now()
+	h := &hosted{key: "acp:1", cwd: t.TempDir()}
+	const sid = "large-paste"
+	launch := launchRecord{Agent: "codex"}
+	bindTranscript(h.key, sid, launch, h.cwd, now)
+	appendPrompt(h.key, "before", now)
+	data := b64n(maxAttachImageBytes)
+	if len(h.attachmentBlocks([]agentproto.PromptAttachment{{Type: "image", Mime: "image/png", Data: data}})) != 1 {
+		t.Fatal("paste refused")
+	}
+	appendPrompt(h.key, "zxcafter", now)
+	waitForTranscriptWrites()
+	if _, ok := searchTranscript(sid, []string{"zxcafter"}); !ok {
+		t.Error("search lost the next prompt")
+	}
+	grams, err := scanTranscriptGrams(transcriptPath(sid))
+	if err != nil || !slices.Contains(grams, "zxc") {
+		t.Errorf("missing index entry after image: %v", err)
+	}
+	if err := reconcileResume("acp:2", sid, launch, h.cwd, now); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadTranscript(sid)
+	if err != nil || len(got) != 3 || got[1].Text != data || got[2].Text != "zxcafter" {
+		t.Fatalf("after resume: %d events, err=%v", len(got), err)
+	}
+}
+
+func TestResumeRefusesPartialTranscript(t *testing.T) {
+	withStateDir(t)
+	const sid = "partial"
+	path := transcriptPath(sid)
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("{\"kind\":\"user\",\"seq\":1}\n" + strings.Repeat("a", wire.MaxPayload+1) + "\n{\"kind\":\"user\",\"seq\":3}\n")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := reconcileResume("acp:2", sid, launchRecord{}, "/tmp", time.Now()); err == nil {
+		t.Fatal("resume accepted partial history")
+	}
+	(&hosted{key: "acp:2", sessionID: sid}).noteSession("ended", time.Now())
+	waitForTranscriptWrites()
+	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("partial read changed original (%d bytes remain): %v", len(got), err)
+	}
+	if transcriptSessionID("acp:2") != "" {
+		t.Error("partial transcript bound for live appends")
 	}
 }

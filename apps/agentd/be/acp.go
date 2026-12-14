@@ -1829,7 +1829,8 @@ func (h *hosted) noteSession(endReason string, now time.Time) {
 	h.mu.Lock()
 	agent, sid, cwd, title, userTitle := h.agent, h.sessionID, h.cwd, h.title, h.userTitle
 	h.mu.Unlock()
-	if sid == "" {
+	// A failed resume must not append its teardown summary to the original.
+	if sid == "" || transcriptSessionID(h.key) != sid {
 		return
 	}
 	s := transcriptSummary{

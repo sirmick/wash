@@ -45,6 +45,7 @@ import (
 
 	"github.com/sirmick/wash/internal/acp"
 	"github.com/sirmick/wash/internal/agentproto"
+	"github.com/sirmick/wash/pkg/wire"
 )
 
 // storeQueue is deep enough that overflow means the disk has genuinely
@@ -84,10 +85,9 @@ const (
 type storeRec struct {
 	sessionID string
 	line      []byte
-	// done marks a barrier rather than a write: the writer flushes every
-	// file and closes it. The queue is FIFO, so everything enqueued before
-	// the barrier is on disk when done closes.
-	done chan struct{}
+	// A barrier flushes all files, or closes one named sink for resume.
+	// The buffered reply lets the writer finish even if the caller timed out.
+	done chan error
 }
 
 var (
@@ -274,24 +274,33 @@ func runStore(ch <-chan storeRec) {
 		}
 	}
 
-	closeSink := func(id string) {
+	closeSink := func(id string) error {
 		if s := sinks[id]; s != nil {
-			if err := s.w.Flush(); err != nil {
-				log.Printf("agentd: transcript flush session=%s: %v", id, err)
-			}
-			_ = s.f.Close()
 			delete(sinks, id)
+			err := s.w.Flush()
+			closeErr := s.f.Close()
+			if err != nil {
+				return err
+			}
+			return closeErr
 		}
+		return nil
 	}
 
 	write := func(rec storeRec) {
 		if rec.done != nil {
-			flushAll()
-			close(rec.done)
+			if rec.sessionID != "" {
+				rec.done <- closeSink(rec.sessionID)
+			} else {
+				flushAll()
+				rec.done <- nil
+			}
 			return
 		}
 		if rec.line == nil {
-			closeSink(rec.sessionID)
+			if err := closeSink(rec.sessionID); err != nil {
+				log.Printf("agentd: transcript close session=%s: %v", rec.sessionID, err)
+			}
 			return
 		}
 		s := sinks[rec.sessionID]
@@ -355,6 +364,15 @@ func transcriptSessionID(key string) string {
 	return storeSession[key]
 }
 
+// All full-record readers need the encoded event size. A 2 MiB clipboard
+// image alone expands to 2.67 MiB in JSONL. Grow on demand up to the wire
+// payload budget, allowing a newline at the boundary.
+func transcriptScanner(f *os.File) *bufio.Scanner {
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), wire.MaxPayload+1)
+	return sc
+}
+
 // loadTranscript reads a session's transcript back, folding updates by
 // seq. Returns nil (no error) when the session has no file: a session
 // from before persistence, or one that never produced an event, is an
@@ -378,11 +396,7 @@ func loadTranscript(sessionID string) ([]agentproto.Event, error) {
 	// call stays where it happened rather than jumping to the end.
 	var out []agentproto.Event
 	at := map[uint64]int{}
-	sc := bufio.NewScanner(f)
-	// A single event can carry a base64 image up to maxImageBytes, and
-	// bufio.Scanner's default 64KB line cap would silently truncate the
-	// file at the first one.
-	sc.Buffer(make([]byte, 0, 64*1024), maxImageBytes+(1<<16))
+	sc := transcriptScanner(f)
 	line := 0
 	for sc.Scan() {
 		line++
@@ -438,13 +452,18 @@ func loadTranscript(sessionID string) ([]agentproto.Event, error) {
 //
 // The second case is transcript replay doing real work: a session the
 // agent has half-forgotten still comes back whole.
-func reconcileResume(key, sessionID string, launch launchRecord, cwd string, now time.Time) {
+func reconcileResume(key, sessionID string, launch launchRecord, cwd string, now time.Time) error {
 	if key == "" || sessionID == "" {
-		return
+		return nil
+	}
+	// A partial read is useful for display but never authoritative for a
+	// rewrite. Drain the previous session before reading its final events.
+	if err := drainTranscript(sessionID); err != nil {
+		return fmt.Errorf("cannot drain transcript before resume: %w", err)
 	}
 	stored, err := loadTranscript(sessionID)
 	if err != nil {
-		log.Printf("agentd: transcript load session=%s: %v", sessionID, err)
+		return fmt.Errorf("cannot safely resume incomplete transcript: %w", err)
 	}
 
 	transMu.Lock()
@@ -481,14 +500,14 @@ func reconcileResume(key, sessionID string, launch launchRecord, cwd string, now
 		key, sessionID, replayed, len(stored), len(events))
 	logInFlight(key, sessionID, stored, events, now)
 
-	// Bind before rewriting so subsequent live events persist, and
-	// rewrite so the file matches what the window is showing.
+	// Bind only after the new sequence numbers are safely on disk.
+	if err := rewriteTranscript(sessionID, launch, cwd, events, now); err != nil {
+		return fmt.Errorf("cannot save reconciled transcript: %w", err)
+	}
 	storeMu.Lock()
 	storeSession[key] = sessionID
 	storeMu.Unlock()
-	if err := rewriteTranscript(sessionID, launch, cwd, events, now); err != nil {
-		log.Printf("agentd: transcript rewrite session=%s: %v", sessionID, err)
-	}
+	return nil
 }
 
 // rewriteTranscript replaces a session's file with exactly these events.
@@ -504,12 +523,6 @@ func rewriteTranscript(sessionID string, launch launchRecord, cwd string, events
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	// Drain first, and make the writer let go of the file: queued appends
-	// belong to the copy we are about to replace, and an fd still open on
-	// the old inode would take every later event with it.
-	closeTranscriptFile(sessionID)
-	waitForTranscriptWrites()
-
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".transcript-*")
 	if err != nil {
 		return err
@@ -577,24 +590,28 @@ func rewriteTranscript(sessionID string, launch launchRecord, cwd string, events
 // return before the last write reached disk. That made TestToolStatusReachesDisk
 // flaky in the full suite.
 func waitForTranscriptWrites() {
-	storeMu.Lock()
-	started := storeCh != nil
-	storeMu.Unlock()
-	if !started {
-		return
+	if err := drainTranscript(""); err != nil {
+		log.Printf("agentd: %v", err)
 	}
-	done := make(chan struct{})
-	deadline := time.After(5 * time.Second)
+}
+
+// Never drop a resume barrier even when the normal append queue is full.
+// An open writer would keep appending to the old inode after replacement.
+func drainTranscript(sessionID string) error {
+	startStore()
+	done := make(chan error, 1)
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
 	select {
-	case storeCh <- storeRec{done: done}:
-	case <-deadline:
-		log.Printf("agentd: transcript writer did not drain in time")
-		return
+	case storeCh <- storeRec{sessionID: sessionID, done: done}:
+	case <-deadline.C:
+		return fmt.Errorf("transcript writer did not drain in time")
 	}
 	select {
-	case <-done:
-	case <-deadline:
-		log.Printf("agentd: transcript writer did not drain in time")
+	case err := <-done:
+		return err
+	case <-deadline.C:
+		return fmt.Errorf("transcript writer did not drain in time")
 	}
 }
 
@@ -883,8 +900,7 @@ func searchTranscript(sessionID string, terms []string) (string, bool) {
 		need[strings.ToLower(t)] = true
 	}
 	snippet := ""
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), maxImageBytes+(1<<16))
+	sc := transcriptScanner(f)
 	for sc.Scan() {
 		// Match on the decoded text, not the raw line: a JSON line
 		// carries escapes and base64 image data, and searching that

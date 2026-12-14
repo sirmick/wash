@@ -69,7 +69,13 @@ func (h *hosted) attachmentBlocks(list []agentproto.PromptAttachment) []acp.Cont
 			}
 			// Decoded length, not base64 length: the cap is about the
 			// bytes the adapter receives.
+			// DecodedLen includes up to two final padding bytes.
 			n := base64.StdEncoding.DecodedLen(len(a.Data))
+			if strings.HasSuffix(a.Data, "==") {
+				n -= 2
+			} else if strings.HasSuffix(a.Data, "=") {
+				n--
+			}
 			if n > maxAttachImageBytes {
 				log.Printf("agentd: attach key=%s refused image bytes=%d over=%d", h.key, n, maxAttachImageBytes)
 				h.note("That image is about " + itoa(uint64(n>>10)) + " KB, over the " + itoa(uint64(maxAttachImageBytes>>10)) + " KB paste limit. It was not sent.")
