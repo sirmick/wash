@@ -20,6 +20,8 @@ import { AGENT_APPS, FAKE_DIR, closeButtonOf, startAgentSession } from '../fixtu
 // dotfile for the hidden-files toggle.
 function project(dir: string): void {
   mkdirSync(join(dir, 'src'));
+  mkdirSync(join(dir, 'analysis'));
+  writeFileSync(join(dir, 'analysis', 'README.md'), '# Journal\n\n## First live PSK31\n');
   writeFileSync(join(dir, 'my report.md'), '# report\nsecond line\n');
   writeFileSync(join(dir, 'build.bin'), Buffer.from([0, 1, 2]));
   writeFileSync(join(dir, 'notes.md'), '# notes\nsecond line\n');
@@ -52,10 +54,29 @@ async function prompt(win: Locator, text: string) {
 test.describe('the Agent window and its editor', () => {
   test.setTimeout(90_000);
 
+  test('a lost path probe is retried on reconnect without refocusing the window', async ({ page, router }) => {
+    await page.goto(router.url);
+    await expect(page.locator('wash-app-session')).toBeVisible();
+    const win = await startAgentSession(page, undefined, { cwd: router.fmRoot });
+    await win.evaluate(el => {
+      const drop = (event: Event) => {
+        if ((event as CustomEvent).detail.kind !== 'path_probe_ok') return;
+        event.stopImmediatePropagation();
+        el.removeEventListener('wash:msg', drop, true);
+        el.setAttribute('data-probe-dropped', 'yes');
+      };
+      el.addEventListener('wash:msg', drop, true);
+    });
+    await prompt(win, 'mentionjournal');
+    await expect(win).toHaveAttribute('data-probe-dropped', 'yes');
+    await win.getByTestId('ai-references-toggle').click();
+    await win.evaluate(el => el.dispatchEvent(new CustomEvent('wash:reconnected')));
+    await expect(win.getByRole('link', { name: 'listening journal' })).toBeVisible({ timeout: 3000 });
+    await expect(win.getByRole('complementary', { name: 'References' }).getByText('analysis/README.md')).toBeVisible();
+  });
+
   test('a local Markdown heading opens at its line from both the reply and References', async ({ page, router }) => {
     const dir = router.fmRoot;
-    mkdirSync(join(dir, 'analysis'));
-    writeFileSync(join(dir, 'analysis', 'README.md'), '# Journal\n\n## First live PSK31\n');
     await page.goto(router.url);
     await expect(page.locator('wash-app-session')).toBeVisible();
     const win = await startAgentSession(page, undefined, { cwd: dir });

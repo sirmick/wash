@@ -188,32 +188,32 @@ export function pathResolver(links: PathLinks): PathResolver {
   const known = new Map<string, PathHit | null>();
   const inflight = new Map<string, Promise<void>>();
   const [epoch, setEpoch] = createSignal(0);
-  let batch: string[] = [];
-  let flush: Promise<void> | null = null;
-
-  const enqueue = (t: string): Promise<void> => {
-    batch.push(t);
-    if (!flush) {
-      flush = Promise.resolve().then(async () => {
-        const request = flush;
-        const asked = batch;
-        batch = [];
-        flush = null;
-        const chunks: string[][] = [];
-        for (let i = 0; i < asked.length; i += PROBE_BATCH) chunks.push(asked.slice(i, i + PROBE_BATCH));
-        const hits = (await Promise.all(chunks.map((c) => links.probe(c).catch(() => [] as PathHit[])))).flat();
-        const byToken = new Map(hits.map((h) => [h.token, h]));
-        for (const a of asked) {
-          // A write can invalidate an issued probe before it returns.
-          // Never replace a newer result or remove its pending request.
-          if (inflight.get(a) !== request) continue;
-          known.set(a, byToken.get(a) ?? null);
-          inflight.delete(a);
+  // One promise per wire request. A slow batch must not hold up every
+  // other row rendered in the same tick.
+  let batch: { tokens: string[]; done: Promise<void> } | undefined;
+  const enqueue = (token: string): Promise<void> => {
+    if (!batch || batch.tokens.length >= PROBE_BATCH) {
+      const tokens: string[] = [];
+      const done = Promise.resolve().then(async () => {
+        if (batch?.done === done) batch = undefined;
+        let answers: Map<string, PathHit> | undefined;
+        try {
+          const hits = await links.probe(tokens);
+          answers = new Map(hits.map(hit => [hit.token, hit]));
+        } catch {
+          // Transport failure. A later resolve can try again.
+        }
+        for (const t of tokens) {
+          if (inflight.get(t) !== done) continue;
+          if (answers) known.set(t, answers.get(t) ?? null);
+          inflight.delete(t);
         }
       });
+      batch = { tokens, done };
     }
-    inflight.set(t, flush);
-    return flush;
+    batch.tokens.push(token);
+    inflight.set(token, batch.done);
+    return batch.done;
   };
 
   return {
@@ -229,6 +229,7 @@ export function pathResolver(links: PathLinks): PathResolver {
     },
     open: (hit) => links.open(hit),
     forget() {
+      batch = undefined;
       inflight.clear();
       for (const [t, hit] of known) if (!hit) known.delete(t);
       setEpoch(epoch() + 1);

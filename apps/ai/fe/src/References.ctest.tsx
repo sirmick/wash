@@ -41,3 +41,22 @@ test('groups paths, preserves anchors, filters tools and handles streamed replac
   setEvents([]);
   await v.findByText('No references found');
 });
+
+test('a slow lookup leaves URLs, images and independent results usable', async () => {
+  const resolver = pathResolver({
+    probe: async tokens => tokens.includes('0.md') ? new Promise(() => {}) :
+      tokens.map(token => ({ token, path: '/repo/' + token })),
+    open: vi.fn(),
+  });
+  const events = [
+    { seq: 1, kind: 'message', text: 'https://example.org/docs', at_ms: 0 },
+    { seq: 2, kind: 'image', at_ms: 0 },
+    ...Array.from({length: 65}, (_, i) => ({ seq: 3+i, kind: 'tool', path: i+'.md', at_ms: 0 })),
+  ];
+  const v = render(() => <References events={events} cwd="/repo" resolver={resolver}
+    onJump={vi.fn()} onClose={vi.fn()} onInsert={vi.fn()} onReveal={vi.fn()} />);
+  await v.findByText('https://example.org/docs');
+  expect(v.getByText(/Image #2/)).toBeTruthy();
+  await v.findByText('64.md');
+  expect(v.queryByText('Unavailable')).toBeNull();
+});

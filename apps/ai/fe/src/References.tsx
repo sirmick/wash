@@ -45,13 +45,29 @@ export const References: Component<{
       const all = mentions();
       const paths = [...new Set(all.filter(m => !m.image && !isWebURL(m.token)).map(m => m.token))];
       const hits = new Map<string, PathHit>();
-      // Limit concurrent filesystem probes when indexing a long tool log.
-      for (let i = 0; i < paths.length; i += 256) {
-        const batch = await props.resolver.resolve(paths.slice(i, i + 256));
+      // Render independent references while a slow host is catching up.
+      // Fast probes complete before the timer and publish just once.
+      const resolved = new Set<string>();
+      const partial = setTimeout(() => {
         if (version !== generation) return;
-        for (const [token, hit] of batch) hits.set(token, hit);
+        setGroups(groupReferences(all.filter(m => m.image || isWebURL(m.token) || resolved.has(m.token)), hits));
+      }, 100);
+      try {
+        const resolver = props.resolver;
+        for (let i = 0; i < paths.length; i += 256) {
+          // The shared resolver batches these by wire request. Limit the
+          // number of outstanding paths even for very large tool logs.
+          await Promise.all(paths.slice(i, i + 256).map(async token => {
+            const hit = (await resolver.resolve([token])).get(token);
+            if (hit) hits.set(token, hit);
+            resolved.add(token);
+          }));
+          if (version !== generation) return;
+        }
+        setGroups(groupReferences(all, hits));
+      } finally {
+        clearTimeout(partial);
       }
-      setGroups(groupReferences(all, hits));
     }, 150);
   });
   onCleanup(() => { generation++; clearTimeout(timer); });

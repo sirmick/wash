@@ -5,6 +5,7 @@
 
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { applyWorkspacePatch } from './workspace-patch';
+import { pathProbes } from './path-probes';
 import { References } from './References';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { HistoryPanel, historyAction, historySignature } from './HistoryPanel.tsx';
@@ -265,8 +266,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         held.clear();
         break;
       case 'path_probe_ok':
-        probeWaiters.get(m.id)?.(m.hits ?? []);
-        probeWaiters.delete(m.id);
+        probes.reply(m.id, m.hits ?? []);
         break;
       case 'draft':
         // Another app sent a selection here (agent_draft). It lands in
@@ -424,6 +424,8 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     // The mount-time asks again, after a connection blip that remounted
     // nothing (reconnect.ts). History's answer can be lost the same way.
     onReconnect: () => {
+      probes.cancel();
+      resolver().forget();
       for (const msg of reconnectRequests(role(), sessionKey(), held.since())) {
         if (msg.kind === 'transcript_subscribe') resyncPending = true;
         sendAgentd(msg);
@@ -442,18 +444,14 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // under the session's folder and, on a click, resolves the token again
   // and shows it in this window's editor — opened the first time, brought
   // forward after.
-  const probeWaiters = new Map<string, (hits: PathHit[]) => void>();
-  let probeSeq = 0;
+  const probes = pathProbes((id, paths) => sendLocal({ kind: 'path_probe', id, paths }));
   const links: PathLinks = {
-    probe: (paths) => new Promise((resolve) => {
-      const id = `p${++probeSeq}`;
-      probeWaiters.set(id, resolve);
-      sendLocal({ kind: 'path_probe', id, paths });
-    }),
+    probe: probes.probe,
     open: (hit) => sendLocal({ kind: 'editor_show', token: hit.token }),
   };
   const resolver = createMemo(() => {
     sessionKey();
+    onCleanup(probes.cancel);
     return pathResolver(links);
   });
   const [jumpTo, setJumpTo] = createSignal<{ seq: number }>();

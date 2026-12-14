@@ -120,3 +120,24 @@ test('a delayed miss cannot hide a file created during a probe', async () => {
   expect((await second).has('new.md')).toBe(true);
   expect((await r.resolve(['new.md'])).has('new.md')).toBe(true);
 });
+
+test('a lost probe does not block another batch or cache a transport failure as missing', async () => {
+  let reject!: () => void;
+  let attempts = 0;
+  const r = pathResolver({
+    probe: async tokens => {
+      if (tokens.includes('slow.md') && !attempts++) {
+        return new Promise((_, fail) => { reject = () => fail(new Error('disconnected')); });
+      }
+      return tokens.map(token => ({ token, path: '/' + token }));
+    },
+    open: () => {},
+  });
+  const first = r.resolve(['slow.md', ...Array.from({ length: 63 }, (_, i) => i + '.txt')]);
+  const fast = r.resolve(['fast.md']);
+  const result = await Promise.race([fast, new Promise<null>(resolve => setTimeout(() => resolve(null), 50))]);
+  reject();
+  await first;
+  expect(result?.has('fast.md')).toBe(true);
+  expect((await r.resolve(['slow.md'])).has('slow.md')).toBe(true);
+});
