@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -151,26 +152,18 @@ func TestCancelAfterRename(t *testing.T) {
 }
 
 func TestMoveReplaceRollback(t *testing.T) {
-	src := filepath.Join(t.TempDir(), "tree")
+	// Fail the install after the destination has moved to backup.
 	dir := t.TempDir()
 	dst := filepath.Join(dir, "tree")
-	mustMkdir(t, src)
 	mustMkdir(t, dst)
 	mustWrite(t, filepath.Join(dst, "old"), "old")
-	c := &collector{}
-	m := New(WithOnUpdate(c.onUpdate), WithOnConflict(func(ConflictInfo) ConflictAction {
-		// Force the install rename to fail after the destination was saved.
-		if err := os.Remove(src); err != nil {
-			t.Error(err)
-		}
-		return ConflictReplace
-	}))
-	defer m.Close()
-	id := mustEnqueue(t, m, OpMove, []string{src}, dir)
-	if st, msg := waitForStatus(t, c, id, 3*time.Second); st != StatusFailed {
-		t.Fatalf("%s %s", st, msg)
+	if err := install(&Job{cancel: new(atomic.Bool)}, filepath.Join(dir, "vanished"), dst, true); !os.IsNotExist(err) {
+		t.Fatalf("install: %v", err)
 	}
 	assertFile(t, filepath.Join(dst, "old"), "old")
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+		t.Fatalf("backup leaked: %v %v", entries, err)
+	}
 }
 
 func TestCancelCrossDeviceMoveWithoutConflict(t *testing.T) {
