@@ -789,3 +789,17 @@ test('no send now without steering', () => {
   expect(queryByTestId('agent-pending-message')).not.toBeNull();
   expect(queryByTestId('agent-pending-steer')).toBeNull();
 });
+
+test('reference jumps reveal old messages without mounting the entire session', async () => {
+  const events = Array.from({ length: 1100 }, (_, i) => ({ seq: i + 1, kind: 'user', text: 'row ' + i, at_ms: 0 }));
+  const [jump, setJump] = createSignal<{ seq: number }>();
+  const { container, getByText } = render(() => <AgentSession events={() => events} jumpTo={jump} />);
+  let target = '';
+  HTMLElement.prototype.scrollIntoView = function() { target = this.textContent ?? ''; };
+  setJump({ seq: 5 });
+  await Promise.resolve();
+  expect(target).toBe('row 4');
+  expect(container.querySelectorAll('[data-event-seq]').length).toBeLessThan(450);
+  fireEvent.click(getByText('Jump to latest'));
+  expect(container.textContent).toContain('row 1099');
+});

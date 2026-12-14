@@ -22,6 +22,10 @@ const savedSplit = () => {
 /** Navigation never replaces the owning session: keeping it mounted preserves
  * its draft, attachments, pending questions and transcript across workspace tabs. */
 export const WorkspaceLayout: Component<{
+  references?: JSX.Element;
+  showReferences?: boolean;
+  toggleReferences?: () => void;
+  jumpTo?: () => { seq: number } | undefined;
   frame: agentproto.WorkspaceState; result?: agentproto.WorkspaceResult; currentSessionID?: string;
   onAnswer?: (id: string, decision: 'allow' | 'deny', rule?: string, scope?: 'workspace') => void;
   onQuestionAnswer?: (id: string, action: 'accept' | 'decline', answers?: QuestionAnswers) => void;
@@ -89,6 +93,10 @@ export const WorkspaceLayout: Component<{
       if (active() !== 'conversation' && active() !== 'plan' && !valid.includes(active())) setActive('conversation');
     });
   });
+  createEffect(on(() => props.jumpTo?.(), target => {
+    if (target) setActive('conversation');
+  }));
+  const sidebar = () => props.showReferences || !!workspace();
   const inspected = createMemo(() => workspace() && active() !== 'conversation' && active() !== 'plan' && active() !== 'qa' ? active() : '');
   createEffect(on([workspaceID, inspected], ([id, memberID]) => {
     // Only the visible member streams events. Also clear any server-side
@@ -98,7 +106,7 @@ export const WorkspaceLayout: Component<{
   return <div ref={container} data-testid="workspace-layout" style={{
     flex: 1, 'min-width': 0, 'min-height': 0, display: 'grid', overflow: 'hidden',
     'grid-template-rows': 'minmax(0, 1fr)',
-    'grid-template-columns': workspace() ? `minmax(0, ${split()}fr) 5px minmax(0, ${100 - split()}fr)` : 'minmax(0, 1fr)',
+    'grid-template-columns': sidebar() ? `minmax(0, ${split()}fr) 5px minmax(0, ${100 - split()}fr)` : 'minmax(0, 1fr)',
   }}>
     <div data-testid="workspace-main" style={{ 'min-width': 0, 'min-height': 0, display: 'flex', 'flex-direction': 'column' }}>
       <Show when={workspace()}>
@@ -143,8 +151,8 @@ export const WorkspaceLayout: Component<{
         </div>
       </Show>
     </div>
-    <Show when={workspace()}>
-      <div role="separator" aria-label="Resize workspace sidebar" aria-orientation="vertical" tabIndex={0}
+    <Show when={sidebar()}>
+      <div role="separator" aria-label={props.showReferences ? 'Resize references sidebar' : 'Resize workspace sidebar'} aria-orientation="vertical" tabIndex={0}
         aria-valuemin={MIN_SPLIT} aria-valuemax={MAX_SPLIT} aria-valuenow={Math.round(split())}
         aria-valuetext={`${Math.round(100 - split())}% sidebar width`}
         data-testid="workspace-splitter" onKeyDown={(event) => {
@@ -155,8 +163,18 @@ export const WorkspaceLayout: Component<{
         }}>
         <Splitter container={container} thickness={5} min={MIN_SPLIT} max={MAX_SPLIT} onChange={setSplit} onCommit={persistSplit} />
       </div>
-      <WorkspaceSidebar frame={props.frame} result={props.result} selected={active() === 'conversation' ? ownMember() ?? '' : active()}
-        onSelect={select} onAction={props.onAction} />
+      <div style={{ display: 'grid', 'grid-template-rows': 'auto minmax(0, 1fr)', 'min-width': 0 }}>
+        <div style={{ display: 'flex', overflow: 'auto', background: tokens.bgMenu }}>
+          <Show when={workspace() && props.toggleReferences}>
+            <Tab active={!props.showReferences} onClick={() => props.showReferences && props.toggleReferences?.()}>Workspace</Tab>
+            <Tab active={!!props.showReferences} onClick={() => !props.showReferences && props.toggleReferences?.()}>References</Tab>
+          </Show>
+        </div>
+        <Show when={props.showReferences} fallback={
+          <WorkspaceSidebar frame={props.frame} result={props.result} selected={active() === 'conversation' ? ownMember() ?? '' : active()}
+            onSelect={select} onAction={props.onAction} />
+        }>{props.references}</Show>
+      </div>
     </Show>
   </div>;
 };

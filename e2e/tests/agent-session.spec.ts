@@ -189,6 +189,21 @@ test.describe('managed agent sessions', () => {
     await expect(list).toBeHidden();
   });
 
+  test('references open beside the conversation and link back to a mention', async ({ page, router }) => {
+    const url = 'https://example.org/notes#entry';
+    const win = await openAgent(page, router.url, 'Remember ' + url);
+    await expect(win.getByText('Hello from the fake agent.')).toBeVisible({ timeout: 20_000 });
+    await win.getByTestId('ai-references-toggle').click();
+    const pane = win.getByRole('complementary', { name: 'References' });
+    await expect(pane.getByRole('link')).toHaveAttribute('href', url);
+    await expect(pane.getByText('README.md', { exact: true })).toBeVisible();
+    await pane.getByRole('button', { name: 'Mentions and actions for ' + url }).click();
+    await pane.getByText(/↩ Message/).click();
+    await expect(win.getByTestId('agent-human-message')).toBeInViewport();
+    await pane.getByRole('button', { name: 'Close' }).click();
+    await expect(pane).toBeHidden();
+  });
+
   test('the menus carry the settings and the transcript; history is the manager\'s', async ({ page, router }) => {
     const win = await openAgent(page, router.url, 'say something');
     await expect(win.getByText('Hello from the fake agent.')).toBeVisible({ timeout: 20_000 });
@@ -198,7 +213,13 @@ test.describe('managed agent sessions', () => {
     await win.locator('[data-testid="ai-menubar-session"]').click();
     const sessionMenu = page.locator('[data-testid="ai-menu-session"]');
     await expect(sessionMenu).toBeVisible();
-    await sessionMenu.locator('[data-testid="ai-menu-config-model"]').click();
+    const model = sessionMenu.locator('[data-testid="ai-menu-config-model"]');
+    await model.hover();
+    await expect(model).toHaveAttribute('aria-expanded', 'true');
+    await expect(sessionMenu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(model).toHaveAttribute('aria-expanded', 'false');
+    await model.press('ArrowRight');
     await page.locator('[data-testid="ai-config-model-smart"]').click();
     await expect(win.locator('[data-testid="agent-config-model"]')).toHaveValue('smart', { timeout: 15_000 });
 

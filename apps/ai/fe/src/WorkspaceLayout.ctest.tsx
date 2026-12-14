@@ -373,3 +373,22 @@ test('a closing workspace wears a Closing chip on the Plan toolbar', async () =>
  await fireEvent.click(screen.getByTestId('workspace-plan-link'));
  expect(screen.queryByTestId('workspace-plan-phase')).toBeNull();
 });
+
+test('references share the workspace splitter and a jump restores the conversation', () => {
+  const [shown, setShown] = createSignal(false);
+  const [target, setTarget] = createSignal<{ seq: number }>();
+  render(() => <WorkspaceLayout frame={frame()} onAction={() => {}} jumpTo={target}
+    references={<aside>File index</aside>} showReferences={shown()} toggleReferences={() => setShown(!shown())}>
+    <textarea aria-label="Draft" />
+  </WorkspaceLayout>);
+  const draft = screen.getByLabelText('Draft');
+  fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+  fireEvent.click(screen.getByText('References'));
+  expect(screen.getByText('File index')).toBeTruthy();
+  expect(screen.queryByTestId('workspace-sidebar')).toBeNull();
+  setTarget({ seq: 7 });
+  expect(screen.getByRole('tab', { name: 'Conversation' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByLabelText('Draft')).toBe(draft);
+  fireEvent.click(screen.getByText('Workspace'));
+  expect(screen.getByTestId('workspace-sidebar')).toBeTruthy();
+});

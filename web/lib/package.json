@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./split-tree": "./src/split-tree.ts",
+    "./menu-aim": "./src/menu-aim.ts",
     "./vite-app": "./vite-app.mjs"
   },
   "peerDependencies": {

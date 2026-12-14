@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal, onCleanup, onMount } from 'solid-js';
+import { createContext, useContext, Show, createEffect, createSignal, onCleanup, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import type { Component, JSX, ParentComponent } from 'solid-js';
 import { tokens } from './tokens';
@@ -36,7 +36,10 @@ import { shortcutHint, type ClipboardAction } from './clipboard-bindings';
 // A menu is anchored to viewport coordinates, so anything that moves what
 // it is anchored to has to close it; catching the gesture at its earliest
 // point is what makes that reliable.
+export const ChildMenu = createContext<{ row: HTMLElement; mount: (el: HTMLElement) => void }>();
 export interface MenuProps {
+  cascadeRoot?: (el: HTMLElement) => void;
+  onScroll?: () => void;
   x?: number;
   y?: number;
   anchor?: 'bottom-left';
@@ -49,8 +52,11 @@ export interface MenuProps {
 }
 
 export const Menu: ParentComponent<MenuProps> = (props) => {
+  const child = useContext(ChildMenu);
   let menuEl!: HTMLDivElement;
   onMount(() => {
+    if (props.cascadeRoot) return props.cascadeRoot(menuEl);
+    if (child) return child.mount(menuEl);
     const onDocDown = (ev: Event) => {
       if (!menuEl || !menuEl.contains(ev.target as Node)) {
         props.onDismiss();
@@ -74,7 +80,9 @@ export const Menu: ParentComponent<MenuProps> = (props) => {
     }
     const r = menuEl.getBoundingClientRect();
     const margin = 4;
-    const left = Math.max(margin, Math.min(x, window.innerWidth - r.width - margin));
+    const start = child && x + r.width > window.innerWidth - margin
+      ? child.row.getBoundingClientRect().left - r.width : x;
+    const left = Math.max(margin, Math.min(start, window.innerWidth - r.width - margin));
     const top = Math.max(margin, Math.min(y, window.innerHeight - r.height - margin));
     setClamped(left !== x || top !== y ? { left, top } : null);
   });
@@ -82,6 +90,8 @@ export const Menu: ParentComponent<MenuProps> = (props) => {
     <Portal mount={document.body}>
       <div
         ref={menuEl}
+        onScroll={props.onScroll}
+        role={props.cascadeRoot || child ? 'menu' : undefined}
         data-testid={props['data-testid']}
         onContextMenu={(ev) => ev.preventDefault()}
         style={{
@@ -101,7 +111,7 @@ export const Menu: ParentComponent<MenuProps> = (props) => {
           'z-index': props.zIndex ?? tokens.zMenu,
           ...positionFor(props),
           ...(clamped() ? { left: `${clamped()!.left}px`, top: `${clamped()!.top}px` } : {}),
-          ...animFor(props),
+          ...(child ? {} : animFor(props)),
           ...(props.style ?? {}),
         }}
       >
@@ -150,6 +160,7 @@ export const MenuSeparator: Component = () => (
 // the emphatic solid-bar highlight a menu wants; the default 10% wash
 // reads too timid for a menu row.
 export interface MenuItemProps {
+  ref?: (el: HTMLButtonElement) => void;
   label: string;
   title?: string;
   icon?: JSX.Element;
@@ -173,6 +184,7 @@ export const ShortcutHint: Component<{ action: ClipboardAction }> = (props) => (
 export const MenuItem: Component<MenuItemProps> = (props) => {
   return (
     <button
+      ref={props.ref}
       type="button"
       data-wash-hit="strong"
       data-testid={props['data-testid']}
@@ -195,7 +207,7 @@ export const MenuItem: Component<MenuItemProps> = (props) => {
         gap: props.icon ? '8px' : undefined,
         width: '100%',
         'text-align': 'left',
-        background: 'transparent',
+        background: props.popup?.expanded ? tokens.bgRowSelected : 'transparent',
         color: tokens.fg,
         border: 'none',
         'border-radius': `${tokens.radiusSm}`,

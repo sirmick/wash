@@ -68,10 +68,10 @@ export { analyzePaste, joinWrapped } from './paste-analyze';
 export type { PasteAnalysis, PasteIssue, PasteOptions } from './paste-analyze';
 export { Markdown, parseBlocks, parseInline } from './markdown';
 export type { MarkdownProps, Align } from './markdown';
-export { LinkText, isWebURL, linkTokens, looksLikePath, pathTokens, trimURL, urlTokens } from './path-links';
+export { WebLink, pathResolver, LinkText, isWebURL, linkTokens, looksLikePath, pathTokens, trimURL, urlTokens } from './path-links';
 export { MenuPicker, filterOptions } from './menu-picker';
 export type { MenuPickerProps, PickerOption } from './menu-picker';
-export type { PathHit, PathLinks } from './path-links';
+export type { PathHit, PathLinks, PathResolver } from './path-links';
 export { AgentSession } from './agent-session';
 export { QuestionPanel } from './question-panel';
 export type { QuestionAnswers, QuestionPanelProps } from './question-panel';
@@ -151,3 +151,4 @@ export {
   noteUserActivity,
 } from './screensaver';
 export type { SaverOption, SaverModule, SaverHandle, SaverDesc, ScreensaverConfig, ScreensaverHost, ScreensaverView } from './screensaver';
+export { CascadeMenu, Submenu } from './submenu';

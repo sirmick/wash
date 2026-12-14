@@ -273,6 +273,12 @@ func runTurn(out *bufio.Writer, m map[string]any) {
 		return
 	}
 
+	if strings.Contains(text, "mentionjournal") {
+		notify(out, chunk("See [listening journal](analysis/README.md#first-live-psk31)."))
+		reply(out, id, map[string]any{"stopReason": "end_turn"})
+		return
+	}
+
 	if strings.Contains(text, "mentionartifacts") {
 		notify(out, chunk("See [report](../my report.md#L2), `../build.bin` and `../src/`."))
 		reply(out, id, map[string]any{"stopReason": "end_turn"})

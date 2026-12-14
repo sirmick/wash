@@ -3,7 +3,7 @@ import { codeRuns, codeToken, linkTokens, looksLikePath, pathResolver, pathToken
 
 test('looksLikePath takes paths and file names, not prose or URLs', () => {
   for (const yes of ['a/b.go', './run.sh', '/etc/hosts', 'main.go', 'main.go:42', 'x/y.ts:3:9', '.env.local', '~/notes.md',
-    'executor/', 'a.c:146-148', 'a/b.go#L42', 'a/b.go#L42-L60']) {
+    'executor/', 'a.c:146-148', 'a/b.go#L42', 'a/b.go#L42-L60', 'README.md#first-live-psk31']) {
     expect(looksLikePath(yes), yes).toBe(true);
   }
   for (const no of ['hello', '1.2.3', 'http://x.io/a.go', 'www.example.com', '/', './', '42', 'Makefile']) {

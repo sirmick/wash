@@ -81,6 +81,36 @@ func Resolve(fs *wfs.FS, base, tok string) (Hit, bool) {
 	if tok == "" {
 		return Hit{}, false
 	}
+	return resolve(fs, base, tok, true)
+}
+
+// A literal filename wins. Only open the document to locate a heading
+// when following a link, never during a transcript probe.
+func resolve(fs *wfs.FS, base, tok string, follow bool) (Hit, bool) {
+	if h, ok := resolveFile(fs, base, tok); ok {
+		return h, true
+	}
+	name, fragment, found := strings.Cut(tok, "#")
+	if !found || fragment == "" {
+		return Hit{}, false
+	}
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".md", ".markdown", ".mdx":
+	default:
+		return Hit{}, false
+	}
+	h, ok := resolveFile(fs, base, name)
+	if !ok || h.Dir {
+		return Hit{}, false
+	}
+	h.Token = tok
+	if follow {
+		h.Line = headingLine(h.Path, fragment)
+	}
+	return h, true
+}
+
+func resolveFile(fs *wfs.FS, base, tok string) (Hit, bool) {
 	p, line, col := Split(tok)
 	if len(p) >= 5 && strings.EqualFold(p[:5], "file:") {
 		u, err := url.Parse(p)
@@ -172,7 +202,7 @@ func Probe(fs *wfs.FS, base string, toks []string) []Hit {
 		if i >= MaxProbe {
 			break
 		}
-		if h, ok := Resolve(fs, base, tok); ok {
+		if h, ok := resolve(fs, base, tok, false); ok {
 			hits = append(hits, h)
 		}
 	}

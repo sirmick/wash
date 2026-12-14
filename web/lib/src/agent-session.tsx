@@ -17,10 +17,11 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import type { Component, JSX } from 'solid-js';
 import { tokens } from './tokens';
 import { Tab } from './tab';
+import { Button } from './button';
 import { agentStateColor, agentStateLabel } from './agent-status';
 import { HighlightedCode, LinkText, Markdown } from './markdown';
 import { PathLinksProvider, hitTitle, looksLikePath, pathResolver, useProbe, usePathLinks } from './path-links';
-import type { PathLinks } from './path-links';
+import type { PathLinks, PathResolver } from './path-links';
 import { Terminal } from './terminal';
 import { WASH_SCROLL_CLASS } from './scrollbars';
 import {
@@ -158,6 +159,9 @@ export interface AgentSessionProps {
    *  folder and decides where they open (path-links.tsx). Absent, nothing
    *  is a link. */
   links?: PathLinks;
+  /** Share probe results with the session's references pane. */
+  resolver?: PathResolver;
+  jumpTo?: () => { seq: number } | undefined;
   /** Abort the running turn. Absent means the session cannot be stopped. */
   onCancel?: () => void;
   /** Drop a pending prompt before it is sent. */
@@ -895,13 +899,47 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
     const i = all.findIndex((e) => e.seq >= s);
     return i < 0 ? 0 : i;
   };
+  // A jump far back should not mount thousands of intervening rows.
+  const [endSeq, setEndSeq] = createSignal<number>();
   const shown = createMemo(() => {
     const all = props.events();
+    const end = endSeq();
     const i = startIndex(all);
+    if (end != null) {
+      const j = all.findIndex(e => e.seq > end);
+      if (j >= 0) return all.slice(i, j);
+    }
     return i === 0 ? all : all.slice(i);
   });
-  const hiddenEarlier = () => props.events().length - shown().length;
+  const hiddenEarlier = () => startIndex(props.events());
+  const latest = () => {
+    setEndSeq(undefined);
+    setStartSeq(null);
+    setPinned(true);
+    queueMicrotask(() => scroller?.scrollTo({ top: scroller.scrollHeight }));
+  };
+  createEffect(on(() => props.jumpTo?.(), target => {
+    if (!target) return;
+    const all = props.events();
+    const i = all.findIndex(e => e.seq === target.seq);
+    if (i < 0) return;
+    if (!visible(all[i])) setLane('team');
+    setPinned(false);
+    const from = Math.max(0, i - 12);
+    setStartSeq(all[from].seq);
+    setEndSeq(all[from + TRANSCRIPT_WINDOW]?.seq);
+    queueMicrotask(() => {
+      const row = scroller?.querySelector<HTMLElement>(`[data-event-seq="${target.seq}"] > *`);
+      row?.scrollIntoView({ block: 'center' });
+      row?.animate?.([{ backgroundColor: tokens.bgRowSelected }, { backgroundColor: 'transparent' }], 1400);
+    });
+  }));
+  const showLater = () => {
+    const all = props.events();
+    setEndSeq(all[startIndex(all) + shown().length + TRANSCRIPT_WINDOW - 1]?.seq);
+  };
   const onTranscriptScroll = () => {
+    if (endSeq() != null) return;
     const bottom = atBottom();
     setPinned(bottom);
     if (bottom) setStartSeq(null);
@@ -1166,7 +1204,7 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
 
   // One resolver per session view: its cache is what keeps a streaming
   // reply from re-probing the same paths on every chunk.
-  const resolver = props.links ? pathResolver(props.links) : undefined;
+  const resolver = props.resolver ?? (props.links ? pathResolver(props.links) : undefined);
   // A tool that may have written a file finishing is when a path the
   // transcript named, and the host said was not there, may be there now:
   // "I'll create a/b.go" becomes a link once the edit lands, without the
@@ -1289,6 +1327,7 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
         <For each={shown()}>
           {(e) => (
             <Show when={visible(e)}>
+            <div style={{ display: 'contents' }} data-event-seq={e.seq}>
             <Show when={e.kind === 'image'}>
               {/* A data: URI, so the image never leaves the machine and
                   no request is made for it. Bounded by agentd before it
@@ -1439,9 +1478,16 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
                 </Show>
               </div>
             </Show>
+            </div>
             </Show>
           )}
         </For>
+        <Show when={endSeq() != null}>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button size="sm" onClick={showLater}>Show later</Button>
+            <Button size="sm" onClick={latest}>Jump to latest</Button>
+          </div>
+        </Show>
 
         <For each={props.asks?.() ?? []}>
           {(a, i) => <AskRow ask={a} keyed={i() === 0} onAnswer={props.onAnswer} />}

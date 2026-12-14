@@ -5,6 +5,7 @@
 
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { applyWorkspacePatch } from './workspace-patch';
+import { References } from './References';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { HistoryPanel, historyAction, historySignature } from './HistoryPanel.tsx';
 import { defaultCatalog, defaultCwd } from './default-catalog.ts';
@@ -19,7 +20,7 @@ import { isManagerElement } from './role.ts';
 import { reconnectRequests } from './reconnect.ts';
 import type { Component } from 'solid-js';
 import {
-  AgentRoster, AgentSession, Button, ConfirmDialog, FilePicker, Input, Menu, MenuBar, MenuItem, MenuPicker, MenuSeparator,
+  pathResolver, AgentRoster, AgentSession, Button, ConfirmDialog, FilePicker, Input, Menu, MenuBar, CascadeMenu, Submenu, MenuItem, MenuPicker, MenuSeparator,
   Overlay, PLACES_AGENT, PlacesBar, Select, Splitter, Tab,
   agentproto, applyAgentEvent, createAppBus, defineWashApp, kbdStyle, mergeAgentEvents, tokens, TranscriptHeld, washCopyText,
 } from '@wash/ui';
@@ -52,7 +53,7 @@ type WindowRequest =
   // This window's own editor (apps/ai/be/editor.go): the transcript's file
   // links, resolved against the session's folder, and where they open.
   | { kind: 'path_probe'; id: string; paths: string[] }
-  | { kind: 'editor_show'; token?: string }
+  | { kind: 'editor_show'; token?: string; reveal?: boolean }
   // The Places bar (docs/PLACES.md): bring the group's window of target
   // forward, or open one in the session's folder and bind it.
   | { kind: 'places_click'; target: string }
@@ -385,7 +386,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       case 'codex_context_saved':
         if (staleTranscript(m)) break;
         setContextError(m.error ?? '');
-        if (!m.error) setContextAt(undefined);
+        if (!m.error) dismissContext?.();
         break;
       case 'catalog_saved':
         setCatalogResult(m.id, m.error ? { ok: false, detail: m.error } : { ok: true, detail: 'Saved.' });
@@ -450,6 +451,20 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       sendLocal({ kind: 'path_probe', id, paths });
     }),
     open: (hit) => sendLocal({ kind: 'editor_show', token: hit.token }),
+  };
+  const resolver = createMemo(() => {
+    sessionKey();
+    return pathResolver(links);
+  });
+  const [jumpTo, setJumpTo] = createSignal<{ seq: number }>();
+  const referencesKey = 'wash.agent.references.open';
+  const [showRefs, setShowRefs] = createSignal((() => {
+    try { return localStorage.getItem(referencesKey) === 'true'; } catch { return false; }
+  })());
+  const toggleRefs = () => {
+    const next = !showRefs();
+    setShowRefs(next);
+    try { localStorage.setItem(referencesKey, String(next)); } catch { /* storage disabled */ }
   };
   const showEditor = () => sendLocal({ kind: 'editor_show' });
   // An answer remembers a rule when it names one.
@@ -583,14 +598,9 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     return msgs.length ? (msgs[msgs.length - 1].text ?? '') : '';
   };
 
-  const [contextAt, setContextAt] = createSignal<{ x: number; y: number }>();
+  let dismissContext: (() => void) | undefined;
   const [contextError, setContextError] = createSignal('');
   const configs = () => row()?.configs ?? [];
-  // The setting whose values are popped out beside the Session menu, and
-  // where. By id, so the list follows the roster while it is open.
-  const [configPicker, setConfigPicker] = createSignal<{ id: string; x: number; y: number } | null>(null);
-  const pickerConfig = () => configs().find((c) => c.id === configPicker()?.id);
-
   // The menus advertise these, so they have to exist. A menu that shows a
   // shortcut it does not implement is worse than one that shows none.
   // Bound on this window's host, not on window: every app shares the one
@@ -690,7 +700,10 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       // The Editor icon IS this window's editor — the one the transcript's
       // file links open in (apps/ai/be/editor.go) — so there is one editor
       // per Agent window however it is reached.
-      trailing={
+      trailing={<>
+        <Button size="sm" onClick={toggleRefs} aria-pressed={showRefs()} disabled={!sessionKey()} data-testid="ai-references-toggle">
+          {showRefs() ? '✓ References' : 'References'}
+        </Button>
         <PlacesBar
           self={PLACES_AGENT}
           view={places()}
@@ -699,7 +712,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           describe={() => row()?.cwd}
           menuBar
         />
-      }
+      </>}
       menus={[
         {
           id: 'file',
@@ -735,7 +748,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           id: 'session',
           label: 'Session',
           render: (at, close) => (
-            <Menu x={at.x} y={at.y} onDismiss={close} data-testid="ai-menu-session">
+            <CascadeMenu x={at.x} y={at.y} onDismiss={close} data-testid="ai-menu-session">
               {/* Host-side auto-approval, next to the agent's own settings
                   because that is what it governs — but named for what it
                   does rather than dressed up. Turning it on stops wash
@@ -799,39 +812,37 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
                   set to; its values pop out beside the menu. Inline, a
                   model list through OpenRouter — hundreds long — made this
                   menu unusable. */}
-              <For each={configs()}>
-                {(cfg) => (
-                  <MenuItem
-                    label={`${cfg.name}: ${cfg.values?.find((v) => v.value === cfg.current)?.name ?? cfg.current ?? '—'}`}
-                    title={cfg.description}
-                    disabled={(cfg.values ?? []).length === 0}
-                    popup={{ expanded: false }}
-                    trailing={<span style={{ color: tokens.fgMuted }}>▸</span>}
-                    onClick={(ev) => {
-                      const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-                      close();
-                      setConfigPicker({ id: cfg.id, x: r.right, y: r.top });
-                    }}
-                    data-testid={`ai-menu-config-${cfg.id}`}
-                  />
-                )}
+              <For each={configs().map(c => c.id)}>
+                {id => {
+                  // Keep the open submenu and its filter across roster refreshes.
+                  const cfg = () => configs().find(c => c.id === id);
+                  const current = () => cfg()?.current;
+                  return <Submenu
+                    label={`${cfg()?.name}: ${cfg()?.values?.find(v => v.value === current())?.name ?? current() ?? '—'}`}
+                    title={cfg()?.description} disabled={!cfg()?.values?.length} data-testid={`ai-menu-config-${id}`}>
+                    {(at) => <MenuPicker {...at} title={cfg()?.name}
+                      options={(cfg()?.values ?? []).map(v => ({ value: v.value, label: v.name, description: v.description }))}
+                      current={current()} onDismiss={close} data-testid={`ai-config-${id}`}
+                      onPick={value => sendAgentd({ kind: 'agent_set_config', key: sessionKey(), id, value })} />}
+                  </Submenu>;
+                }}
               </For>
               <Show when={row()?.agent === 'codex'}>
-                <MenuItem
-                  label={`Context length: ${contextLabel(launch().codex_context_length)}`}
-                  title="Default for new and resumed Codex sessions"
-                  popup={{ expanded: false }}
-                  trailing={<span style={{ color: tokens.fgMuted }}>▸</span>}
-                  onClick={(ev) => {
-                    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-                    close();
+                <Submenu label={`Context length: ${contextLabel(launch().codex_context_length)}`}
+                  title="Default for new and resumed Codex sessions" data-testid="ai-menu-codex-context">
+                  {(at) => {
                     setContextError('');
-                    setContextAt({ x: r.right, y: r.top });
+                    dismissContext = close;
+                    onCleanup(() => { dismissContext = undefined; });
+                    return <CodexContextMenu {...at} tokens={launch().codex_context_length} sessionSize={row()?.size}
+                      error={contextError()} onDismiss={close} onSave={tokens => {
+                        setContextError('');
+                        sendAgentd({ kind: 'agent_set_codex_context', key: sessionKey(), tokens });
+                      }} />;
                   }}
-                  data-testid="ai-menu-codex-context"
-                />
+                </Submenu>
               </Show>
-            </Menu>
+            </CascadeMenu>
           ),
         },
       ]}
@@ -1302,35 +1313,6 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   const sessionView = (
     <>
     {closeDialog}
-    <Show when={row()?.agent === 'codex' && contextAt()}>
-      {(at) => (
-        <CodexContextMenu
-          x={at().x}
-          y={at().y}
-          tokens={launch().codex_context_length}
-          sessionSize={row()?.size}
-          error={contextError()}
-          onDismiss={() => setContextAt(undefined)}
-          onSave={(tokens) => {
-            setContextError('');
-            sendAgentd({ kind: 'agent_set_codex_context', key: sessionKey(), tokens });
-          }}
-        />
-      )}
-    </Show>
-    <Show when={configPicker() && pickerConfig()}>
-      <MenuPicker
-        x={configPicker()!.x}
-        y={configPicker()!.y}
-        title={pickerConfig()!.name}
-        options={(pickerConfig()!.values ?? []).map((v) => ({ value: v.value, label: v.name, description: v.description }))}
-        current={pickerConfig()!.current}
-        onPick={(value) => sendAgentd({ kind: 'agent_set_config', key: sessionKey(), id: pickerConfig()!.id, value })}
-        onDismiss={() => setConfigPicker(null)}
-        data-testid={`ai-config-${pickerConfig()!.id}`}
-      />
-    </Show>
-
     {renameDialog}
     {attachPicker}
     {savePicker}
@@ -1355,10 +1337,16 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           overflow: 'hidden',
         }}
       >
-        <WorkspaceLayout onAnswer={answer} onQuestionAnswer={answerQuestion} frame={workspaceFrame()} result={workspaceResult()} currentSessionID={row()?.session_id}
+        <WorkspaceLayout jumpTo={jumpTo} showReferences={!!sessionKey() && showRefs()} toggleReferences={toggleRefs}
+          references={
+            <References events={events()} resolver={resolver()} cwd={row()?.cwd}
+              onClose={toggleRefs} onJump={seq => setJumpTo({ seq })}
+              onInsert={text => setDraftIn({ text, seq: ++draftSeq })}
+              onReveal={token => sendLocal({ kind: 'editor_show', token, reveal: true })} />
+          } onAnswer={answer} onQuestionAnswer={answerQuestion} frame={workspaceFrame()} result={workspaceResult()} currentSessionID={row()?.session_id}
           onAction={(name, args) => sendAgentd({ kind: 'workspace_action', key: sessionKey(), name, arguments: args })}>
           <Show
-            when={sessionKey()}
+            when={sessionKey()} keyed
             fallback={
               <div style={{ padding: `${tokens.spaceXl}px`, color: tokens.fgMuted }}>
                 <Show
@@ -1398,7 +1386,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               onPendingSteer={(id) => sendAgentd({ kind: 'agent_pending_steer', key: sessionKey(), id })}
               onSetMode={(mode) => sendAgentd({ kind: 'agent_set_mode', key: sessionKey(), mode })}
               onSetConfig={(id, value) => sendAgentd({ kind: 'agent_set_config', key: sessionKey(), id, value })}
-              links={links}
+              resolver={resolver()} jumpTo={jumpTo}
             />
           </Show>
         </WorkspaceLayout>

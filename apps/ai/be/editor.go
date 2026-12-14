@@ -44,7 +44,7 @@ func probePaths(c *sdk.Conn, id string, paths []string) {
 }
 
 // showEditor handles the Editor icon (empty token) and transcript links.
-func showEditor(c *sdk.Conn, token string) {
+func showEditor(c *sdk.Conn, token string, reveal bool) {
 	if session.cwd == "" {
 		log.Printf("wash-ai: editor: session key=%s has no folder yet", session.key)
 		return
@@ -58,7 +58,7 @@ func showEditor(c *sdk.Conn, token string) {
 			_ = c.Fail("Could not open link", fmt.Errorf("%s is missing or inaccessible", token))
 			return
 		}
-		if hit.UseFiles() {
+		if reveal || hit.UseFiles() {
 			// The first Files window also replays its launch target on mount.
 			target, launch = places.AppFiles, hit.Path
 		}

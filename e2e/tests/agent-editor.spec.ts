@@ -52,6 +52,30 @@ async function prompt(win: Locator, text: string) {
 test.describe('the Agent window and its editor', () => {
   test.setTimeout(90_000);
 
+  test('a local Markdown heading opens at its line from both the reply and References', async ({ page, router }) => {
+    const dir = router.fmRoot;
+    mkdirSync(join(dir, 'analysis'));
+    writeFileSync(join(dir, 'analysis', 'README.md'), '# Journal\n\n## First live PSK31\n');
+    await page.goto(router.url);
+    await expect(page.locator('wash-app-session')).toBeVisible();
+    const win = await startAgentSession(page, undefined, { cwd: dir });
+    await prompt(win, 'mentionjournal');
+    await win.getByRole('link', { name: 'listening journal' }).click();
+    const cursor = page.locator('wash-app-edit').getByTestId('edit-status-cursor');
+    await expect(cursor).toHaveText(/Ln 3, Col 1/);
+    await page.keyboard.press('Control+Home');
+    await expect(cursor).toHaveText(/Ln 1, Col 1/);
+    await raise(win);
+    await win.getByTestId('ai-references-toggle').click();
+    const pane = win.getByRole('complementary', { name: 'References' });
+    await pane.getByText('analysis/README.md', { exact: true }).click();
+    await expect(cursor).toHaveText(/Ln 3, Col 1/);
+    await raise(win);
+    await pane.getByTitle('Mentions and actions').click();
+    await pane.getByText('Show in Files').click();
+    await expect(page.locator('wash-app-fm').getByTestId('fm-entry-README.md')).toHaveAttribute('data-selected', 'true');
+  });
+
   test('links outside the project reuse Edit and Files within the filesystem root', async ({ page, router }) => {
     const dir = router.fmRoot;
     await page.goto(router.url);

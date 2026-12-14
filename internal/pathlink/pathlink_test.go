@@ -135,3 +135,29 @@ func TestUseFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdownHeading(t *testing.T) {
+	base := t.TempDir()
+	fs := wfs.New(base)
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(base, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("README.md", "~~~\n## First live PSK31\n~~~\n## First live **PSK31**!\n## First live PSK31\n")
+	tok := "README.md#first-live-psk31"
+	if hits := Probe(fs, base, []string{tok}); len(hits) != 1 || hits[0].Line != 0 || hits[0].Token != tok {
+		t.Fatal(hits)
+	}
+	for token, line := range map[string]int{tok: 4, tok + "-1": 5, tok + "-missing": 0, "README.md#L3": 3} {
+		h, ok := Resolve(fs, base, token)
+		if !ok || h.Line != line || h.Path != filepath.Join(base, "README.md") {
+			t.Fatal(token, h)
+		}
+	}
+	write(tok, "literal")
+	if h, ok := Resolve(fs, base, tok); !ok || h.Path != filepath.Join(base, tok) {
+		t.Fatal(h)
+	}
+}

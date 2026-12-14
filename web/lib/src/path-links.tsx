@@ -107,7 +107,7 @@ export function looksLikePath(tok: string, bare = false): boolean {
   if (tok.length < 2 || tok.length > 512) return false;
   if (/^file:\/\/(?:localhost)?\//i.test(tok)) return true;
   if (SCHEME_RE.test(tok) || tok.startsWith('www.')) return false;
-  const path = tok.replace(POSITION_RE, '');
+  const path = tok.replace(POSITION_RE, '').replace(/(\.(?:md|markdown|mdx))#[^#]+$/i, '$1');
   if (!path || /\s/.test(path)) return false;
   if (path.includes('/')) return /\w/.test(path);
   if (!/^[\w.@+-]+$/.test(path) || !/[A-Za-z_]/.test(path)) return false;

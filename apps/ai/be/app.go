@@ -514,7 +514,8 @@ func onAppMsg(c *sdk.Conn, win uint32, data any) {
 		probePaths(c, str(m["id"]), paths)
 
 	case "editor_show":
-		showEditor(c, str(m["token"]))
+		reveal, _ := m["reveal"].(bool)
+		showEditor(c, str(m["token"]), reveal)
 	}
 }
 
