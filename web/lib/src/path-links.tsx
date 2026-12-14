@@ -173,6 +173,8 @@ export function linkTokens(text: string, opts: { code?: boolean; paths?: boolean
 /** A PathLinks with the cache and batching every render needs. */
 export interface PathResolver {
   resolve: (tokens: string[]) => Promise<Map<string, PathHit>>;
+  /** True for positive and negative answers, false for transport failures. */
+  answered: (token: string) => boolean;
   open: (hit: PathHit) => void;
   /** Drops the remembered misses, so every render asks about them again:
    *  called when a tool that may have written a file finishes. */
@@ -187,6 +189,7 @@ export interface PathResolver {
 export function pathResolver(links: PathLinks): PathResolver {
   const known = new Map<string, PathHit | null>();
   const inflight = new Map<string, Promise<void>>();
+  const interrupted = new Set<string>();
   const [epoch, setEpoch] = createSignal(0);
   // One promise per wire request. A slow batch must not hold up every
   // other row rendered in the same tick.
@@ -203,11 +206,17 @@ export function pathResolver(links: PathLinks): PathResolver {
         } catch {
           // Transport failure. A later resolve can try again.
         }
+        let recovered = false;
         for (const t of tokens) {
           if (inflight.get(t) !== done) continue;
-          if (answers) known.set(t, answers.get(t) ?? null);
+          if (answers) {
+            known.set(t, answers.get(t) ?? null);
+            if (interrupted.delete(t)) recovered = true;
+          } else interrupted.add(t);
           inflight.delete(t);
         }
+        // A later consumer may have retried a timed-out inline link.
+        if (recovered) setEpoch(n => n + 1);
       });
       batch = { tokens, done };
     }
@@ -217,6 +226,7 @@ export function pathResolver(links: PathLinks): PathResolver {
   };
 
   return {
+    answered: token => known.has(token),
     async resolve(toks) {
       const want = [...new Set(toks)];
       await Promise.all(want.filter((t) => !known.has(t)).map((t) => inflight.get(t) ?? enqueue(t)));
@@ -231,8 +241,9 @@ export function pathResolver(links: PathLinks): PathResolver {
     forget() {
       batch = undefined;
       inflight.clear();
+      interrupted.clear();
       for (const [t, hit] of known) if (!hit) known.delete(t);
-      setEpoch(epoch() + 1);
+      setEpoch(n => n + 1);
     },
     epoch,
   };
@@ -268,7 +279,7 @@ export function useProbe(found: () => PathToken[]): { hits: Accessor<Map<string,
       // A forget re-asks everything a render shows; most answers come back
       // the same, and an unchanged map must not re-render the text.
       if (!sameHits(untrack(hits), m)) setHits(m);
-      setSettled(true);
+      setSettled(toks.every(t => r.answered(t.token)));
     });
   });
   return { hits, settled };

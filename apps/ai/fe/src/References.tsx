@@ -17,6 +17,7 @@ export const References: Component<{
   const [source, setSource] = createSignal('conversation');
   const [order, setOrder] = createSignal('recent');
   const [groups, setGroups] = createSignal(new Map<string, Reference>());
+  const [interrupted, setInterrupted] = createSignal(false);
   const scan = referenceScanner();
   const mentions = () => {
     const scope = source();
@@ -45,29 +46,34 @@ export const References: Component<{
       const all = mentions();
       const paths = [...new Set(all.filter(m => !m.image && !isWebURL(m.token)).map(m => m.token))];
       const hits = new Map<string, PathHit>();
-      // Render independent references while a slow host is catching up.
-      // Fast probes complete before the timer and publish just once.
+      const resolver = props.resolver;
       const resolved = new Set<string>();
-      const partial = setTimeout(() => {
+      let offset = 0;
+      let partial: ReturnType<typeof setTimeout> | undefined;
+      const publish = () => {
+        partial = undefined;
         if (version !== generation) return;
         setGroups(groupReferences(all.filter(m => m.image || isWebURL(m.token) || resolved.has(m.token)), hits));
-      }, 100);
-      try {
-        const resolver = props.resolver;
-        for (let i = 0; i < paths.length; i += 256) {
-          // The shared resolver batches these by wire request. Limit the
-          // number of outstanding paths even for very large tool logs.
-          await Promise.all(paths.slice(i, i + 256).map(async token => {
-            const hit = (await resolver.resolve([token])).get(token);
-            if (hit) hits.set(token, hit);
-            resolved.add(token);
-          }));
+      };
+      // Four independent workers. If one batch stalls, the others keep
+      // advancing. Coalesce updates so cached lookups render just once.
+      const worker = async () => {
+        while (offset < paths.length && version === generation) {
+          const batch = paths.slice(offset, offset + 64);
+          offset += batch.length;
+          const found = await resolver.resolve(batch);
           if (version !== generation) return;
+          for (const [token, hit] of found) hits.set(token, hit);
+          for (const token of batch) if (resolver.answered(token)) resolved.add(token);
+          partial ??= setTimeout(publish, 100);
         }
-        setGroups(groupReferences(all, hits));
-      } finally {
-        clearTimeout(partial);
-      }
+      };
+      partial = setTimeout(publish, 100);
+      await Promise.all(Array.from({ length: 4 }, worker));
+      clearTimeout(partial);
+      if (version !== generation) return;
+      setInterrupted(resolved.size < paths.length);
+      publish();
     }, 150);
   });
   onCleanup(() => { generation++; clearTimeout(timer); });
@@ -93,7 +99,10 @@ export const References: Component<{
       </div>
     </div>
     <div style={{ overflow: 'auto', flex: 1, padding: '0 8px 8px' }}>
-      <Show when={rows().length} fallback={<p>No references found</p>}>
+      <Show when={interrupted()}>
+        <Button size="sm" onClick={() => props.resolver.forget()}>Retry interrupted lookups</Button>
+      </Show>
+      <Show when={rows().length} fallback={interrupted() ? null : <p>No references found</p>}>
         <For each={sections}>{section => {
           const paths = createMemo(() => rows().filter(g => g.section === section).map(g => g.path));
           return <Show when={paths().length}>

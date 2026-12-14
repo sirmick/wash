@@ -139,5 +139,9 @@ test('a lost probe does not block another batch or cache a transport failure as 
   reject();
   await first;
   expect(result?.has('fast.md')).toBe(true);
+  expect(r.answered('slow.md')).toBe(false);
+  const epoch = r.epoch();
   expect((await r.resolve(['slow.md'])).has('slow.md')).toBe(true);
+  expect(r.answered('slow.md')).toBe(true);
+  expect(r.epoch()).toBeGreaterThan(epoch);
 });

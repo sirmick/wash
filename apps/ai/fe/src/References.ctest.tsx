@@ -44,19 +44,42 @@ test('groups paths, preserves anchors, filters tools and handles streamed replac
 
 test('a slow lookup leaves URLs, images and independent results usable', async () => {
   const resolver = pathResolver({
-    probe: async tokens => tokens.includes('0.md') ? new Promise(() => {}) :
-      tokens.map(token => ({ token, path: '/repo/' + token })),
+    probe: async tokens => {
+      if (tokens.includes('0.md')) return new Promise(() => {});
+      if (tokens.includes('64.md')) await new Promise(resolve => setTimeout(resolve, 200));
+      return tokens.map(token => ({ token, path: '/repo/' + token }));
+    },
     open: vi.fn(),
   });
   const events = [
     { seq: 1, kind: 'message', text: 'https://example.org/docs', at_ms: 0 },
     { seq: 2, kind: 'image', at_ms: 0 },
-    ...Array.from({length: 65}, (_, i) => ({ seq: 3+i, kind: 'tool', path: i+'.md', at_ms: 0 })),
+    ...Array.from({length: 257}, (_, i) => ({ seq: 3+i, kind: 'tool', path: i+'.md', at_ms: 0 })),
   ];
   const v = render(() => <References events={events} cwd="/repo" resolver={resolver}
     onJump={vi.fn()} onClose={vi.fn()} onInsert={vi.fn()} onReveal={vi.fn()} />);
   await v.findByText('https://example.org/docs');
   expect(v.getByText(/Image #2/)).toBeTruthy();
   await v.findByText('64.md');
-  expect(v.queryByText('Unavailable')).toBeNull();
+  await v.findByText('256.md');
+  expect(v.queryByText(/^Unavailable/)).toBeNull();
+});
+
+test('a timeout offers retry without claiming a local file is missing', async () => {
+  let interrupted = true;
+  const resolver = pathResolver({
+    probe: async () => {
+      if (interrupted) throw new Error('timeout');
+      return [{ token: 'notes.md', path: '/repo/notes.md' }];
+    },
+    open: vi.fn(),
+  });
+  const v = render(() => <References events={[{ seq: 1, kind: 'message', text: 'notes.md', at_ms: 0 }]}
+    cwd="/repo" resolver={resolver} onJump={vi.fn()} onClose={vi.fn()} onInsert={vi.fn()} onReveal={vi.fn()} />);
+  const retry = await v.findByText('Retry interrupted lookups');
+  expect(v.queryByText(/^Unavailable/)).toBeNull();
+  interrupted = false;
+  fireEvent.click(retry);
+  await v.findByText('notes.md');
+  expect(v.queryByText('Retry interrupted lookups')).toBeNull();
 });
