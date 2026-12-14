@@ -70,9 +70,8 @@ const (
 // in the same job apply the choice automatically. Merge applies
 // only when both src and dst are directories — it descends into
 // the source dir and resolves per-child conflicts; Replace on a
-// dir-vs-dir collision destroys the dst dir wholesale before
-// copying the source. The FE decides which buttons to show based
-// on src_type / dst_type in the conflict event.
+// dir-vs-dir collision replaces the dst dir wholesale. The FE decides
+// which buttons to show based on src_type / dst_type in the conflict event.
 type ConflictAction string
 
 const (
@@ -282,11 +281,8 @@ func (m *Manager) EnqueueAs(op Op, paths []string, dest string, names []string) 
 //
 //   - dest == src, or dest inside src: copyTree would recurse into its
 //     own output until ENAMETOOLONG; a move would EINVAL at best.
-//   - parent(src) == dest (paste into the folder the item is already
-//     in): dst resolves to src itself, the collision prompt fires, and
-//     a Replace answer runs os.RemoveAll(dst) — which IS the source.
-//     For move the follow-up rename then fails ENOENT, after the
-//     delete. Rejected for copy AND move: neither has a sane outcome.
+//   - any output equal to or containing any source: replacing that
+//     output could destroy an input, including another selected item.
 //
 // The whole job is rejected on the first offending path rather than
 // skipping the offenders: a paste is one gesture over one selection,
@@ -360,7 +356,7 @@ func ValidateNamedPaths(op Op, paths []string, dest string, names []string) erro
 		if n == "" {
 			continue
 		}
-		if n != filepath.Base(n) || n == "." || n == ".." {
+		if filepath.IsAbs(n) || n != filepath.Base(n) || n == "." || n == ".." {
 			return fmt.Errorf("%s: %q is not a valid name", opWord(op), n)
 		}
 	}
@@ -370,42 +366,59 @@ func ValidateNamedPaths(op Op, paths []string, dest string, names []string) erro
 	if dest == "" {
 		return fmt.Errorf("%s requires a destination", opWord(op))
 	}
-	destClean := filepath.Clean(dest)
-	destReal, destResolved := resolveDir(destClean)
+	// Every output is a direct child of dest. Index the names once so
+	// checking every source against every output stays linear.
+	plan := Job{Dest: filepath.Clean(dest), Names: names}
+	outputs := make(map[string]bool, len(paths))
 	for i, src := range paths {
-		srcClean := filepath.Clean(src)
-		renamed := i < len(names) && names[i] != "" && names[i] != filepath.Base(srcClean)
-		if err := checkPair(op, srcClean, destClean, renamed); err != nil {
+		dst := plan.dstFor(i, src)
+		if filepath.Dir(dst) != plan.Dest || dst == plan.Dest {
+			return fmt.Errorf("invalid destination for %s", src)
+		}
+		outputs[filepath.Base(dst)] = true
+	}
+	destClean, err := filepath.Abs(dest)
+	if err != nil {
+		return err
+	}
+	destReal := resolveDir(destClean)
+	for _, src := range paths {
+		srcClean, err := filepath.Abs(src)
+		if err != nil {
 			return err
 		}
-		// Resolved pair. Only worth comparing when at least one side
-		// actually changed under resolution — otherwise it is the
-		// lexical pair again.
-		srcReal := srcClean
-		if parentReal, ok := resolveDir(filepath.Dir(srcClean)); ok {
-			srcReal = filepath.Join(parentReal, filepath.Base(srcClean))
-		}
-		if !destResolved && srcReal == srcClean {
-			continue
-		}
-		if err := checkPair(op, srcReal, destReal, renamed); err != nil {
+		if err := checkPair(op, srcClean, destClean, outputs); err != nil {
 			return err
+		}
+		parent := resolveDir(filepath.Dir(srcClean))
+		srcReal := filepath.Join(parent, filepath.Base(srcClean))
+		if srcReal != srcClean || destReal != destClean {
+			if err := checkPair(op, srcReal, destReal, outputs); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-// checkPair applies the three rejection shapes to one (src, dest)
-// pair. Messages quote the caller's spelling of src, not a resolved
-// path, so the user recognises what they clicked.
-func checkPair(op Op, src, dest string, renamed bool) error {
+func checkPair(op Op, src, dest string, outputs map[string]bool) error {
 	switch {
 	case dest == src:
 		return fmt.Errorf("cannot %s %s into itself", opWord(op), src)
 	case isWithin(dest, src):
 		return fmt.Errorf("cannot %s %s into its own subfolder %s", opWord(op), src, dest)
-	case filepath.Dir(src) == dest && !renamed:
-		return fmt.Errorf("%s is already in %s", src, dest)
+	case isWithin(src, dest):
+		rel, err := filepath.Rel(dest, src)
+		if err != nil {
+			return err
+		}
+		first, _, nested := strings.Cut(rel, string(filepath.Separator))
+		if outputs[first] {
+			if !nested {
+				return fmt.Errorf("%s is already in %s", src, dest)
+			}
+			return fmt.Errorf("cannot %s: destination %s contains source %s", opWord(op), filepath.Join(dest, first), src)
+		}
 	}
 	return nil
 }
@@ -421,15 +434,12 @@ func isWithin(p, dir string) bool {
 	return strings.HasPrefix(p, dir) && p != dir
 }
 
-// resolveDir is filepath.EvalSymlinks with a best-effort contract:
-// returns (resolved, true) or (input, false) when the path can't be
-// resolved (missing, dangling, unreadable) or resolves to itself.
-func resolveDir(p string) (string, bool) {
-	r, err := filepath.EvalSymlinks(p)
-	if err != nil || r == p {
-		return p, false
+// Keep the lexical path when the directory cannot be resolved.
+func resolveDir(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
 	}
-	return r, true
+	return p
 }
 
 // opWord is the verb for user-facing messages: "copy", "move",
@@ -514,6 +524,14 @@ func (m *Manager) runJob(job *Job) {
 		return
 	}
 	m.transition(job, StatusRunning, "")
+	// Paths may resolve differently after a wait in the queue. In
+	// particular, an output could now contain one of the inputs.
+	if job.Op == OpCopy || job.Op == OpMove {
+		if err := ValidateNamedPaths(job.Op, job.Paths, job.Dest, job.Names); err != nil {
+			m.transition(job, StatusFailed, err.Error())
+			return
+		}
+	}
 	var err error
 	switch job.Op {
 	case OpDelete:
@@ -529,7 +547,9 @@ func (m *Manager) runJob(job *Job) {
 	default:
 		err = fmt.Errorf("unknown op %q", job.Op)
 	}
-	if job.cancel.Load() {
+	// A cancellation arriving after the last rename cannot undo it.
+	// Transfers explicitly signal where they stopped.
+	if err == errTransferCancelled || (job.Op != OpCopy && job.Op != OpMove && job.cancel.Load()) {
 		m.transition(job, StatusCancelled, "")
 		return
 	}
@@ -697,7 +717,7 @@ func (m *Manager) deleteOne(job *Job, path string) error {
 
 // runMove handles bulk move. Each path is renamed into Dest with
 // its existing basename. On overwrite collision the conflict
-// callback is consulted (Replace removes dst first; Skip moves on).
+// callback is consulted.
 // Cross-device renames degrade to copy+delete — Go's os.Rename
 // returns syscall.EXDEV in that case, which isCrossDevice matches
 // with errors.Is.
@@ -716,7 +736,7 @@ func (m *Manager) runMove(job *Job) error {
 	sticky := stickyConflict{}
 	for i, src := range job.Paths {
 		if job.cancel.Load() {
-			return nil
+			return errTransferCancelled
 		}
 		dst := job.dstFor(i, src)
 		if err := m.moveOne(job, src, dst, &sticky); err != nil {
@@ -744,7 +764,7 @@ func (m *Manager) runCopy(job *Job) error {
 	sticky := stickyConflict{}
 	for i, src := range job.Paths {
 		if job.cancel.Load() {
-			return nil
+			return errTransferCancelled
 		}
 		dst := job.dstFor(i, src)
 		if err := m.copyOne(job, src, dst, &sticky); err != nil {
@@ -793,34 +813,31 @@ func (m *Manager) copyOne(job *Job, src, dst string, sticky *stickyConflict) err
 			return dstErr
 		}
 		// Clean copy — no conflict.
-		return copyTree(src, dst, func() { m.bumpDone(job, 1) })
+		return m.copyTree(job, src, dst)
 	}
 	switch action := decideConflict(m, job, src, srcInfo, dst, dstInfo, sticky); action {
 	case ConflictCancel:
 		job.Cancel()
-		return nil
+		return errTransferCancelled
 	case ConflictSkip:
 		n, _ := countOne(src)
 		m.bumpDone(job, n)
 		return nil
 	case ConflictReplace:
-		if err := os.RemoveAll(dst); err != nil {
-			return err
-		}
-		return copyTree(src, dst, func() { m.bumpDone(job, 1) })
+		return m.stageCopy(job, src, dst, srcInfo.IsDir() || dstInfo.IsDir())
 	case ConflictMerge:
 		// Dir-vs-dir merge. Count the source dir itself, then
 		// recurse into its children with the same sticky state.
 		m.bumpDone(job, 1)
 		return m.mergeCopyChildren(job, src, dst, sticky)
 	case ConflictKeepBoth:
-		return copyTree(src, keepBothPath(dst, srcInfo.IsDir()), func() { m.bumpDone(job, 1) })
+		return m.copyTree(job, src, keepBothPath(dst, srcInfo.IsDir()))
 	}
 	return nil
 }
 
 // moveOne mirrors copyOne for the move op. Same conflict shape;
-// merge recurses, replace removes dst then renames, skip counts
+// merge recurses, replace installs the source, skip counts
 // and continues. After a successful merge, the (now-empty) source
 // dir is removed.
 func (m *Manager) moveOne(job *Job, src, dst string, sticky *stickyConflict) error {
@@ -833,23 +850,20 @@ func (m *Manager) moveOne(job *Job, src, dst string, sticky *stickyConflict) err
 		if !errors.Is(dstErr, os.ErrNotExist) {
 			return dstErr
 		}
-		return m.renameOrFallback(job, src, dst)
+		return m.renameOrFallback(job, src, dst, false)
 	}
 	switch action := decideConflict(m, job, src, srcInfo, dst, dstInfo, sticky); action {
 	case ConflictCancel:
 		job.Cancel()
-		return nil
+		return errTransferCancelled
 	case ConflictSkip:
 		n, _ := countOne(src)
 		m.bumpDone(job, n)
 		return nil
 	case ConflictReplace:
-		if err := os.RemoveAll(dst); err != nil {
-			return err
-		}
-		return m.renameOrFallback(job, src, dst)
+		return m.renameOrFallback(job, src, dst, srcInfo.IsDir() || dstInfo.IsDir())
 	case ConflictKeepBoth:
-		return m.renameOrFallback(job, src, keepBothPath(dst, srcInfo.IsDir()))
+		return m.renameOrFallback(job, src, keepBothPath(dst, srcInfo.IsDir()), false)
 	case ConflictMerge:
 		// Recurse into source children, then remove the (now-
 		// empty) source dir. We DON'T bump for the source dir
@@ -857,6 +871,9 @@ func (m *Manager) moveOne(job *Job, src, dst string, sticky *stickyConflict) err
 		// failed merge doesn't double-count.
 		if err := m.mergeMoveChildren(job, src, dst, sticky); err != nil {
 			return err
+		}
+		if job.cancel.Load() {
+			return errTransferCancelled
 		}
 		if err := os.Remove(src); err != nil {
 			// Source dir wasn't empty after merging — could happen
@@ -872,35 +889,76 @@ func (m *Manager) moveOne(job *Job, src, dst string, sticky *stickyConflict) err
 	return nil
 }
 
-// renameOrFallback wraps os.Rename with the cross-device fallback
-// (copy+remove). Bumps progress by 1 for the source entry. For a
-// directory, copyTree under the fallback walks the source tree
-// and the per-file callback bumps for each — that matches the
-// progress total we computed at job start.
-func (m *Manager) renameOrFallback(job *Job, src, dst string) error {
-	if err := os.Rename(src, dst); err != nil {
-		if isCrossDevice(err) {
-			// The src might be a tree; copy+delete preserves the
-			// per-entry progress contract via the callback.
-			if cerr := copyTree(src, dst, func() { m.bumpDone(job, 1) }); cerr != nil {
-				return cerr
-			}
-			if rerr := removeAll(src, nil); rerr != nil {
-				return rerr
-			}
-			return nil
+var errTransferCancelled = errors.New("transfer cancelled")
+
+func (m *Manager) renameOrFallback(job *Job, src, dst string, replaceDir bool) error {
+	if err := install(job, src, dst, replaceDir); err != nil {
+		if !isCrossDevice(err) {
+			return err
+		}
+		if err := m.stageCopy(job, src, dst, replaceDir); err != nil {
+			return err
+		}
+		// Publishing the complete tree commits the move. Finish cleanup
+		// as one unit so a late cancel cannot leave a half-deleted source.
+		return os.RemoveAll(src)
+	}
+	m.bumpDone(job, 1)
+	return nil
+}
+
+// Copy into a private sibling directory so a failed or cancelled walk
+// never publishes partial data or touches the previous destination.
+func (m *Manager) stageCopy(job *Job, src, dst string, replaceDir bool) error {
+	stage, err := os.MkdirTemp(filepath.Dir(dst), ".bulkops-stage-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	next := filepath.Join(stage, "new")
+	if err := m.copyTree(job, src, next); err != nil {
+		return err
+	}
+	return install(job, next, dst, replaceDir)
+}
+
+// Files can be replaced by a single rename. For directory conflicts
+// (including type changes), preserve the old entry until rename succeeds.
+// Keep rollback storage separate from staging: if restoration fails the
+// backup must survive cleanup and the error must not trigger EXDEV retry.
+func install(job *Job, src, dst string, replaceDir bool) error {
+	if job.cancel.Load() {
+		return errTransferCancelled
+	}
+	if !replaceDir {
+		return os.Rename(src, dst)
+	}
+	backup, err := os.MkdirTemp(filepath.Dir(dst), ".bulkops-backup-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(backup) // only when empty
+	old := filepath.Join(backup, "old")
+	if job.cancel.Load() {
+		return errTransferCancelled
+	}
+	if err := os.Rename(dst, old); err != nil {
+		return err
+	}
+	if job.cancel.Load() {
+		err = errTransferCancelled
+	} else {
+		err = os.Rename(src, dst)
+	}
+	if err != nil {
+		if restore := os.Rename(old, dst); restore != nil {
+			return fmt.Errorf("install failed: %v; restore failed: %v; original saved at %s", err, restore, old)
 		}
 		return err
 	}
-	// Same-device rename: count the source as one bump. For a
-	// dir source we don't recurse — moving a dir on the same fs
-	// is a single syscall regardless of how many entries are
-	// inside; the FE only sees the dir entry move. The progress
-	// total was computed from countItems which DOES walk the
-	// tree; same-device rename will undercount Done in that
-	// case. The visual effect is the bar finishing early — which
-	// is fine; it's the only signal that conflicts with progress.
-	m.bumpDone(job, 1)
+	if err := os.RemoveAll(old); err != nil {
+		return fmt.Errorf("installed %s but could not clean up %s: %v", dst, old, err)
+	}
 	return nil
 }
 
@@ -914,7 +972,7 @@ func (m *Manager) mergeCopyChildren(job *Job, srcDir, dstDir string, sticky *sti
 	}
 	for _, e := range entries {
 		if job.cancel.Load() {
-			return nil
+			return errTransferCancelled
 		}
 		childSrc := filepath.Join(srcDir, e.Name())
 		childDst := filepath.Join(dstDir, e.Name())
@@ -934,7 +992,7 @@ func (m *Manager) mergeMoveChildren(job *Job, srcDir, dstDir string, sticky *sti
 	}
 	for _, e := range entries {
 		if job.cancel.Load() {
-			return nil
+			return errTransferCancelled
 		}
 		childSrc := filepath.Join(srcDir, e.Name())
 		childDst := filepath.Join(dstDir, e.Name())
@@ -1041,9 +1099,12 @@ func countOne(p string) (int, error) {
 }
 
 // copyTree copies src to dst recursively. dst's parent must exist;
-// dst itself must NOT (caller checks). onItem is invoked once per
-// entry copied (file, dir, or symlink) — used for progress.
-func copyTree(src, dst string, onItem func()) error {
+// dst itself must NOT (caller checks). Report each
+// entry copied (file, dir, or symlink) for progress.
+func (m *Manager) copyTree(job *Job, src, dst string) error {
+	if job.cancel.Load() {
+		return errTransferCancelled
+	}
 	info, err := os.Lstat(src)
 	if err != nil {
 		return err
@@ -1065,11 +1126,9 @@ func copyTree(src, dst string, onItem func()) error {
 		if err != nil {
 			return err
 		}
-		if onItem != nil {
-			onItem()
-		}
+		m.bumpDone(job, 1)
 		for _, e := range entries {
-			if err := copyTree(filepath.Join(src, e.Name()), filepath.Join(dst, e.Name()), onItem); err != nil {
+			if err := m.copyTree(job, filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())); err != nil {
 				return err
 			}
 		}
@@ -1079,9 +1138,7 @@ func copyTree(src, dst string, onItem func()) error {
 			return err
 		}
 	}
-	if onItem != nil {
-		onItem()
-	}
+	m.bumpDone(job, 1)
 	return nil
 }
 
@@ -1113,36 +1170,6 @@ func copyFile(src, dst string, mode os.FileMode) error {
 		return err
 	}
 	return os.Rename(tmp, dst)
-}
-
-// removeAll deletes path bottom-up, counting items via onItem.
-// Mirror of os.RemoveAll with the progress callback.
-func removeAll(path string, onItem func()) error {
-	info, err := os.Lstat(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	if info.IsDir() {
-		entries, err := os.ReadDir(path)
-		if err != nil {
-			return err
-		}
-		for _, e := range entries {
-			if err := removeAll(filepath.Join(path, e.Name()), onItem); err != nil {
-				return err
-			}
-		}
-	}
-	if err := os.Remove(path); err != nil {
-		return err
-	}
-	if onItem != nil {
-		onItem()
-	}
-	return nil
 }
 
 // isCrossDevice reports whether err is an EXDEV — a rename across
