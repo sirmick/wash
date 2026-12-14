@@ -597,3 +597,23 @@ Found on the way:
   main.tsx, the structs in app.go); they could join the generator.
 - **The workspace MCP tools** answer with maps; that surface is its own
   (section 1).
+
+## Inbox results arrive in a batch after closeout (2026-12-14)
+
+During [Wash Reliability](WASH_RELIABILITY.md), the Codex orchestrator read
+results through `inbox_read` while working and used them for follow-up reviews
+and acceptance. After its final answer, Wash dispatched the same 11 results
+plus a closing lifecycle message together. The oldest result waited about
+17 minutes. All 12 messages shared a dispatch timestamp. No result was missing.
+
+Trace the boundary between Wash and the adapter before assigning cause.
+In `apps/agentd/be/workspace.go`, check the orchestrator's busy state and
+`h.claim()` before `store.Next`. Compare creation, explicit read, turn end,
+claim, dispatch and ACP delivery times with Codex, Claude and the fake adapter.
+Check whether a read intentionally leaves a message eligible for delivery.
+
+Reproduce with a long-running orchestrator, one explicit inbox read, a later
+unread result and a transition to closing. Test the idle and reconnect cases
+too. Preserve unread work and crash recovery. A result already handled during
+the turn should not cause a redundant wake after closeout. If reads are
+intentionally non-consuming, provide an explicit way to mark handled IDs.
