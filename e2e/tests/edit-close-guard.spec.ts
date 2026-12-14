@@ -38,6 +38,73 @@ test.describe('wash-edit close guard', () => {
     await expect(editor.locator('[data-testid="edit-status"]')).toContainText('modified');
   }
 
+  test('Ctrl+S keeps edits made during the write dirty until the next save', async ({ page, router }) => {
+    const editor = await openEditor(page, router);
+    await dirtyUp(page, editor, 'a.txt', 'FIRST');
+    const disk = () => readFileSync(join(router.fmRoot, 'a.txt'), 'utf8');
+    const content = editor.locator('.cm-content');
+    const status = editor.locator('[data-testid="edit-status"]');
+    await content.evaluate((node) => {
+      node.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 's', code: 'KeyS', ctrlKey: true, bubbles: true, cancelable: true, composed: true,
+      }));
+      document.execCommand('insertText', false, 'SECOND');
+    });
+    await expect.poll(disk).toBe('alpha\nFIRST');
+    await expect(content).toContainText('FIRSTSECOND');
+    await expect(status).toContainText('modified');
+    await editor.press('Control+w');
+    await expect(page.locator('[data-testid="edit-close-dialog"]')).toBeVisible();
+    await page.locator('[data-testid="edit-close-cancel"]').click();
+    await editor.press('Control+s');
+    await expect(status).not.toContainText('modified');
+    expect(disk()).toBe('alpha\nFIRSTSECOND');
+  });
+
+  test('Save on close asks again if the buffer changes during the write', async ({ page, router }) => {
+    const editor = await openEditor(page, router);
+    await dirtyUp(page, editor, 'a.txt', 'FIRST');
+    await editor.press('Control+w');
+    const save = page.locator('[data-testid="edit-close-save"]');
+    const cm = await editor.locator('.cm-content').elementHandle();
+    if (!cm) throw new Error('Missing editor surface');
+    await save.evaluate((button, node) => {
+      (button as HTMLElement).click();
+      (node as HTMLElement).focus();
+      document.execCommand('insertText', false, 'SECOND');
+    }, cm);
+    const disk = () => readFileSync(join(router.fmRoot, 'a.txt'), 'utf8');
+    await expect.poll(disk).toBe('alpha\nFIRST');
+    await expect(save).toBeVisible();
+    await expect(editor.locator('.cm-content')).toContainText('FIRSTSECOND');
+    await save.click();
+    await expect(editor.locator('[data-testid^="edit-tab-"]')).toHaveCount(0);
+    expect(disk()).toBe('alpha\nFIRSTSECOND');
+  });
+
+  test('Save All leaves a newer line ending choice dirty', async ({ page, router }) => {
+    const editor = await openEditor(page, router);
+    await dirtyUp(page, editor, 'a.txt', 'FIRST');
+    const eol = editor.locator('[data-testid="edit-status-eol"]');
+    await eol.click();
+    const cm = await editor.locator('.cm-content').elementHandle();
+    if (!cm) throw new Error('Missing editor surface');
+    await page.locator('[data-testid="edit-menu-eol-crlf"]').evaluate((item, node) => {
+      node.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 's', ctrlKey: true, altKey: true, bubbles: true, cancelable: true, composed: true,
+      }));
+      (item as HTMLElement).click();
+    }, cm);
+    const disk = () => readFileSync(join(router.fmRoot, 'a.txt'), 'utf8');
+    await expect.poll(disk).toBe('alpha\nFIRST');
+    await expect(eol).toHaveText('CRLF');
+    const status = editor.locator('[data-testid="edit-status"]');
+    await expect(status).toContainText('modified');
+    await editor.press('Control+s');
+    await expect(status).not.toContainText('modified');
+    expect(disk()).toBe('alpha\r\nFIRST');
+  });
+
   test('Ctrl+W on a dirty tab asks; Cancel keeps it, Don\'t save drops it', async ({ page, router }) => {
     const editor = await openEditor(page, router);
     await dirtyUp(page, editor, 'a.txt', 'more');
