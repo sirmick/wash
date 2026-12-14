@@ -1,6 +1,8 @@
 # Wash Agents: design specification
 
 2026-11-27
+[Resume implementation at step 4](AGENTS_RESTART.md) · 2026-12-14
+
 
 Wash Agents turns one agent conversation into a team that builds large features: an
 orchestrator plans, members implement and review, and the runtime keeps the record. The
