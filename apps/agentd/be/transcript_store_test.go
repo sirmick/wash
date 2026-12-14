@@ -862,9 +862,12 @@ func TestResumeRefusesPartialTranscript(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
-	data := []byte("{\"kind\":\"user\",\"seq\":1}\n" + strings.Repeat("a", wire.MaxPayload+1) + "\n{\"kind\":\"user\",\"seq\":3}\n")
+	data := []byte("{\"kind\":\"meta\",\"session_id\":\"partial\"}\n{\"kind\":\"user\",\"seq\":1,\"text\":\"wombat\"}\n" + strings.Repeat("a", wire.MaxPayload+1) + "\n{\"kind\":\"user\",\"seq\":3}\n")
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
+	}
+	if got := historyQuery("wombat", 0, nil, false); len(got) != 1 {
+		t.Fatal("incomplete index hid a readable match")
 	}
 	if err := reconcileResume("acp:2", sid, launchRecord{}, "/tmp", time.Now()); err == nil {
 		t.Fatal("resume accepted partial history")
@@ -876,5 +879,70 @@ func TestResumeRefusesPartialTranscript(t *testing.T) {
 	}
 	if transcriptSessionID("acp:2") != "" {
 		t.Error("partial transcript bound for live appends")
+	}
+}
+
+func TestResumeKeepsWritesAcrossSwap(t *testing.T) {
+	withStateDir(t)
+	const sid = "swap"
+	now := time.Now()
+	bindTranscript("old", sid, launchRecord{}, "/tmp", now)
+	appendPrompt("old", "before", now)
+	release, err := holdTranscript(sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if release != nil {
+			release()
+		}
+	}()
+	if err := drainTranscript(sid); err != nil {
+		t.Fatal(err)
+	}
+	appendPrompt("new", "before", now)
+	tr := trans["new"]
+	snapshot := slices.Clone(tr.events)
+	rev := tr.rev
+	// Reproduce a rename and a late adapter update during the disk rewrite.
+	writeSummary(sid, transcriptSummary{UserTitle: "renamed", UserTitleSet: true})
+	appendEvent("new", agentproto.Event{Kind: agentproto.EventMessage, Text: "during"}, now)
+	waitForTranscriptWrites()
+	if err := rewriteTranscript(sid, launchRecord{}, "/tmp", snapshot, now); err != nil {
+		t.Fatal(err)
+	}
+	bindAfterRewrite("new", sid, tr, rev)
+	release()
+	release = nil
+	appendPrompt("new", "after", now)
+	waitForTranscriptWrites()
+	got, err := loadTranscript(sid)
+	if err != nil || len(got) != 3 || got[1].Text != "during" || got[2].Text != "after" {
+		t.Fatalf("after swap: %+v err=%v", got, err)
+	}
+	if m, ok := readSessionMeta(transcriptPath(sid)); !ok || m.UserTitle != "renamed" {
+		t.Fatalf("lost rename: %+v", m)
+	}
+}
+
+func TestMalformedRowDoesNotAuthorizeRewrite(t *testing.T) {
+	withStateDir(t)
+	const sid = "bad-row"
+	path := transcriptPath(sid)
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	original := []byte("{\"kind\":\"user\",\"seq\":1}\n{bad}\n{\"kind\":\"user\",\"seq\":3}\n")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := loadTranscript(sid); err != nil || len(got) != 2 {
+		t.Fatal("expected tolerant display")
+	}
+	if err := reconcileResume("resume", sid, launchRecord{}, "/tmp", time.Now()); err == nil {
+		t.Fatal("accepted malformed history")
+	}
+	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, original) {
+		t.Fatal("rewrote malformed file")
 	}
 }

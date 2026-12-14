@@ -96,8 +96,12 @@ var (
 	// to. push() knows only the key; the file is named by session id,
 	// because that is what survives a restart and what a resume asks for.
 	storeSession = map[string]string{}
-	storeCh      chan storeRec
-	storeOnce    sync.Once
+	// A rename from History can arrive while resume replaces the file.
+	// Keep that session's writes ordered behind the swap without blocking
+	// ACP callbacks or holding a global lock across filesystem operations.
+	heldWrites = map[string][]storeRec{}
+	storeCh    chan storeRec
+	storeOnce  sync.Once
 	// storeDropped counts events lost to a stalled disk. Logged once per
 	// run rather than per event, which would itself be the stall.
 	storeDropped int
@@ -211,21 +215,51 @@ func persistEvent(key string, e agentproto.Event) {
 
 func enqueue(sessionID string, line []byte) {
 	startStore()
-	select {
-	case storeCh <- storeRec{sessionID: sessionID, line: line}:
-	default:
-		// Never block the ACP read path. A full queue means the disk has
-		// stopped keeping up, which is a fact about the machine — say it
-		// once, keep the session running.
-		storeMu.Lock()
-		storeDropped++
-		warn := !storeWarned
-		storeWarned = true
-		storeMu.Unlock()
-		if warn {
-			log.Printf("agentd: transcript queue full — events are being dropped; the disk is not keeping up")
+	storeMu.Lock()
+	defer storeMu.Unlock()
+	enqueueLocked(storeRec{sessionID: sessionID, line: line})
+}
+
+func enqueueLocked(rec storeRec) {
+	if pending, held := heldWrites[rec.sessionID]; held {
+		if len(pending) < storeQueue {
+			heldWrites[rec.sessionID] = append(pending, rec)
+			return
+		}
+	} else {
+		select {
+		case storeCh <- rec:
+			return
+		default:
 		}
 	}
+	// Never block the ACP read path on a stalled disk.
+	storeDropped++
+	if !storeWarned {
+		storeWarned = true
+		log.Printf("agentd: transcript queue full — events are being dropped; the disk is not keeping up")
+	}
+}
+
+// Freeze new appends before draining the old sink. On either outcome the
+// writer must open the file now at the path, never an unlinked inode.
+func holdTranscript(sessionID string) (func(), error) {
+	startStore()
+	storeMu.Lock()
+	defer storeMu.Unlock()
+	if _, held := heldWrites[sessionID]; held {
+		return nil, fmt.Errorf("transcript is already being resumed")
+	}
+	heldWrites[sessionID] = nil
+	return func() {
+		storeMu.Lock()
+		defer storeMu.Unlock()
+		batch := heldWrites[sessionID]
+		delete(heldWrites, sessionID)
+		for _, rec := range batch {
+			enqueueLocked(rec)
+		}
+	}, nil
 }
 
 // closeTranscriptFile asks the writer to release a session's file. Queued
@@ -378,6 +412,10 @@ func transcriptScanner(f *os.File) *bufio.Scanner {
 // from before persistence, or one that never produced an event, is an
 // empty history rather than a failure.
 func loadTranscript(sessionID string) ([]agentproto.Event, error) {
+	return readTranscript(sessionID, false)
+}
+
+func readTranscript(sessionID string, strict bool) ([]agentproto.Event, error) {
 	path := transcriptPath(sessionID)
 	if path == "" {
 		return nil, nil
@@ -406,6 +444,9 @@ func loadTranscript(sessionID string) ([]agentproto.Event, error) {
 		}
 		var e agentproto.Event
 		if err := json.Unmarshal(b, &e); err != nil {
+			if strict {
+				return out, fmt.Errorf("decode %s line %d: %w", filepath.Base(path), line, err)
+			}
 			// One malformed line is a truncated write, not a reason to
 			// throw away the conversation around it.
 			log.Printf("agentd: transcript %s line %d: %v", filepath.Base(path), line, err)
@@ -458,10 +499,15 @@ func reconcileResume(key, sessionID string, launch launchRecord, cwd string, now
 	}
 	// A partial read is useful for display but never authoritative for a
 	// rewrite. Drain the previous session before reading its final events.
+	release, err := holdTranscript(sessionID)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if err := drainTranscript(sessionID); err != nil {
 		return fmt.Errorf("cannot drain transcript before resume: %w", err)
 	}
-	stored, err := loadTranscript(sessionID)
+	stored, err := readTranscript(sessionID, true)
 	if err != nil {
 		return fmt.Errorf("cannot safely resume incomplete transcript: %w", err)
 	}
@@ -494,6 +540,7 @@ func reconcileResume(key, sessionID string, launch launchRecord, cwd string, now
 		workspaces.restoreProvenance(sessionID, t.events)
 	}
 	events := append([]agentproto.Event(nil), t.events...)
+	snapshotRev := t.rev
 	transMu.Unlock()
 
 	log.Printf("agentd: transcript reconciled key=%s session=%s replayed=%d stored=%d kept=%d",
@@ -504,10 +551,25 @@ func reconcileResume(key, sessionID string, launch launchRecord, cwd string, now
 	if err := rewriteTranscript(sessionID, launch, cwd, events, now); err != nil {
 		return fmt.Errorf("cannot save reconciled transcript: %w", err)
 	}
+	bindAfterRewrite(key, sessionID, t, snapshotRev)
+	return nil
+}
+
+// Updates can still arrive from the adapter while the snapshot is being
+// written. Persist changed rows with the same seq folding as live updates.
+func bindAfterRewrite(key, sessionID string, t *transcript, snapshotRev uint64) {
+	transMu.Lock()
+	defer transMu.Unlock()
 	storeMu.Lock()
 	storeSession[key] = sessionID
 	storeMu.Unlock()
-	return nil
+	if t.rev != snapshotRev {
+		for _, e := range t.events {
+			if e.Rev > snapshotRev {
+				persistEvent(key, e)
+			}
+		}
+	}
 }
 
 // rewriteTranscript replaces a session's file with exactly these events.

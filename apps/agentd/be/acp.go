@@ -1523,6 +1523,12 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 			desktop(conn, agentproto.Notify{Title: "That session has ended", Body: "Its agent is no longer running. Reopen it from History to continue.", Level: wire.NotifyLevelWarn})
 			return nil
 		}
+		// A second Resume can focus this window during session/load. Do
+		// not record attachments or start a turn against partial history.
+		if !h.sessionReady.Load() {
+			desktop(conn, agentproto.Notify{Title: "Session still opening", Body: "Your message was not sent. Please retry when the session is ready.", Level: wire.NotifyLevelWarn})
+			return nil
+		}
 		// Queued inside a turn, run otherwise — never a second concurrent
 		// session/prompt, which the protocol does not allow and which
 		// flipped beginTurn/endTurn out of order.

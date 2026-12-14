@@ -242,25 +242,26 @@ func (x *searchIndex) save() {
 //
 // Cost is one Stat per session plus a full read of whatever actually
 // changed — in a live session, exactly one file.
-func (x *searchIndex) reconcile() {
+func (x *searchIndex) reconcile() (incomplete []string) {
 	dir := transcriptDir()
 	if dir == "" {
-		return
+		return nil
 	}
 	ents, err := os.ReadDir(dir)
 	if err != nil {
-		return
+		return nil
 	}
 	live := make(map[string]bool, len(ents))
 	for _, de := range ents {
 		if de.IsDir() || !strings.HasSuffix(de.Name(), ".jsonl") {
 			continue
 		}
+		id := strings.TrimSuffix(de.Name(), ".jsonl")
 		fi, err := de.Info()
 		if err != nil {
+			incomplete = append(incomplete, id)
 			continue
 		}
-		id := strings.TrimSuffix(de.Name(), ".jsonl")
 		live[id] = true
 		modMS := fi.ModTime().UnixMilli()
 		if cur, ok := x.entries[id]; ok && cur.Size == fi.Size() && cur.ModMS == modMS {
@@ -268,6 +269,7 @@ func (x *searchIndex) reconcile() {
 		}
 		grams, err := scanTranscriptGrams(filepath.Join(dir, de.Name()))
 		if err != nil {
+			incomplete = append(incomplete, id)
 			continue
 		}
 		x.entries[id] = &idxEntry{SessionID: id, Size: fi.Size(), ModMS: modMS, Grams: grams}
@@ -282,6 +284,7 @@ func (x *searchIndex) reconcile() {
 	if x.dirty {
 		x.invert()
 	}
+	return incomplete
 }
 
 // candidates returns the session ids that could contain every term, or
@@ -347,13 +350,17 @@ func searchCandidates(terms []string) (map[string]bool, bool) {
 		idx.load()
 	}
 	start := time.Now()
-	idx.reconcile()
+	incomplete := idx.reconcile()
 	ids, ok := idx.candidates(terms)
 	idx.save()
 	if !ok {
 		return nil, false
 	}
 	set := make(map[string]bool, len(ids))
+	// An incomplete index cannot rule out a hit before the unreadable row.
+	for _, id := range incomplete {
+		set[id] = true
+	}
 	for _, id := range ids {
 		set[id] = true
 	}
