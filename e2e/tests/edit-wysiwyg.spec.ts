@@ -16,6 +16,7 @@ function seed(root: string): void {
     join(root, 'notes.md'),
     '# Notes\n\nfirst paragraph\n\n- one\n- two\n',
   );
+  writeFileSync(join(root, 'copy.md'), 'old');
   writeFileSync(join(root, 'plain.txt'), 'no markdown here\n');
 }
 
@@ -82,6 +83,36 @@ test.describe('wash-edit wysiwyg', () => {
     expect(disk).toContain('# Notes');
 
     await expect(tab).not.toHaveAttribute('data-dirty', 'true');
+  });
+
+  test('Save As carries newer markdown across the rich editor remount', async ({ page, router }) => {
+    const editor = await openEditor(page, router);
+    await editor.locator('[data-testid="edit-entry-notes.md"]').dblclick();
+    const body = editor.locator('[data-testid="edit-wf-body"]');
+    await body.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('FIRST');
+    await page.keyboard.press('Control+Shift+s');
+    const picker = page.locator('[data-testid="edit-picker"]');
+    await picker.locator('[data-testid="fp-save-name"]').fill('copy.md');
+    await picker.locator('[data-testid="fp-confirm"]').click();
+    // Replace starts the actual write synchronously, after the picker's stat.
+    const surface = await body.elementHandle();
+    await page.locator('[data-testid="fp-replace-confirm"]').evaluate((button, node) => {
+      (button as HTMLElement).click();
+      (node as HTMLElement).focus();
+      document.execCommand('insertText', false, 'SECOND');
+    }, surface);
+    const path = join(router.fmRoot, 'copy.md');
+    const tab = editor.locator(`[data-testid="edit-tab-${path}"]`);
+    await expect(tab).toBeVisible();
+    expect(readFileSync(path, 'utf8')).toContain('FIRST');
+    expect(readFileSync(path, 'utf8')).not.toContain('SECOND');
+    await expect(body).toContainText('SECOND');
+    await expect(tab).toHaveAttribute('data-dirty', 'true');
+    await editor.press('Control+s');
+    await expect(tab).not.toHaveAttribute('data-dirty', 'true');
+    expect(readFileSync(path, 'utf8')).toContain('SECOND');
   });
 
   test('View → Source toggles to CodeMirror', async ({ page, router }) => {

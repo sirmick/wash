@@ -250,6 +250,9 @@ interface TermTab {
 // this tab was the active one — we restore it on tab switch so
 // each tab carries its own undo history, cursor, scroll.
 interface Tab {
+  // Stable across state updates, distinct on close and reopen at the same path.
+  readonly bufferID: symbol;
+  baselineEol?: Eol;
   id: string;
   path: string;
   displayName: string;
@@ -763,6 +766,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     const blocked = blockedOf(reply);
     const raw = blocked ? '' : String(reply.content ?? '');
     const tab: Tab = {
+      bufferID: Symbol(),
       id: path,
       path,
       displayName: baseName(path) || path,
@@ -772,6 +776,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       blocked,
       size: typeof reply.size === 'number' ? reply.size : undefined,
       eol: blocked ? undefined : detectEol(raw),
+      baselineEol: blocked ? undefined : detectEol(raw),
       indent: blocked ? undefined : detectedIndent(toBuffer(raw)),
       readOnlyFile: reply.writable === false,
       mode: !blocked && !source && isMarkdownPath(path) ? 'wysiwyg' : 'source',
@@ -836,6 +841,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     const otherName = baseName(otherPath) || otherPath;
     const curName = cur.path ? (baseName(cur.path) || cur.path) : cur.displayName;
     const tab: Tab = {
+      bufferID: Symbol(),
       id,
       path: '',
       displayName: `Diff: ${otherName} ↔ ${curName}`,
@@ -859,6 +865,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     untitledCounter += 1;
     const id = `untitled-${untitledCounter}`;
     const tab: Tab = {
+      bufferID: Symbol(),
       id,
       path: '',
       displayName: `Untitled-${untitledCounter}`,
@@ -959,6 +966,47 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     return clean;
   };
 
+  // Reserve both ends of Save As. A competing write could otherwise
+  // finish last on disk even if we ignored its reply in the UI.
+  const writing = new Set<string>();
+  const deferredReloads = new Set<string>();
+  const differsFromDisk = (t: Tab, text: string) =>
+    writing.has(t.id) || text !== t.baseline || (t.eol ?? 'lf') !== (t.baselineEol ?? 'lf');
+
+  const writeSnapshot = async (t: Tab, path: string, saveAs = false) => {
+    if (writing.has(t.id) || writing.has(path)) {
+      setStatusError('Save in progress — retry after it finishes');
+      return;
+    }
+    writing.add(t.id);
+    writing.add(path);
+    try {
+      const content = saveAs ? tabContent(t) : applySaveCleanups(t);
+      const reply = await sendWithReply({ kind: 'write', path, content: toDisk(content, t.eol) });
+      if (reply.kind !== 'write_ok') {
+        setStatusError(`save failed: ${String(reply.msg ?? reply.kind)}`);
+        return;
+      }
+      const current = tabs().find((x) => x.bufferID === t.bufferID && x.id === t.id);
+      if (!current) return;
+      const live = tabContent(current);
+      const dirty = live !== content || (current.eol ?? 'lf') !== (t.eol ?? 'lf');
+      setStatusError(null);
+      return {
+        current, dirty, path: String(reply.path ?? path),
+        baseline: { baseline: content, baselineEol: t.eol },
+        wysCache: current.mode === 'wysiwyg' ? live : current.wysCache,
+      };
+    } finally {
+      // Re-read watch events that raced the write after the caller
+      // installs the new baseline. External edits can share the burst.
+      for (const key of [t.id, path]) {
+        writing.delete(key);
+        if (deferredReloads.delete(key)) window.setTimeout(() => void maybeReloadFromDisk(key), 0);
+      }
+    }
+  };
+
   // saveTab writes one tab. 'needs_path' means the picker was opened
   // for an Untitled buffer and the write happens in pickerConfirm;
   // 'failed' means the status bar already says why. Callers that go on
@@ -988,24 +1036,12 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       setPicker({ mode: 'save', tabID: t.id, suggestedName: baseName(t.path), start: parentPath(t.path) });
       return 'needs_path';
     }
-    const content = applySaveCleanups(t);
-    const reply = await sendWithReply({ kind: 'write', path: t.path, content: toDisk(content, t.eol) });
-    if (reply.kind !== 'write_ok') {
-      // The BE also toasts; this is for the eyes already on the editor.
-      setStatusError(`save failed: ${String(reply.msg ?? reply.kind)}`);
-      return 'failed';
-    }
-    // Refresh baseline + clear dirty marker. The tab's path may
-    // have changed if write canonicalized it (filepath.Clean).
-    setTabs(tabs().map((x) => x.id === t.id ? { ...x, baseline: content, path: String(reply.path ?? x.path), wysCache: t.mode === 'wysiwyg' ? content : x.wysCache } : x));
-    setDirtyIDs((s) => {
-      if (!s.has(t.id)) return s;
-      const out = new Set(s);
-      out.delete(t.id);
-      return out;
-    });
-    wysHandles.get(t.id)?.markClean();
-    setStatusError(null);
+    const saved = await writeSnapshot(t, t.path);
+    if (!saved) return 'failed';
+    setTabs(tabs().map((x) => x.bufferID === t.bufferID
+      ? { ...x, ...saved.baseline, path: saved.path, wysCache: saved.wysCache } : x));
+    if (!saved.dirty) wysHandles.get(t.id)?.markClean();
+    markTabDirty(t.id, saved.dirty);
     return 'ok';
   };
 
@@ -1120,7 +1156,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     }
     const raw = String(reply.content ?? '');
     const eol = detectEol(raw);
-    setTabs(tabs().map((x) => x.id === tabID ? { ...x, eol, missing: false } : x));
+    setTabs(tabs().map((x) => x.id === tabID ? { ...x, eol, baselineEol: eol, missing: false } : x));
     applyReload(tabID, toBuffer(raw));
     setStatusError(null);
   };
@@ -1157,7 +1193,9 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     const targets = pendingCloseTargets();
     setPendingClose(null);
     if (!p) return;
-    for (const t of targets) {
+    for (const target of targets) {
+      const t = tabs().find((x) => x.bufferID === target.bufferID);
+      if (!t || t.id !== target.id) return;
       const r = await saveTab(t);
       if (r === 'needs_path') {
         // The picker is up for this buffer; the close is abandoned
@@ -1166,6 +1204,13 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         return;
       }
       if (r !== 'ok') return;
+    }
+    // An earlier tab (even one initially clean) can change while a
+    // later write is pending. Recheck the entire close scope.
+    if (dirtyTabs().some((t) => p.scope === 'window' ||
+      (p.scope === 'tab' ? t.id === p.tabID : p.ids.includes(t.id)))) {
+      setPendingClose(p);
+      return;
     }
     if (p.scope === 'window') send({ kind: 'close_window_confirmed' });
     else if (p.scope === 'tab') closeTab(p.tabID);
@@ -1227,17 +1272,28 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // about discarding an open tab's unsaved edits), so by the time we
   // are here the destructive part is settled.
   const saveAsTo = async (tabID: string, chosen: string) => {
-    const src = tabs().find((t) => t.id === tabID);
-    if (!src) return;
-    const content = tabContent(src);
-    const reply = await sendWithReply({ kind: 'write', path: chosen, content: toDisk(content, src.eol) });
-    if (reply.kind !== 'write_ok') {
-      setStatusError(`save failed: ${String(reply.msg ?? reply.kind)}`);
+    const source = tabs().find((t) => t.id === tabID);
+    if (!source) return;
+    const dest = tabs().find((t) => t.path === chosen && t.id !== tabID);
+    const destText = dest && tabContent(dest);
+    const saved = await writeSnapshot(source, chosen, true);
+    if (!saved) {
       saveAllQueue = [];
       return;
     }
-    setStatusError(null);
-    const newPath = String(reply.path ?? chosen);
+    const { current: src, path: newPath } = saved;
+    const duplicate = tabs().find((t) => t.path === newPath && t.id !== tabID);
+    if (duplicate && (duplicate.id === activeID() || duplicate.bufferID !== dest?.bufferID ||
+      duplicate.eol !== dest.eol || tabContent(duplicate) !== destText)) {
+      // The destination is already written. Preserve its live editor
+      // and compare subsequent edits against the new disk contents.
+      setTabs(tabs().map((x) => x.id === duplicate.id ? { ...x, ...saved.baseline } : x));
+      markTabDirty(duplicate.id, true);
+      setStatusError('Destination in use during Save As — file written, both tabs kept open');
+      saveAllQueue = [];
+      return;
+    }
+    if (!saved.dirty) wysHandles.get(src.id)?.markClean();
     // Save As is the one save that changes a tab's id, which makes it
     // the one save that legitimately re-seeds the editor (the
     // active-tab effect keys on id). So carry the LIVE state across the
@@ -1249,26 +1305,24 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     // Update the tab: new id (the path), new display name, fresh
     // baseline. If another tab already pointed at newPath, drop
     // it — converging on a single tab per path matches openInTab.
-    const dupeIdx = tabs().findIndex((t) => t.path === newPath && t.id !== src.id);
-    // Captured before the list is rewritten: after setTabs the dropped
-    // tab is gone and its id is unrecoverable.
-    const dropped = dupeIdx >= 0 ? tabs()[dupeIdx].id : undefined;
+    const dropped = duplicate?.id;
     const updated = tabs()
-      .filter((_, i) => i !== dupeIdx)
+      .filter((x) => x !== duplicate)
       .map((x) => x.id === src.id
         ? {
           ...x,
           id: newPath,
           path: newPath,
           displayName: baseName(newPath) || newPath,
-          baseline: content,
+          ...saved.baseline,
+          missing: false,
           state: liveState,
           // The write to the new path just succeeded, so whatever the
           // OLD path's mode said no longer applies.
           readOnlyFile: false,
           // The remounted TipTap seeds from wysCache; leaving the
           // pre-save cache would show older text than we just wrote.
-          wysCache: x.mode === 'wysiwyg' ? content : x.wysCache,
+          wysCache: saved.wysCache,
         }
         : x);
     // The wysiwyg handle map is keyed by tab id, so the rename orphans
@@ -1280,24 +1334,22 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       oldHandle.destroy();
       wysHandles.delete(src.id);
     }
-    setTabs(updated);
-    setActiveID(newPath);
-    // Watch the destination dir so the freshly-saved tab tracks
-    // external edits just like an opened file.
-    fileWatch.watch(parentPath(newPath));
-    noteRecent(newPath);
-    // Both ids go: the source tab is now clean under its new id, and a
-    // duplicate that was dropped above must not leave its marker behind
-    // for a tab that no longer exists.
     if (dropped) {
       wysHandles.get(dropped)?.destroy();
       wysHandles.delete(dropped);
     }
+    setTabs(updated);
+    if (isActive) setActiveID(newPath);
+    // Watch the destination dir so the freshly-saved tab tracks
+    // external edits just like an opened file.
+    fileWatch.watch(parentPath(newPath));
+    noteRecent(newPath);
+    // Transfer the live dirty marker across the rename.
     setDirtyIDs((s) => {
-      if (!s.has(src.id) && !(dropped && s.has(dropped))) return s;
       const out = new Set(s);
       out.delete(src.id);
       if (dropped) out.delete(dropped);
+      if (saved.dirty) out.add(newPath);
       return out;
     });
     // A Save All parked on this buffer carries on with the next one.
@@ -1495,6 +1547,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               : undefined,
           });
           const tab: Tab = {
+            bufferID: Symbol(),
             id,
             path: '',
             displayName: pt.display_name || `Untitled-${untitledCounter}`,
@@ -1711,7 +1764,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       }
       // Dirty marker: if the live MD differs from baseline, keep
       // dirty; else clear. Mirrors the CM dirtyListener's contract.
-      markTabDirty(t.id, md !== t.baseline);
+      markTabDirty(t.id, differsFromDisk(t, md));
     } else {
       // Source → wysiwyg. Use CM's live doc as the seed and stash
       // it in wysCache so the mount ref callback finds it. The
@@ -2651,7 +2704,15 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     // Re-find: the tab may have closed (or been re-keyed by one of our
     // own renames) during the async read.
     const cur = tabs().find((t) => t.id === tab.id);
-    if (!cur || cur.path !== path) return;
+    if (!cur || cur.path !== path || cur.bufferID !== tab.bufferID) return;
+    if (writing.has(path)) {
+      deferredReloads.add(path);
+      return;
+    }
+    if (cur.baseline !== tab.baseline || cur.baselineEol !== tab.baselineEol) {
+      void maybeReloadFromDisk(path);
+      return;
+    }
     // File vanished (an external rename, rm, checkout): keep the buffer
     // but say so, and route the next save through the picker rather
     // than recreating the path behind the user's back (saveTab).
@@ -2668,7 +2729,13 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     // Track the line endings on disk even when the text did not move:
     // the next save should match what is there now.
     const eol = detectEol(raw);
-    if (eol !== cur.eol) setTabs(tabs().map((x) => x.id === cur.id ? { ...x, eol } : x));
+    // A watch notification for our own write must leave a newer
+    // unsaved EOL selection intact.
+    if (eol !== (cur.baselineEol ?? 'lf')) {
+      const local = (cur.eol ?? 'lf') !== (cur.baselineEol ?? 'lf');
+      setTabs(tabs().map((x) => x.id === cur.id
+        ? { ...x, baselineEol: eol, eol: local ? x.eol : eol } : x));
+    }
     if (disk === cur.baseline) return; // no material change (incl. our own save)
     if (dirtyIDs().has(cur.id)) {
       setReloadPrompt({ tabID: cur.id, displayName: cur.displayName, diskContent: disk });
@@ -2746,7 +2813,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       ? { ...x, baseline: p.diskContent, ...(liveState ? { state: liveState } : {}) }
       : x));
     const t = tabs().find((x) => x.id === p.tabID);
-    if (t) markTabDirty(p.tabID, tabContent(t) !== p.diskContent);
+    if (t) markTabDirty(p.tabID, differsFromDisk(t, tabContent(t)));
   };
 
   // mountWysiwyg creates the TipTap handle for `tabID` against the
@@ -2787,15 +2854,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     const t = activeTab();
     if (!t) return;
     const text = u.state.doc.toString();
-    const isDirty = text !== t.baseline;
-    setDirtyIDs((s) => {
-      const has = s.has(t.id);
-      if (has === isDirty) return s;
-      const out = new Set(s);
-      if (isDirty) out.add(t.id);
-      else out.delete(t.id);
-      return out;
-    });
+    markTabDirty(t.id, differsFromDisk(t, text));
     // Checkpoint the live buffer on the coarse content cadence. Covers
     // both unsaved edits to a saved file and Untitled/wysiwyg buffers,
     // which pure typing (always docChanged) otherwise wouldn't persist
