@@ -1,3 +1,20 @@
+wash (0.25.0-1) unstable; urgency=medium
+
+  * Add a searchable References sidebar for files, assets and URLs in Agent.
+    Jump to mentions and open local Markdown links at their headings.
+  * Render TeX equations, add cascading Session menus and make the default
+    Codex context length configurable for new and resumed sessions.
+  * Recover interrupted path lookups and show independent results as they arrive.
+  * Preserve transcript history across large pasted images and concurrent
+    updates. Refuse to rewrite incomplete transcripts on resume.
+  * Keep edits made during Save, Save As, Revert and close operations.
+    Preserve the Markdown editor when replacing an open destination.
+  * Reject file transfers that would overwrite their own inputs. Protect
+    existing destinations on failure and honor cancellation before publishing
+    cross-device moves.
+
+ -- Michael <sirmick@gmail.com>  Mon, 14 Dec 2026 07:18:13 +0000
+
 wash (0.24.0-1) unstable; urgency=medium
 
   * Agent links open text in Edit at the requested line and reveal other

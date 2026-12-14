@@ -1,5 +1,5 @@
 Name:           wash
-Version:        0.24.0
+Version:        0.25.0
 Release:        1%{?dist}
 Summary:        Lightweight remote-admin desktop environment
 
@@ -205,6 +205,12 @@ fi
 exit 0
 
 %changelog
+* Mon Dec 14 2026 sirmick <sirmick@gmail.com> - 0.25.0-1
+- Add Agent References, Markdown heading links, TeX and cascading menus.
+- Configure Codex context length and recover interrupted path lookups.
+- Preserve Agent history on resume and edits during saves and reloads.
+- Protect file replacements and respect cross-device move cancellation.
+
 * Sat Dec 12 2026 sirmick <sirmick@gmail.com> - 0.24.0-1
 - Open Agent links in Edit or Files across the allowed filesystem.
 - Fix stale selections, singleton startup races and SFTP mount recovery.
