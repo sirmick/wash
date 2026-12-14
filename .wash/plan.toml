@@ -1,15 +1,15 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 29
+revision = 31
 
 [[node]]
   id = "R1"
   title = "Wash Reliability · protect user data and recover after disconnects"
   template = "milestone"
   body = "Reproduce six defects against 17e88f28, implement in isolated worktrees on devel, review exact commits, integrate and test without disturbing installed Wash."
-  state = "active"
-  revision = 5
+  state = "done"
+  revision = 31
 
 [[node]]
   id = "editor"
@@ -54,5 +54,5 @@ revision = 29
   parent = "R1"
   needs = ["files", "editor", "history", "links"]
   body = "Record integrated gates and independent review on devel in docs/WASH_RELIABILITY.md."
-  state = "active"
-  revision = 29
+  state = "done"
+  revision = 30
