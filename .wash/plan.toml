@@ -1,0 +1,58 @@
+# wash-plan: written by Wash as the plan changes.
+# Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
+
+revision = 29
+
+[[node]]
+  id = "R1"
+  title = "Wash Reliability · protect user data and recover after disconnects"
+  template = "milestone"
+  body = "Reproduce six defects against 17e88f28, implement in isolated worktrees on devel, review exact commits, integrate and test without disturbing installed Wash."
+  state = "active"
+  revision = 5
+
+[[node]]
+  id = "editor"
+  title = "Editor · preserve edits during in-flight saves"
+  template = "package"
+  parent = "R1"
+  body = "Save an exact buffer revision. Keep later edits dirty including close flows. Reproduce in Chromium. Accepted commits fb1d282d, f728d11a."
+  state = "done"
+  revision = 29
+
+[[node]]
+  id = "files"
+  title = "Files · safe replacement, ancestor checks and cross-device cancellation"
+  template = "package"
+  parent = "R1"
+  body = "Protect both sides on failed replacements, reject nested sources and destinations, make cancellation effective before source deletion. Regression tests on disposable files. Accepted commits 0786a882, 5e0331c6, 0a2adf48."
+  state = "done"
+  revision = 29
+
+[[node]]
+  id = "history"
+  title = "Agent · preserve complete transcripts on resume"
+  template = "package"
+  parent = "R1"
+  body = "Handle large accepted attachments, fail safely on partial reads and cover resume with a regression test. Accepted commits 9b014ebf, fcc72042."
+  state = "done"
+  revision = 29
+
+[[node]]
+  id = "links"
+  title = "Agent · recover lost lookups and render partial References"
+  template = "package"
+  parent = "R1"
+  body = "Bound request lifetime, retry on reconnect, keep independent results usable during a lost lookup. Accepted commits 93ce0e06, 14608980."
+  state = "done"
+  revision = 29
+
+[[node]]
+  id = "verify"
+  title = "Integrated regression tests and swarm retrospective"
+  template = "step"
+  parent = "R1"
+  needs = ["files", "editor", "history", "links"]
+  body = "Record integrated gates and independent review on devel in docs/WASH_RELIABILITY.md."
+  state = "active"
+  revision = 29

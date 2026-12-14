@@ -537,13 +537,9 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     return tabs().find((t) => t.id === id);
   };
 
-  // wysiwygTabIDs is the stable id list for the per-tab TipTap
-  // mount divs. Memoized with a length+content equality check so a
-  // setTabs that only changes a tab's content (baseline, wysCache,
-  // state) doesn't bust the For — which would destroy the mounted
-  // contentEditable and orphan the editor instance. The list only
-  // changes when a wysiwyg tab is added/removed/reordered or its
-  // mode flips.
+  // Keep each TipTap host mounted across content updates. The For
+  // tracks paths, and its keyed Show also tracks buffer identity so
+  // Save As over an open destination replaces that path's old host.
   const wysiwygTabIDs = createMemo(
     () => tabs().filter((t) => t.mode === 'wysiwyg').map((t) => t.id),
     [],
@@ -1149,7 +1145,15 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   const doRevert = async (tabID: string) => {
     const t = tabs().find((x) => x.id === tabID);
     if (!t || !t.path) return;
+    const content = tabContent(t);
     const reply = await sendWithReply({ kind: 'read', path: t.path });
+    const current = tabs().find((x) => x.id === tabID);
+    if (!current || current.bufferID !== t.bufferID || current.path !== t.path) return;
+    if (writing.has(tabID) || current.baseline !== t.baseline || current.baselineEol !== t.baselineEol ||
+      current.eol !== t.eol || tabContent(current) !== content) {
+      setStatusError(`Revert cancelled — ${current.displayName} changed during the read`);
+      return;
+    }
     if (reply.kind !== 'read_ok' || blockedOf(reply)) {
       setStatusError(`cannot revert ${t.displayName}: ${String(reply.msg ?? reply.kind)}`);
       return;
@@ -1352,6 +1356,10 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       if (saved.dirty) out.add(newPath);
       return out;
     });
+    // A change between the write and its reply may have arrived before
+    // the destination was watched or associated with this tab. Compare
+    // against the saved baseline just as for a normal watch notification.
+    if (newPath !== src.path) void maybeReloadFromDisk(newPath);
     // A Save All parked on this buffer carries on with the next one.
     resumeSaveAll();
   };
@@ -4022,17 +4030,19 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
             />
             <For each={wysiwygTabIDs()}>
               {(id) => (
-                <div
-                  ref={(el) => mountWysiwyg(id, el)}
-                  data-testid={`edit-wf-host-${id}`}
-                  data-tab-id={id}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: activeID() === id ? 'block' : 'none',
-                    overflow: 'hidden',
-                  }}
-                />
+                <Show keyed when={tabs().find((t) => t.id === id)?.bufferID}>
+                  <div
+                    ref={(el) => mountWysiwyg(id, el)}
+                    data-testid={`edit-wf-host-${id}`}
+                    data-tab-id={id}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: activeID() === id ? 'block' : 'none',
+                      overflow: 'hidden',
+                    }}
+                  />
+                </Show>
               )}
             </For>
             <Show when={wysFindOpen() && activeTab()?.mode === 'wysiwyg'}>

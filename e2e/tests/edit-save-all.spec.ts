@@ -44,6 +44,27 @@ async function openAndType(page: Page, router: Router, editor: ReturnType<Page['
 const fileTabs = (editor: ReturnType<Page['locator']>) =>
   editor.locator('[data-testid="edit-tabs"] [data-testid^="edit-tab-"]:not([data-testid^="edit-tab-close-"])');
 
+// Hold one real reply at the app boundary. The disk operation has finished,
+// but the editor can still receive keystrokes and watch events.
+async function holdReply(editor: import('@playwright/test').Locator, kind: string, path: string) {
+  const gate = await editor.evaluateHandle((host, match) => {
+    let held: CustomEvent | undefined;
+    const intercept = (event: Event) => {
+      const { detail } = event as CustomEvent;
+      if (detail.kind !== match.kind || detail.path !== match.path) return;
+      event.stopImmediatePropagation();
+      host.removeEventListener('wash:msg', intercept, true);
+      held = new CustomEvent('wash:msg', { detail });
+    };
+    host.addEventListener('wash:msg', intercept, true);
+    return { ready: () => !!held, release: () => host.dispatchEvent(held!) };
+  }, { kind, path });
+  return {
+    wait: () => expect.poll(() => gate.evaluate((g) => g.ready())).toBe(true),
+    release: () => gate.evaluate((g) => g.release()),
+  };
+}
+
 test.describe('wash-edit Save All / Close All / Close Others / Revert', () => {
   test.use({ routerOpts: { fmRoot: true, fmSeed: seed } });
   test.setTimeout(40_000);
@@ -138,6 +159,65 @@ test.describe('wash-edit Save All / Close All / Close Others / Revert', () => {
     await expect(c).toHaveAttribute('data-dirty', 'true');
     expect(readFileSync(join(router.fmRoot, 'a.txt'), 'utf8')).toBe('alpha\n+a');
     expect(readFileSync(join(router.fmRoot, 'c.txt'), 'utf8')).toBe('charlie\n');
+  });
+
+  test('Close All rechecks a formerly clean tab during the second save', async ({ page, router }) => {
+    const editor = await openEditor(page, router);
+    await openAndType(page, router, editor, 'a.txt', 'one');
+    await openAndType(page, router, editor, 'b.txt', 'two');
+    await editor.locator('[data-testid="edit-entry-c.txt"]').dblclick();
+    const cm = editor.locator('.cm-content');
+    await expect(cm).toContainText('charlie');
+    const gate = await holdReply(editor, 'write_ok', join(router.fmRoot, 'b.txt'));
+    await editor.locator('[data-testid="edit-menubar-file"]').click();
+    await page.locator('[data-testid="edit-menu-close-all"]').click();
+    await page.locator('[data-testid="edit-close-save"]').click();
+    await gate.wait();
+    await cm.click();
+    await page.keyboard.type('late');
+    await gate.release();
+    await expect(page.locator('[data-testid="edit-close-dialog-item"]')).toHaveText(['c.txt']);
+    await page.locator('[data-testid="edit-close-cancel"]').click();
+    await expect(cm).toContainText('late');
+    expect(readFileSync(join(router.fmRoot, 'c.txt'), 'utf8')).toBe('charlie\n');
+  });
+
+  test('Revert preserves edits made while the read is pending', async ({ page, router }) => {
+    const editor = await openEditor(page, router);
+    const tab = await openAndType(page, router, editor, 'a.txt', 'before');
+    const gate = await holdReply(editor, 'read_ok', join(router.fmRoot, 'a.txt'));
+    await editor.locator('[data-testid="edit-menubar-file"]').click();
+    await page.locator('[data-testid="edit-menu-revert"]').click();
+    await page.locator('[data-testid="edit-revert-confirm"]').click();
+    await gate.wait();
+    const cm = editor.locator('.cm-content');
+    await cm.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('after');
+    await gate.release();
+    await expect(cm).toContainText('beforeafter', { timeout: 3000 });
+    await expect(tab).toHaveAttribute('data-dirty', 'true');
+    await expect(editor.locator('[data-testid="edit-status-error"]')).toContainText('Revert');
+  });
+
+  test('Save As reconciles a destination changed before write_ok', async ({ page, router }) => {
+    const editor = await openEditor(page, router);
+    await openAndType(page, router, editor, 'a.txt', 'first');
+    const path = join(router.fmRoot, 'new.txt');
+    const gate = await holdReply(editor, 'write_ok', path);
+    await editor.press('Control+Shift+s');
+    const picker = page.locator('[data-testid="edit-picker"]');
+    await picker.locator('[data-testid="fp-save-name"]').fill('new.txt');
+    await picker.locator('[data-testid="fp-confirm"]').click();
+    await gate.wait();
+    expect(readFileSync(path, 'utf8')).toBe('alpha\nfirst');
+    writeFileSync(path, 'external change');
+    // Let the directory notification pass while no tab has the new path.
+    writeFileSync(join(router.fmRoot, 'sentinel.txt'), '');
+    await expect(editor.locator('[data-testid="edit-entry-sentinel.txt"]')).toBeVisible();
+    await gate.release();
+    await expect(editor.locator('.cm-content')).toContainText('external change', { timeout: 3000 });
+    await expect(editor.locator('[data-testid="edit-reload-dialog"]')).toHaveCount(0);
   });
 
   test('Revert asks when dirty, then reloads the disk version', async ({ page, router }) => {
