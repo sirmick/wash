@@ -371,6 +371,13 @@ func ValidateNamedPaths(op Op, paths []string, dest string, names []string) erro
 	plan := Job{Dest: filepath.Clean(dest), Names: names}
 	outputs := make(map[string]bool, len(paths))
 	for i, src := range paths {
+		// The worker opens the original spelling. Cleaning alias/../file
+		// before resolving alias can validate a different input entirely.
+		for _, component := range strings.Split(src, string(filepath.Separator)) {
+			if component == ".." {
+				return fmt.Errorf("cannot %s %s: unexpected parent component", opWord(op), src)
+			}
+		}
 		dst := plan.dstFor(i, src)
 		if filepath.Dir(dst) != plan.Dest || dst == plan.Dest {
 			return fmt.Errorf("invalid destination for %s", src)
@@ -815,7 +822,11 @@ func (m *Manager) copyOne(job *Job, src, dst string, sticky *stickyConflict) err
 		// Clean copy — no conflict.
 		return m.copyTree(job, src, dst)
 	}
-	switch action := decideConflict(m, job, src, srcInfo, dst, dstInfo, sticky); action {
+	action, err := confirmedConflict(m, job, src, srcInfo, dst, dstInfo, sticky)
+	if err != nil {
+		return err
+	}
+	switch action {
 	case ConflictCancel:
 		job.Cancel()
 		return errTransferCancelled
@@ -852,7 +863,11 @@ func (m *Manager) moveOne(job *Job, src, dst string, sticky *stickyConflict) err
 		}
 		return m.renameOrFallback(job, src, dst, false)
 	}
-	switch action := decideConflict(m, job, src, srcInfo, dst, dstInfo, sticky); action {
+	action, err := confirmedConflict(m, job, src, srcInfo, dst, dstInfo, sticky)
+	if err != nil {
+		return err
+	}
+	switch action {
 	case ConflictCancel:
 		job.Cancel()
 		return errTransferCancelled
@@ -1001,6 +1016,32 @@ func (m *Manager) mergeMoveChildren(job *Job, srcDir, dstDir string, sticky *sti
 		}
 	}
 	return nil
+}
+
+// A prompt can stay open indefinitely. Never apply the user's answer to
+// different entries if either path changed beneath the dialog.
+func confirmedConflict(m *Manager, job *Job, src string, srcInfo os.FileInfo, dst string, dstInfo os.FileInfo, sticky *stickyConflict) (ConflictAction, error) {
+	action := decideConflict(m, job, src, srcInfo, dst, dstInfo, sticky)
+	if action == ConflictCancel || action == ConflictSkip {
+		return action, nil
+	}
+	for _, entry := range []struct {
+		path string
+		seen os.FileInfo
+	}{{src, srcInfo}, {dst, dstInfo}} {
+		now, err := os.Lstat(entry.path)
+		if err != nil {
+			return "", err
+		}
+		if !os.SameFile(now, entry.seen) {
+			return "", fmt.Errorf("%s changed while resolving the conflict", entry.path)
+		}
+	}
+	// rename(2) of two links to one inode silently does nothing.
+	if action == ConflictReplace && job.Op == OpMove && os.SameFile(srcInfo, dstInfo) {
+		return "", fmt.Errorf("%s and %s refer to the same file", src, dst)
+	}
+	return action, nil
 }
 
 // decideConflict picks an action for a (src, dst) collision,

@@ -221,3 +221,59 @@ func TestRecheckQueuedDestination(t *testing.T) {
 	}
 	assertFile(t, filepath.Join(src, "keep"), "data")
 }
+
+func TestRejectUncleanSourceThroughAlias(t *testing.T) {
+	root := t.TempDir()
+	docs := filepath.Join(root, "docs")
+	mustMkdir(t, filepath.Join(docs, "sub"))
+	mustWrite(t, filepath.Join(docs, "docs"), "keep")
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(filepath.Join(docs, "sub"), alias); err != nil {
+		t.Fatal(err)
+	}
+	rejects(t, OpCopy, []string{alias + "/../docs"}, root, "parent component")
+}
+
+func TestReplaceRechecksAfterPrompt(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "docs", "docs")
+	mustMkdir(t, src)
+	mustWrite(t, filepath.Join(src, "keep"), "source")
+	safe := t.TempDir()
+	mustMkdir(t, filepath.Join(safe, "docs"))
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(safe, alias); err != nil {
+		t.Fatal(err)
+	}
+	c := &collector{}
+	m := New(WithOnUpdate(c.onUpdate), WithOnConflict(func(ConflictInfo) ConflictAction {
+		if err := os.Remove(alias); err != nil {
+			t.Error(err)
+			return ConflictCancel
+		}
+		if err := os.Symlink(root, alias); err != nil {
+			t.Error(err)
+			return ConflictCancel
+		}
+		return ConflictReplace
+	}))
+	defer m.Close()
+	id := mustEnqueue(t, m, OpCopy, []string{src}, alias)
+	if st, msg := waitForStatus(t, c, id, 3*time.Second); st != StatusFailed {
+		t.Fatalf("expected refusal, got %s %s", st, msg)
+	}
+	assertFile(t, filepath.Join(src, "keep"), "source")
+}
+
+func TestMoveReplaceHardLinks(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "file")
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "file")
+	mustWrite(t, src, "data")
+	if err := os.Link(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	runReplace(t, OpMove, src, dir, 0, StatusFailed)
+	assertFile(t, src, "data")
+	assertFile(t, dst, "data")
+}
