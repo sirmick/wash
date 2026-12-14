@@ -115,6 +115,29 @@ test.describe('wash-edit wysiwyg', () => {
     expect(readFileSync(path, 'utf8')).toContain('SECOND');
   });
 
+  test('Save As over an open Markdown tab leaves an editable rich document', async ({ page, router }) => {
+    const editor = await openEditor(page, router);
+    await editor.locator('[data-testid="edit-entry-copy.md"]').dblclick();
+    const body = editor.locator('[data-testid="edit-wf-body"]:visible');
+    await expect(body).toContainText('old');
+    await editor.locator('[data-testid="edit-entry-notes.md"]').dblclick();
+    await expect(body).toContainText('Notes');
+    await editor.press('Control+Shift+s');
+    const picker = page.locator('[data-testid="edit-picker"]');
+    await picker.locator('[data-testid="fp-save-name"]').fill('copy.md');
+    await picker.locator('[data-testid="fp-confirm"]').click();
+    await page.locator('[data-testid="fp-replace-confirm"]').click();
+    const path = join(router.fmRoot, 'copy.md');
+    await expect(editor.locator(`[data-testid="edit-tab-${path}"]`)).toHaveAttribute('data-active', 'true');
+    await expect(body).toContainText('Notes', { timeout: 3000 });
+    await body.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('continued');
+    await page.keyboard.press('Control+s');
+    await expect.poll(() => readFileSync(path, 'utf8')).toContain('continued');
+    expect(readFileSync(path, 'utf8')).toContain('# Notes');
+  });
+
   test('View → Source toggles to CodeMirror', async ({ page, router }) => {
     const editor = await openEditor(page, router);
     await editor.locator('[data-testid="edit-entry-notes.md"]').dblclick();
