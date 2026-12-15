@@ -69,7 +69,8 @@ test.describe('the Agent window and its editor', () => {
     });
     await prompt(win, 'mentionjournal');
     await expect(win).toHaveAttribute('data-probe-dropped', 'yes');
-    await win.getByTestId('ai-references-toggle').click();
+    await win.getByTestId('ai-menubar-file').click();
+    await page.getByTestId('ai-menu-references').click();
     await win.evaluate(el => el.dispatchEvent(new CustomEvent('wash:reconnected')));
     await expect(win.getByRole('link', { name: 'listening journal' })).toBeVisible({ timeout: 3000 });
     await expect(win.getByRole('complementary', { name: 'References' }).getByText('analysis/README.md')).toBeVisible();
@@ -87,7 +88,8 @@ test.describe('the Agent window and its editor', () => {
     await page.keyboard.press('Control+Home');
     await expect(cursor).toHaveText(/Ln 1, Col 1/);
     await raise(win);
-    await win.getByTestId('ai-references-toggle').click();
+    await win.getByTestId('ai-menubar-file').click();
+    await page.getByTestId('ai-menu-references').click();
     const pane = win.getByRole('complementary', { name: 'References' });
     await pane.getByText('analysis/README.md', { exact: true }).click();
     await expect(cursor).toHaveText(/Ln 3, Col 1/);

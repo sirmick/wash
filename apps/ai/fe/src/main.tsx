@@ -698,10 +698,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       // The Editor icon IS this window's editor — the one the transcript's
       // file links open in (apps/ai/be/editor.go) — so there is one editor
       // per Agent window however it is reached.
-      trailing={<>
-        <Button size="sm" onClick={toggleRefs} aria-pressed={showRefs()} disabled={!sessionKey()} data-testid="ai-references-toggle">
-          {showRefs() ? '✓ References' : 'References'}
-        </Button>
+      trailing={
         <PlacesBar
           self={PLACES_AGENT}
           view={places()}
@@ -710,7 +707,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           describe={() => row()?.cwd}
           menuBar
         />
-      </>}
+      }
       menus={[
         {
           id: 'file',
@@ -720,6 +717,8 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               <MenuItem label="Save transcript…" trailing={<kbd style={kbdStyle}>Ctrl+S</kbd>}
                 disabled={events().length === 0}
                 onClick={() => { close(); setSaving(true); }} data-testid="ai-menu-save" />
+              <MenuItem label={showRefs() ? 'Hide references' : 'Show references'} disabled={!sessionKey()}
+                onClick={() => { close(); toggleRefs(); }} data-testid="ai-menu-references" />
               <MenuSeparator />
               <MenuItem label="Detach" disabled={!sessionKey()}
                 onClick={() => { close(); sendLocal({ kind: 'detach' }); }} data-testid="ai-menu-detach" />

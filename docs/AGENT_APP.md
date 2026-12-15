@@ -109,11 +109,11 @@ One tab for the machine's agent configuration
   thinking collapsed with a live count, file paths as links that open in
   **this window's own editor** at the line. Local Markdown links such as
   `README.md#first-live-psk31` open at the matching heading when available.
-- **References** opens a resizable sidebar shared with the workspace. Search
-  the conversation and tool-touched files, or select Tool activity or All
-  to include tool output. Expand a reference's count to jump to a mention,
-  copy or insert a path, or reveal a file in Files. This view is rebuilt
-  from the transcript and shares its host-side path checks.
+- **File → Show references** opens a resizable sidebar shared with the
+  workspace. Search the conversation and tool-touched files, or select
+  Tool activity or All to include tool output. Expand a reference's count
+  to jump to a mention, copy or insert a path, or reveal a file in Files.
+  This view is rebuilt from the transcript and shares its host-side path checks.
 - Composer: slash commands, Attach… (sent as `resource_link`), pasted
   images, drafts sent from other apps (`agent_draft`; wash-edit's "send
   selection to agent").
@@ -125,8 +125,9 @@ One tab for the machine's agent configuration
   [PLACES.md](PLACES.md)), and every setting the adapter exposes (model,
   effort, …) in cascading submenus. Hover or press Right to open a
   submenu. Escape returns to its parent. Long lists have a filter.
-- File menu: Save transcript, Detach (window closes, session keeps running),
-  Terminate. Closing the window asks which.
+- The File menu offers Save transcript, Show or Hide references,
+  Detach, and Terminate. Closing the window asks whether to detach
+  and keep the session running or terminate it.
 - Extra folders: the Running row's "Also allow a folder…" widens `fs/*`
   and terminal confinement to another root; removable from the session.
 
