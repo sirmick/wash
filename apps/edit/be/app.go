@@ -118,6 +118,7 @@ func init() {
 				".sh", ".bash", ".zsh", ".fish", ".html", ".css", ".scss",
 				".xml", ".yaml", ".yml", ".toml", ".ini", ".conf", ".env",
 				".sql", ".lua", ".pl", ".php", ".swift", ".gitignore",
+				".diff", ".patch",
 			},
 		},
 		Assets:  sub,
