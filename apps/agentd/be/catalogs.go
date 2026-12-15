@@ -123,6 +123,9 @@ func validateCatalog(pol agentpolicy.Policy, c Catalog) error {
 		if err := knownProvider(s.Provider); err != nil {
 			return fmt.Errorf("slot %s: %w", id, err)
 		}
+		if len(s.LaunchOptions) > 0 {
+			return fmt.Errorf("slot %s: select launch options per agent", id)
+		}
 		if s.Approval != "" || s.Capability != "" || s.Subagents != "" || len(s.Configs) > 0 {
 			return fmt.Errorf("slot %s: a slot is a model only; approval, capability, subagents and configs are a member's", id)
 		}
@@ -298,7 +301,13 @@ func startProfile(pol agentpolicy.Policy, req agentproto.AgentStart) (swarm.Agen
 	// records, and Restart replays it. A start that fell back to the default
 	// must remember what it actually ran, or restarting it later would
 	// resolve against whatever the default has since become.
-	return p, sessionLaunch{connection: p.Connection, catalog: catalog, model: model}, nil
+	launch := sessionLaunch{connection: p.Connection, catalog: catalog, model: model}
+	selection, err := selectLaunch(p.Provider, p.Connection, p.Model, req.LaunchOptions)
+	if err != nil {
+		return p, sessionLaunch{}, err
+	}
+	launch.selection = selection
+	return p, launch, nil
 }
 
 // catalogFromSpec is a catalog as the Setup tab writes it, in the shape
@@ -568,6 +577,9 @@ func startSession(req agentproto.AgentStart, svcConn *sdk.Conn) (*hosted, error)
 		}
 		return res.ConfigOptions, e
 	})
+	if err == nil {
+		err = h.verifyLaunch()
+	}
 	if err != nil {
 		h.retire()
 		return nil, fmt.Errorf("%s: %w", p.Provider, err)

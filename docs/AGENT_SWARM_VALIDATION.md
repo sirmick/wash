@@ -419,3 +419,19 @@ Also removed, with nothing on disk depending on them: the terminal-tier roster a
 store-open defaults for profiles and member limits; the spawn guard for members reserved without
 launch settings; history repair from transcript headers; unused hook fields on
 `agentpolicy.Request`. Not live-verified against the running Redoubt workspace.
+
+## Adapter launch options and interrupted inbox delivery (2026-12-15)
+
+Commits `6349fad1` and `7a05691a` cover two independent paths. An ACP
+refusal or AIR v1 terminal failure pauses delivery even when the adapter
+returns `end_turn`. Inspect the uncertain batch before resuming. Launch
+options are resolved per participant and restored from session history or
+the transcript header. See [adapter launch options](AGENT_APP.md#adapter-launch-options).
+
+Local verification passed `make unit-test test-race` and the multicall
+Playwright suite (791 passed, 18 skipped). Tests cover an interrupted
+coordinator, queued mail after resume, independent worker choices, history
+fallback and a second adapter with multiple values. A prompt-free check
+with codex-acp 2.15.0 selected the requested model. ACP did not confirm
+the server's access program. If a future adapter reports that information,
+compare it with the requested option before labeling the program active.

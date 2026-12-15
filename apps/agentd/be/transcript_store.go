@@ -63,11 +63,12 @@ type transcriptMeta struct {
 	Agent     string `json:"agent,omitempty"`
 	// Connection, Catalog and Model are the launchRecord: written once, in
 	// the head, where a resume finds them however long the transcript grew.
-	Connection string `json:"connection,omitempty"`
-	Catalog    string `json:"catalog,omitempty"`
-	Model      string `json:"model,omitempty"`
-	Cwd        string `json:"cwd,omitempty"`
-	StartedMS  int64  `json:"started_ms"`
+	Connection string                      `json:"connection,omitempty"`
+	Catalog    string                      `json:"catalog,omitempty"`
+	Model      string                      `json:"model,omitempty"`
+	Selection  *agentproto.LaunchSelection `json:"selection,omitempty"`
+	Cwd        string                      `json:"cwd,omitempty"`
+	StartedMS  int64                       `json:"started_ms"`
 }
 
 const (
@@ -186,7 +187,7 @@ func bindTranscript(key, sessionID string, launch launchRecord, cwd string, now 
 	}
 	line, err := json.Marshal(transcriptMeta{
 		Kind: metaKind, Version: transcriptVer, SessionID: sessionID,
-		Agent: launch.Agent, Connection: launch.Connection, Catalog: launch.Catalog, Model: launch.Model,
+		Agent: launch.Agent, Connection: launch.Connection, Catalog: launch.Catalog, Model: launch.Model, Selection: launch.Selection,
 		Cwd: cwd, StartedMS: now.UnixMilli(),
 	})
 	if err != nil {
@@ -605,6 +606,9 @@ func rewriteTranscript(sessionID string, launch launchRecord, cwd string, events
 		// The header is the launch record a later resume reads back: what
 		// this resume does not know (a resume knows its connection but not
 		// always its catalog) stays as it was.
+		if launch.Selection == nil {
+			launch.Selection = old.Selection
+		}
 		for _, f := range []struct {
 			to   *string
 			orig string
@@ -617,7 +621,7 @@ func rewriteTranscript(sessionID string, launch launchRecord, cwd string, events
 	w := bufio.NewWriter(tmp)
 	meta, _ := json.Marshal(transcriptMeta{
 		Kind: metaKind, Version: transcriptVer, SessionID: sessionID,
-		Agent: launch.Agent, Connection: launch.Connection, Catalog: launch.Catalog, Model: launch.Model,
+		Agent: launch.Agent, Connection: launch.Connection, Catalog: launch.Catalog, Model: launch.Model, Selection: launch.Selection,
 		Cwd: cwd, StartedMS: startedMS,
 	})
 	w.Write(meta)
@@ -765,6 +769,7 @@ func readSessionMeta(path string) (agentproto.SessionMeta, bool) {
 		if err := json.Unmarshal(head.Bytes(), &m); err == nil && m.Kind == metaKind {
 			out.SessionID = m.SessionID
 			out.Agent = m.Agent
+			out.Selection = m.Selection
 			out.Connection, out.Catalog, out.LaunchModel = m.Connection, m.Catalog, m.Model
 			out.Cwd = m.Cwd
 			out.Dir = dirLabel(m.Cwd)

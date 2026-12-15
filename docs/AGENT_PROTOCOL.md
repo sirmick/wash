@@ -184,6 +184,7 @@ Adapter is one way to reach an agent over ACP, as the launcher shows it: whether
 
 | Field | Type | |
 |---|---|---|
+| `launch_options?` | `LaunchOption[]` |  |
 | `id` | `string` | ID is what the launcher and the roster call this agent. |
 | `name` | `string` | Name is what a human reads. |
 | `note?` | `string` | Note explains a greyed row: why this one cannot be used here. |
@@ -293,6 +294,7 @@ AgentProfile describes launch settings and an optional enforced capability profi
 
 | Field | Type | |
 |---|---|---|
+| `launch_options?` | `Record<string, string>` |  |
 | `capability?` | `string` |  |
 | `approval?` | `string` | Approval "auto" launches the member with host auto-approval on; "" and "ask" leave every unmatched tool call to the human. |
 | `provider` | `string` |  |
@@ -461,6 +463,7 @@ AgentStart starts a session.
 
 | Field | Type | |
 |---|---|---|
+| `launch_options?` | `Record<string, string>` | LaunchOptions selects advertised adapter settings before startup. |
 | `catalog?` | `string` | Catalog and Model choose the settings (catalogs.go): Model is a slot of a curated catalog (frontier, coding, small; frontier when empty) or a model id the catalog's adapter offers (empty is its default on an auto catalog). Agent alone, with no catalog, is how `wash ai --agent` starts: that adapter on its defaults. |
 | `model?` | `string` |  |
 | `agent?` | `string` |  |
@@ -777,6 +780,18 @@ KeyView is a key as the launcher shows it.
 | `hint?` | `string` | Hint is the stored key's last four characters. |
 | `testable?` | `boolean` |  |
 
+#### LaunchOption
+
+LaunchOption describes a choice made before the adapter process starts.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `name` | `string` |  |
+| `connection?` | `string` |  |
+| `models?` | `string[]` |  |
+| `values` | `ConfigValue[] \| null` |  |
+
 #### LaunchPrefs
 
 LaunchPrefs is the remembered default for a launch: the catalog and model "start an agent" means, and the two permission settings it starts with — the adapter's own approval preset and wash's auto-approval.
@@ -788,6 +803,15 @@ LaunchPrefs is the remembered default for a launch: the catalog and model "start
 | `model?` | `string` |  |
 | `mode?` | `Record<string, string>` | Mode is the adapter's session mode to start in, by adapter id: the names are the adapter's own ("acceptEdits" on Claude Code, "read-only" on Codex), so one remembered value cannot serve two adapters. |
 | `yolo?` | `boolean` | Yolo starts every session with host-side auto-approval on. |
+
+#### LaunchSelection
+
+LaunchSelection preserves the resolved model even when a catalog slot changes.
+
+| Field | Type | |
+|---|---|---|
+| `model` | `string` |  |
+| `values` | `Record<string, string> \| null` |  |
 
 #### ManagerState
 
@@ -1162,6 +1186,7 @@ Session is one remembered agent session.
 
 | Field | Type | |
 |---|---|---|
+| `selection?` | `LaunchSelection` |  |
 | `session_id` | `string` |  |
 | `agent` | `string` |  |
 | `connection?` | `string` | Connection is what a resume must launch through again; Catalog and Model are what the launcher defaults to next time (launchRecord). |
@@ -1198,6 +1223,7 @@ SessionMeta is what the history panel lists.
 
 | Field | Type | |
 |---|---|---|
+| `selection?` | `LaunchSelection` |  |
 | `session_id` | `string` |  |
 | `agent?` | `string` |  |
 | `connection?` | `string` |  |

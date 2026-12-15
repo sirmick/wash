@@ -30,7 +30,8 @@ func decodeWorkspace(raw json.RawMessage, out any) error {
 }
 
 type memberSpec struct {
-	Capability string `json:"capability,omitempty"`
+	LaunchOptions map[string]string `json:"launch_options,omitempty"`
+	Capability    string            `json:"capability,omitempty"`
 	// Enforcement "unverified" launches a reviewer on an adapter version
 	// Wash has not verified, recorded as such.
 	Enforcement string `json:"enforcement,omitempty"`
@@ -377,6 +378,10 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 			// the call names another.
 			if err := s.Mutate(h.sessionID, true, func(w *swarm.Workspace, lead *swarm.Member) error {
 				lead.LaunchSettings = &swarm.AgentProfile{Provider: h.agent, Connection: h.connection}
+				if h.selection != nil {
+					lead.LaunchSettings.Model = h.selection.Model
+					lead.LaunchSettings.LaunchOptions = maps.Clone(h.selection.Values)
+				}
 				lead.Catalog, lead.Model = h.catalog, h.model
 				w.Catalog = h.catalog
 				if w.Catalog == "" {
@@ -463,7 +468,13 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 					}
 					// Catalog edits affect future launches; explicit launch overrides must still match.
 					old := prior.LaunchSettings
-					if spec.Capability != "" && old.Capability != spec.Capability || spec.Enforcement != "" && old.Enforcement != spec.Enforcement || spec.Approval != "" && old.Approval != spec.Approval || spec.Provider != "" && old.Provider != spec.Provider || spec.Effort != "" && old.Effort != spec.Effort || spec.Subagents != "" && old.Subagents != spec.Subagents {
+					if spec.LaunchOptions != nil && !maps.Equal(spec.LaunchOptions, old.LaunchOptions) ||
+						spec.Capability != "" && old.Capability != spec.Capability ||
+						spec.Enforcement != "" && old.Enforcement != spec.Enforcement ||
+						spec.Approval != "" && old.Approval != spec.Approval ||
+						spec.Provider != "" && old.Provider != spec.Provider ||
+						spec.Effort != "" && old.Effort != spec.Effort ||
+						spec.Subagents != "" && old.Subagents != spec.Subagents {
 						return fmt.Errorf("member %s already exists with different launch settings; end and replace explicitly", key)
 					}
 					for id, val := range spec.Configs {
@@ -507,7 +518,7 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 				if w.Phase == "closing" && spec.HandoffFrom == "" && spec.HandoffFile == "" {
 					return fmt.Errorf("member %s: the workspace is closing; new members launch only as replacements (handoff_from or handoff_file), or set phase:\"\" to fan out again", key)
 				}
-				explicit := swarm.AgentProfile{Capability: spec.Capability, Enforcement: spec.Enforcement, Approval: spec.Approval, Provider: spec.Provider, Effort: spec.Effort, Configs: spec.Configs, Subagents: spec.Subagents}
+				explicit := swarm.AgentProfile{LaunchOptions: spec.LaunchOptions, Capability: spec.Capability, Enforcement: spec.Enforcement, Approval: spec.Approval, Provider: spec.Provider, Effort: spec.Effort, Configs: spec.Configs, Subagents: spec.Subagents}
 				catalog, settings, err := memberSettingsFor(w, catalogs, badCatalogs, spec.Catalog, spec.Model, explicit)
 				if err != nil {
 					return fmt.Errorf("member %s: %w", key, err)
@@ -696,6 +707,7 @@ func redefinition(w *swarm.Workspace, prior *swarm.Member, given map[string]json
 		// its catalog's fell back to the catalog's on a patch, silently —
 		// the redefine path skips the "different launch settings" guard.
 		base.Provider, base.Capability, base.Enforcement, base.Approval, base.Effort, base.Subagents = ls.Provider, ls.Capability, ls.Enforcement, ls.Approval, ls.Effort, ls.Subagents
+		base.LaunchOptions = maps.Clone(ls.LaunchOptions)
 		base.Configs = maps.Clone(ls.Configs)
 	}
 	encoded, err := json.Marshal(base)
@@ -753,6 +765,9 @@ func memberSettingsFor(w *swarm.Workspace, catalogs map[string]Catalog, bad map[
 		return "", swarm.AgentProfile{}, err
 	}
 	settings, err := swarm.Overlay(base, explicit)
+	if err == nil {
+		_, err = selectLaunch(settings.Provider, settings.Connection, settings.Model, settings.LaunchOptions)
+	}
 	return catalog, settings, err
 }
 

@@ -21,7 +21,8 @@ import (
 
 // AgentProfile describes launch settings and an optional enforced capability profile.
 type AgentProfile struct {
-	Capability string `json:"capability,omitempty"`
+	LaunchOptions map[string]string `json:"launch_options,omitempty"`
+	Capability    string            `json:"capability,omitempty"`
 	// Approval "auto" launches the member with host auto-approval on; ""
 	// and "ask" leave every unmatched tool call to the human.
 	Approval string `json:"approval,omitempty"`
@@ -139,9 +140,9 @@ type Member struct {
 	// LaunchIdentity is the member's checkout when it launched: where its
 	// first report's commit range starts.
 	LaunchIdentity *Identity `json:"launch_identity,omitempty"`
-	UpdatedAt int64    `json:"status_updated_at,omitempty"`
-	CanSpawn  bool     `json:"can_spawn"`
-	Retire    bool     `json:"retire,omitempty"`
+	UpdatedAt      int64     `json:"status_updated_at,omitempty"`
+	CanSpawn       bool      `json:"can_spawn"`
+	Retire         bool      `json:"retire,omitempty"`
 }
 type Assignment struct {
 	ID       string `json:"id"`
@@ -287,10 +288,10 @@ type Workspace struct {
 	// this entry is a stub (archive.go).
 	Archive string `json:"archive,omitempty"`
 	// Nudged are the lifecycle nudges already sent, so each goes once.
-	Nudged      []string     `json:"nudged,omitempty"`
+	Nudged []string `json:"nudged,omitempty"`
 	// Verdicts are reviewers' verdicts as stated, latest last; acceptance
 	// cites each reviewer's newest on the node.
-	Verdicts []Verdict `json:"verdicts,omitempty"`
+	Verdicts    []Verdict    `json:"verdicts,omitempty"`
 	Members     []Member     `json:"members"`
 	Assignments []Assignment `json:"assignments"`
 	Messages    []Message    `json:"messages"`

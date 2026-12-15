@@ -8,6 +8,8 @@ import "github.com/sirmick/wash/internal/swarm"
 
 // AgentStart starts a session.
 type AgentStart struct {
+	// LaunchOptions selects advertised adapter settings before startup.
+	LaunchOptions map[string]string `json:"launch_options,omitempty"`
 	// Catalog and Model choose the settings (catalogs.go): Model is a slot
 	// of a curated catalog (frontier, coding, small; frontier when empty)
 	// or a model id the catalog's adapter offers (empty is its default on

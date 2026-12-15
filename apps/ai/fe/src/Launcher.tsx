@@ -18,6 +18,7 @@ import { For, Show, createMemo, type Component, type JSX } from 'solid-js';
 import { Button, Checkbox, Input, Select, tokens, type agentproto } from '@wash/ui';
 
 export interface LaunchForm {
+  launchOptions?: Record<string, string>;
   catalog: string;
   /** a slot of a curated catalog, a model id, or '' for the default */
   model: string;
@@ -57,6 +58,7 @@ export function startMessage(f: LaunchForm, catalogs: agentproto.CatalogView[], 
   const msg: agentproto.AgentStart = { kind: 'agent_start', cwd: f.cwd, open: true };
   if (f.catalog) msg.catalog = f.catalog;
   if (f.model) msg.model = f.model;
+  if (f.launchOptions && Object.keys(f.launchOptions).length) msg.launch_options = f.launchOptions;
   const configs = Object.fromEntries(Object.entries(f.configs).filter(([, v]) => v));
   if (Object.keys(configs).length) msg.configs = configs;
   const mode = launch.mode?.[launchAdapter(f, catalogs)];
@@ -105,10 +107,26 @@ export const Launcher: Component<{
   const curated = () => !!catalog()?.slots?.length;
   const slot = createMemo(() => chosenSlot(props.form, props.catalogs));
   const adapterName = (id: string) => props.adapters.find((a) => a.id === id)?.name ?? id;
-  const blocker = createMemo(() => launchBlocker(props.form, props.catalogs));
+
   const adapter = createMemo(() => launchAdapter(props.form, props.catalogs));
   const seen = createMemo(() => props.adapterOptions.find((o) => o.adapter === adapter()));
   const models = createMemo(() => optionValues(props.adapterOptions, adapter(), 'model'));
+  const connection = () => (slot() ?? catalog()?.slots?.find((s) => s.slot === 'frontier') ?? catalog())?.connection;
+  const offered = (model: string, provider = adapter(), via = connection()) =>
+    (props.adapters.find((a) => a.id === provider)?.launch_options ?? []).filter((o): o is agentproto.LaunchOption & { values: agentproto.ConfigValue[] } =>
+      (o.connection ?? '') === (via ?? '') && (!o.models?.length || o.models.includes(model)) && !!o.values?.length);
+  const launchOptions = createMemo(() => offered(slot()?.model ?? props.form.model));
+  const stale = () => Object.entries(props.form.launchOptions ?? {}).some(([id, value]) =>
+    !launchOptions().some((o) => o.id === id && o.values.some((v) => v.value === value)));
+  const blocker = createMemo(() => launchBlocker(props.form, props.catalogs) || (stale() ? 'Review launch options.' : ''));
+  const choose = (id: string, value: string) => {
+    const next = { ...props.form.launchOptions };
+    if (value) next[id] = value;
+    else delete next[id];
+    props.onForm({ launchOptions: next });
+  };
+  const modelLabel = (name: string, id: string, provider = adapter(), via = connection()) =>
+    [name, ...offered(id, provider, via).map((o) => o.values.length === 1 ? o.values[0].name : o.name)].join(' · ');
   const advanced = createMemo(() => advancedOptions(props.adapterOptions, adapter()));
   const mode = () => props.launch.mode?.[adapter()] ?? '';
   const permissionsSummary = () => {
@@ -125,12 +143,15 @@ export const Launcher: Component<{
     if (!c) return [['', 'Choose a catalog first']];
     const out: [string, string][] = [];
     if (c.slots?.length) {
-      for (const s of c.slots) out.push([s.slot, `${slotLabel(s.slot)} — ${s.model || 'default model'}${s.effort ? ` (${s.effort})` : ''}`]);
+      for (const s of c.slots) {
+        const name = `${slotLabel(s.slot)} — ${s.model || 'default model'}${s.effort ? ` (${s.effort})` : ''}`;
+        out.push([s.slot, modelLabel(name, s.model ?? '', s.adapter, s.connection ?? '')]);
+      }
     } else {
       out.push(['', `${adapterName(c.adapter ?? '')}'s default`]);
     }
     const listed = new Set(c.slots?.map((s) => s.model) ?? []);
-    for (const m of models()) if (!listed.has(m.value)) out.push([m.value, m.name || m.value]);
+    for (const m of models()) if (!listed.has(m.value)) out.push([m.value, modelLabel(m.name || m.value, m.value)]);
     return out;
   });
 
@@ -184,7 +205,7 @@ export const Launcher: Component<{
             <Select
               value={props.form.catalog}
               // Another catalog's model names mean nothing to this one.
-              onChange={(v) => props.onForm({ catalog: v, model: '', configs: {} })}
+              onChange={(v) => props.onForm({ catalog: v, model: '', configs: {}, launchOptions: {} })}
               data-testid="ai-catalog-select"
               options={[
                 ['', 'Choose…'],
@@ -196,13 +217,37 @@ export const Launcher: Component<{
             <span style={labelStyle}>model</span>
             <Select
               value={curated() ? props.form.model || 'frontier' : props.form.model}
-              onChange={(v) => props.onForm({ model: v })}
+              onChange={(v) => props.onForm({ model: v, launchOptions: {} })}
               data-testid="ai-model-select"
               disabled={!catalog()}
               options={modelOptions()}
             />
           </label>
         </div>
+        <For each={launchOptions()}>{(option) => {
+          const value = () => props.form.launchOptions?.[option.id] ?? '';
+          const hint = () => option.values.find((v) => v.value === value())?.description;
+          return (
+            <div style={fieldStyle}>
+              <Show when={option.values.length === 1} fallback={
+                <label style={fieldStyle}>
+                  <span style={labelStyle}>{option.name}</span>
+                  <Select value={value()} data-testid={`ai-launch-${option.id}`}
+                    onChange={(v) => choose(option.id, v)}
+                    options={[['', 'Adapter default'], ...option.values.map((v): [string, string] => [v.value, v.name])]} />
+                </label>
+              }>
+                <Checkbox checked={value() === option.values[0].value} label={option.values[0].name}
+                  data-testid={`ai-launch-${option.id}`}
+                  onChange={(on) => choose(option.id, on ? option.values[0].value : '')} />
+              </Show>
+              <Show when={hint()}><span style={{ color: tokens.fgMuted }}>{hint()}</span></Show>
+            </div>
+          );
+        }}</For>
+        <Show when={stale()}>
+          <span>Launch options changed. <Button onClick={() => props.onForm({ launchOptions: {} })}>Clear choices</Button></span>
+        </Show>
         <Show when={summary()}>
           <span data-testid="ai-model-summary" style={{ font: tokens.type.monoSm, color: tokens.fgMuted }}>{summary()}</span>
         </Show>

@@ -95,6 +95,7 @@ func (ws *workspaceService) about(h *hosted) workspacemcp.Discovery {
 		"strict":   `enforcement:"adapter" on the member refuses to launch (at configure and preview, where this host has run the provider) unless the adapter enforces it at a verified version`,
 	}
 	permissions["launch_setting_support"] = map[string]any{
+		"launch_options":               launchOptionCatalog(),
 		"reviewer":                     providerCapability["reviewer"],
 		"subagents":                    providerCapability["subagents"],
 		"scope":                        `which providers' adapters enforce capability:"reviewer" and subagents:"deny" themselves. Both are advisory: on another provider the member launches, Wash applies its host guards, the receipt's advisories say so, and applied on the member records what held (subagents "denied" or "instructed")`,

@@ -138,19 +138,19 @@ func TestACPMCPServersConversion(t *testing.T) {
 
 func TestCodexContextEnv(t *testing.T) {
 	t.Setenv("CODEX_CONFIG", `{"inherited":true}`)
-	env, err := codexContextEnv(nil, 128000)
+	env, err := codexLaunchEnv(nil, 128000, "")
 	if err != nil || len(env) != 1 || env[0] != `CODEX_CONFIG={"inherited":true,"model_context_window":128000}` {
 		t.Fatalf("inherited config: %v, %v", env, err)
 	}
-	env, err = codexContextEnv([]string{"CODEX_CONFIG={}", `CODEX_CONFIG={"model_context_window":123,"other":{"id":9007199254740993}}`}, 256000)
+	env, err = codexLaunchEnv([]string{"CODEX_CONFIG={}", `CODEX_CONFIG={"model_context_window":123,"other":{"id":9007199254740993}}`}, 256000, "")
 	if err != nil || env[len(env)-1] != `CODEX_CONFIG={"model_context_window":256000,"other":{"id":9007199254740993}}` {
 		t.Fatalf("explicit config: %v, %v", env, err)
 	}
 	t.Setenv("CODEX_CONFIG", "secret-invalid-config")
-	if env, err := codexContextEnv(nil, 0); err != nil || env != nil {
+	if env, err := codexLaunchEnv(nil, 0, ""); err != nil || env != nil {
 		t.Fatal("unset preference changed the environment")
 	}
-	if _, err := codexContextEnv(nil, 100); err == nil || strings.Contains(err.Error(), "secret") {
+	if _, err := codexLaunchEnv(nil, 100, ""); err == nil || strings.Contains(err.Error(), "secret") {
 		t.Fatalf("expected a redacted config error, got %v", err)
 	}
 }

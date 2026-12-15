@@ -307,6 +307,9 @@ func Overlay(base, explicit AgentProfile) (AgentProfile, error) {
 	if explicit.ShowThinking {
 		result.ShowThinking = true
 	}
+	if explicit.LaunchOptions != nil {
+		result.LaunchOptions = clone(explicit.LaunchOptions)
+	}
 	if explicit.Subagents != "" {
 		result.Subagents = explicit.Subagents
 	}
