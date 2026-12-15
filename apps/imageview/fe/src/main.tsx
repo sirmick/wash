@@ -4,7 +4,7 @@
 // the BE over a raw channel via @wash/ui's createFileClient (no HTTP), so it
 // works on the in-browser VM too.
 
-import { Show, createEffect, createSignal, onCleanup, onMount } from 'solid-js';
+import { Show, batch, createEffect, createSignal, onCleanup, onMount } from 'solid-js';
 import type { Component, JSX } from 'solid-js';
 import { ChevronLeft, ChevronRight, FolderOpen, Image as ImageIcon, ImagePlus, Maximize, ZoomIn, ZoomOut } from 'lucide-solid';
 import { Button, FilePicker, VirtualGrid, createAppBus, createFileClient, defineWashApp, tokens } from '@wash/ui';
@@ -30,11 +30,12 @@ const IMAGE_FILTERS = [
   { label: 'All files', re: '' },
 ];
 
-const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
+const App: Component<{ instance: string; host: HTMLElement; origin: string }> = (props) => {
   const [images, setImages] = createSignal<ImageItem[]>([]);
   const [index, setIndex] = createSignal(0);
   const [zoom, setZoom] = createSignal(1);
   const [pan, setPan] = createSignal({ x: 0, y: 0 });
+  const [loadError, setLoadError] = createSignal('');
   const [mainUrl, setMainUrl] = createSignal<string | null>(null);
   // dir: the folder currently listed — tracks scan_ok so the Open dialog
   // starts where the user is. picker: the open dialog's mode, null = closed
@@ -42,7 +43,7 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
   const [dir, setDir] = createSignal('');
   const [picker, setPicker] = createSignal<'open' | 'directory' | null>(null);
 
-  const fileClient: FileClient = createFileClient({ instance: props.instance, host: props.host });
+  const fileClient: FileClient = createFileClient({ instance: props.instance, host: props.host, origin: props.origin });
   const current = (): ImageItem | null => images()[index()] ?? null;
 
   // pendingPath: the image path a persisted-state restore (or --open) wants
@@ -74,6 +75,7 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
   // fast prev/next doesn't show a stale image when an earlier load lands late.
   createEffect(() => {
     const c = current();
+    setLoadError('');
     if (!c) {
       setMainUrl(null);
       return;
@@ -83,7 +85,9 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
     fileClient
       .url(c.path)
       .then((u) => alive && setMainUrl(u))
-      .catch(() => alive && setMainUrl(null));
+      .catch((err) => {
+        if (alive) setLoadError(`Could not load ${c.name}. ${err instanceof Error ? err.message : ''}`);
+      });
     onCleanup(() => {
       alive = false;
     });
@@ -116,29 +120,29 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
 
   const handleBE = (m: { kind?: string; dir?: string; images?: ImageItem[]; open?: string } | undefined) => {
     if (m?.kind !== 'scan_ok') return;
-    if (m.dir) setDir(m.dir);
     const imgs = m.images ?? [];
-    setImages(imgs);
-    // Selection priority on scan_ok:
-    //   1. pendingPath  — a persisted-state restore (or --open) target
-    //   2. `open`       — set when the router launched us with --open
-    //   3. first image
-    // pendingPath is consumed once; if the file's gone we fall through.
-    let idx = -1;
-    if (pendingPath) {
-      idx = imgs.findIndex((im) => im.path === pendingPath);
-      pendingPath = null;
-    }
-    if (idx < 0 && m.open) idx = imgs.findIndex((im) => im.path === m.open);
-    setIndex(idx >= 0 ? idx : 0);
-    resetView();
+    // A launch or picker selection wins over persisted state. Commit the
+    // list and index together to avoid fetching an unrelated first image.
+    const target = m.open || pendingPath;
+    pendingPath = null;
+    const idx = target ? imgs.findIndex((im) => im.path === target) : 0;
+    batch(() => {
+      if (m.dir) setDir(m.dir);
+      setImages(imgs);
+      setIndex(Math.max(0, idx));
+      resetView();
+    });
   };
 
   // onState fires on every (re)mount with the last persisted blob: stash the
   // desired image path and re-scan its folder; handleBE selects it on scan_ok.
   const onState = (state: unknown) => {
     const s = state as { dir?: string; path?: string } | null;
-    if (!s || typeof s.dir !== 'string' || s.dir === '') return;
+    if (!s || typeof s.dir !== 'string' || s.dir === '') {
+      // A stateless mount uses the launch path, including on a fast reload.
+      send({ kind: 'scan' });
+      return;
+    }
     pendingPath = typeof s.path === 'string' ? s.path : null;
     send({ kind: 'scan', dir: s.dir });
   };
@@ -181,8 +185,6 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
     if (!props.host.hasAttribute('tabindex')) props.host.setAttribute('tabindex', '0');
-    // Default scan (the open path, if any, arrives via wash:msg open_file).
-    send({ kind: 'scan' });
 
     onCleanup(() => {
       props.host.removeEventListener('keydown', onKey);
@@ -242,10 +244,18 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
       </div>
 
       <div data-testid="iv-main" style={mainStyle} onWheel={onWheel} onMouseDown={onDown}>
-        <Show when={mainUrl()} fallback={<ImageIcon size={72} color={tokens.fgDim} />}>
+        <Show when={mainUrl()} fallback={
+          <Show when={loadError()} fallback={<ImageIcon size={72} color={tokens.fgDim} />}>
+            <span role="alert" style={{ color: tokens.fg }}>{loadError()}</span>
+          </Show>
+        }>
           <img
             data-testid="iv-image"
             src={mainUrl()!}
+            onError={() => {
+              setLoadError(`Could not decode ${current()?.name ?? 'image'}.`);
+              setMainUrl(null);
+            }}
             alt={current()?.name ?? ''}
             draggable={false}
             style={{

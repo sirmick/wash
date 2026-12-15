@@ -133,9 +133,9 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	// Image bytes + thumbnails over a raw channel, confined to the fs root.
 	thumbs.RegisterServer(bus, ivFS.Confine)
 
-	// launchOpen: the file the router told us to open (--open argv). The
-	// first default scan resolves to its folder and tells the FE to select
-	// it; consumed after, so later folder switches behave normally.
+	// A new frontend can mount before its predecessor's debounced state
+	// reaches the router. Keep --open as the default for every stateless
+	// mount. Explicit picker and saved-state scans always supply a path.
 	launchOpen := c.LaunchOpenPath()
 
 	// scan lists the image files in a directory (the open path's folder,
@@ -145,7 +145,7 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 		open := ""
 		if dir == "" {
 			if launchOpen != "" {
-				dir, open, launchOpen = filepath.Dir(launchOpen), launchOpen, ""
+				dir, open = filepath.Dir(launchOpen), launchOpen
 			} else {
 				dir = defaultDir()
 			}

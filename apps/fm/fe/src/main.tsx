@@ -225,7 +225,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   const [gridDir, setGridDir] = createSignal('');
   // fileClient streams image bytes/thumbnails from the BE over a raw
   // channel (no HTTP) and hands back blob URLs for the grid's <img>s.
-  const fileClient: FileClient = createFileClient({ instance: props.instance, host: props.host });
+  const fileClient: FileClient = createFileClient({ instance: props.instance, host: props.host, origin: props.origin });
   onCleanup(() => fileClient.dispose());
   const [listings, setListings] = createStore<Record<string, Entry[]>>({});
   // truncatedDirs records listings the BE capped (maxListEntries): dir →

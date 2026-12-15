@@ -14,6 +14,7 @@ const PNG = Buffer.from(
 );
 
 function seedOpenables(root: string): void {
+  writeFileSync(join(root, 'another.png'), PNG);
   writeFileSync(join(root, 'photo.png'), PNG);
   writeFileSync(join(root, 'notes.md'), '# notes\n\nhello from the editor\n');
   // No app registers ".xyz" → double-click falls back to the preview pane.
@@ -51,6 +52,11 @@ test.describe('open routing', () => {
     await expect(page.locator('wash-app-imageview [data-testid="iv-image"]')).toBeVisible({ timeout: 15_000 });
     // The list found the sibling image too.
     await expect(page.locator('wash-app-imageview [data-testid="iv-thumb-photo.png"]')).toBeVisible();
+    await expect(page.getByTestId('iv-caption')).toContainText('photo.png');
+    await expect(page.getByTestId('iv-image')).toHaveJSProperty('naturalWidth', 8);
+    await page.reload();
+    await expect(page.getByTestId('iv-caption')).toContainText('photo.png');
+    await expect(page.getByTestId('iv-image')).toHaveJSProperty('naturalWidth', 8);
   });
 
   test('double-clicking a markdown file opens it in the editor', async ({ page, router }) => {

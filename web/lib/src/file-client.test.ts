@@ -25,7 +25,7 @@ interface FakeWash {
   reqs: Array<{ kind: string; req_id: string; path: string; dim: number }>;
   channels: Map<number, (b: Uint8Array) => void>;
   sendAppMsg(instance: string, data: unknown): void;
-  openRawChannel(channelID: number, onBytes: (b: Uint8Array) => void): () => void;
+  openRawChannelFor(origin: string, channelID: number, onBytes: (b: Uint8Array) => void): () => void;
 }
 
 function installWash(): FakeWash {
@@ -35,7 +35,7 @@ function installWash(): FakeWash {
     sendAppMsg(_instance, data) {
       w.reqs.push(data as FakeWash['reqs'][number]);
     },
-    openRawChannel(channelID, onBytes) {
+    openRawChannelFor(_origin, channelID, onBytes) {
       w.channels.set(channelID, onBytes);
       return () => w.channels.delete(channelID);
     },
@@ -66,7 +66,7 @@ test('fetches bytes over a channel and resolves a blob URL', async () => {
   blobs = [];
   const w = installWash();
   const host = new EventTarget();
-  const fc = createFileClient({ instance: 'i-1', host });
+  const fc = createFileClient({ origin: 'local', instance: 'i-1', host });
   const pending = fc.url('/a.png', { dim: 160 });
   await tick();
   assert.equal(w.reqs.length, 1);
@@ -82,7 +82,7 @@ test('fetches bytes over a channel and resolves a blob URL', async () => {
 test('caches by (dim,path): a repeat request does not re-fetch', async () => {
   const w = installWash();
   const host = new EventTarget();
-  const fc = createFileClient({ instance: 'i-2', host });
+  const fc = createFileClient({ origin: 'local', instance: 'i-2', host });
   const p1 = fc.url('/a.png', { dim: 160 });
   await tick();
   const p2 = fc.url('/a.png', { dim: 160 }); // served by the in-flight promise
@@ -95,7 +95,7 @@ test('caches by (dim,path): a repeat request does not re-fetch', async () => {
 test('full (dim=0) and thumbnail (dim>0) are separate cache buckets', async () => {
   const w = installWash();
   const host = new EventTarget();
-  const fc = createFileClient({ instance: 'i-3', host });
+  const fc = createFileClient({ origin: 'local', instance: 'i-3', host });
   const full = fc.url('/a.png'); // dim 0
   const thumb = fc.url('/a.png', { dim: 160 });
   await tick();
@@ -111,7 +111,7 @@ test('thumbnail cache evicts + revokes the oldest beyond maxCache', async () => 
   const w = installWash();
   const host = new EventTarget();
   revoked.length = 0;
-  const fc = createFileClient({ instance: 'i-4', host, maxCache: 1 });
+  const fc = createFileClient({ origin: 'local', instance: 'i-4', host, maxCache: 1 });
   const a = fc.url('/a.png', { dim: 96 });
   await tick();
   await serve(host, w, 0, [1]);
@@ -127,7 +127,7 @@ test('thumbnail cache evicts + revokes the oldest beyond maxCache', async () => 
 test('concurrency cap queues excess requests', async () => {
   const w = installWash();
   const host = new EventTarget();
-  const fc = createFileClient({ instance: 'i-5', host, maxConcurrent: 1 });
+  const fc = createFileClient({ origin: 'local', instance: 'i-5', host, maxConcurrent: 1 });
   const a = fc.url('/a.png', { dim: 96 });
   const b = fc.url('/b.png', { dim: 96 });
   await tick();
@@ -144,7 +144,7 @@ test('concurrency cap queues excess requests', async () => {
 test('times out and lets a later call retry', async () => {
   const w = installWash();
   const host = new EventTarget();
-  const fc = createFileClient({ instance: 'i-6', host, timeoutMs: 20 });
+  const fc = createFileClient({ origin: 'local', instance: 'i-6', host, timeoutMs: 20 });
   await assert.rejects(fc.url('/slow.png', { dim: 96 }), /timeout/);
   // cache entry was cleared on failure → a fresh call re-requests.
   const retry = fc.url('/slow.png', { dim: 96 });
@@ -158,7 +158,7 @@ test('times out and lets a later call retry', async () => {
 test('an early file_done (pre-channel failure) rejects', async () => {
   const w = installWash();
   const host = new EventTarget();
-  const fc = createFileClient({ instance: 'i-7', host });
+  const fc = createFileClient({ origin: 'local', instance: 'i-7', host });
   const p = fc.url('/missing.png', { dim: 96 });
   await tick();
   host.dispatchEvent(
@@ -172,11 +172,30 @@ test('dispose revokes every cached blob URL', async () => {
   const w = installWash();
   const host = new EventTarget();
   revoked.length = 0;
-  const fc = createFileClient({ instance: 'i-8', host });
+  const fc = createFileClient({ origin: 'local', instance: 'i-8', host });
   const a = fc.url('/a.png', { dim: 96 });
   await tick();
   await serve(host, w, 0, [1]);
   const aUrl = await a;
   fc.dispose();
   assert.ok(revoked.includes(aUrl), 'dispose revokes outstanding blob URLs');
+});
+
+test('a remote image subscribes on its own router before the channel closes', async () => {
+  const w = installWash();
+  const host = new EventTarget();
+  const fc = createFileClient({ origin: 'remote-a', instance: 'remote-a:i-1', host });
+  const open = w.openRawChannelFor;
+  w.openRawChannelFor = (origin, id, fn) => {
+    assert.equal(origin, 'remote-a');
+    return open(origin, id, fn);
+  };
+  const result = fc.url('/tmp/photo.png');
+  await tick();
+  const req_id = w.reqs[0].req_id;
+  host.dispatchEvent(new CustomEvent('wash:msg', { detail: { kind: 'file_channel', req_id, channel_id: 8 } }));
+  w.channels.get(8)!(new Uint8Array([1, 2, 3]));
+  host.dispatchEvent(new CustomEvent('wash:msg', { detail: { kind: 'file_done', req_id, status: 'done' } }));
+  assert.equal(urlOf.get(await result)?.size, 3);
+  fc.dispose();
 });
