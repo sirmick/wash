@@ -1,7 +1,5 @@
-// edit's sidebar Download: the same egress as fm's (internal/download) —
-// right-click a row, the BE streams the file (a folder as a zip) over a
-// raw channel, and the browser saves it. Asserted on Playwright's download
-// event, so the bytes are proven to have reached the browser.
+// Editor sidebar downloads use the same HTTP attachments as Files.
+// The File menu can also download unsaved edits directly from memory.
 
 import { test, expect } from '../fixtures/router';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,6 +31,7 @@ test('a file downloads with its exact bytes', async ({ page, router }) => {
   const downloadPromise = page.waitForEvent('download');
   await page.locator('[data-testid="edit-ctx-download"]').click();
   const download = await downloadPromise;
+  expect(download.url()).toMatch(/^https?:/);
   expect(download.suggestedFilename()).toBe('plain.txt');
   expect(readFileSync((await download.path())!, 'utf8')).toBe(BODY);
   await router.waitForLog(/wash-edit download id=\S+ status=done file="plain.txt" zip=false/, 5_000);

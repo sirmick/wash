@@ -14,7 +14,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { createStore, produce } from 'solid-js/store';
 import type { Component, JSX } from 'solid-js';
-import { AgentSession, Button, ConfirmDialog, FilePicker, FileTree, Input, isDirLike, Menu, MenuItem, MenuSeparator, Overlay, PASTE_SELECTION_EVENT, ShortcutHint, Splitter, StatusBar, Tab, Terminal, defineWashApp, saveDownload, tokens, washCopyText, washPasteText, washSelectionText, washAppearance, onAppearanceChange, type PasteSelectionEvent } from '@wash/ui';
+import { AgentSession, Button, ConfirmDialog, FilePicker, FileTree, Input, isDirLike, Menu, MenuItem, MenuSeparator, Overlay, PASTE_SELECTION_EVENT, ShortcutHint, Splitter, StatusBar, Tab, Terminal, defineWashApp, saveDownload, saveDownloadURL, tokens, washCopyText, washPasteText, washSelectionText, washAppearance, onAppearanceChange, type PasteSelectionEvent } from '@wash/ui';
 import type { InsertedDraft } from '@wash/ui';
 import type { AgentStatus, PathHit, PathLinks, TerminalAPI, agentproto } from '@wash/ui';
 import { applyAgentEvent } from '@wash/ui';
@@ -2630,11 +2630,12 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     washCopyText(p);
   };
   // The sidebar's Download: the BE streams the file (a folder as a zip)
-  // over a raw channel and it lands in the browser's downloads — fm's
-  // egress, internal/download.
+  // to the browser through the same path as fm, implemented by
+  // internal/download.
   const downloads = createDownloads({
     request: (req) => sendWithReply(req),
     openRawChannel: (ch, onBytes) => window.wash.openRawChannel(ch, onBytes),
+    saveURL: (name, path) => saveDownloadURL(name, path, 'edit-download-anchor'),
     save: (name, chunks) => saveDownload(name, chunks, 'edit-download-anchor'),
     onError: (msg) => setStatusError(msg),
   });

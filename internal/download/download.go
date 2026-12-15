@@ -1,31 +1,13 @@
-// Package download is download egress: confined files streamed OUT to the
-// browser, which saves them via a synthetic <a download> (the FE half is
-// @wash/fs-client's runDownload). The mirror image of fm's upload — same
-// raw-channel transport, opposite direction. The BE decides the bundling:
-// a lone regular file streams as-is; anything else (a directory, or a
-// multi-selection) is zipped on the fly so the browser receives a single
-// archive. fm and edit both register it.
-//
-//	FE → BE   download_begin   {paths:[…]}        → {download_id, filename}  (JSON)
-//	BE → FE   download_channel {download_id, channel_id}                     (JSON push)
-//	BE → FE   …file/zip bytes…                                              (raw channel, BE writes)
-//	BE → FE   download_done    {download_id, status, error}                  (JSON push)
-//
-// Unlike upload there's no per-file framing: fm sends exactly one opaque
-// payload (the file, or the zip), so the FE just concatenates every
-// chunk into a Blob and saves it under `filename`. download_done is the
-// finalize signal — it rides the JSON bus and is emitted only after the
-// last raw frame is flushed, so the FE has all bytes in hand by then.
-//
-// Why a goroutine: OpenChannel blocks on the router's channel.opened
-// reply delivered on the SDK read goroutine, so it can't run from a bus
-// handler — identical constraint to upload's reader.
+// Package download streams confined files and ZIP archives from fm and edit.
+// download_begin validates the selection and returns a download ID and name.
+// The reply includes a one-use HTTP attachment URL when supported.
+// Otherwise download_channel announces a raw channel followed by download_done.
 package download
 
 import (
 	"bufio"
 	"context"
-	"errors"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -40,122 +22,98 @@ import (
 	"github.com/sirmick/wash/pkg/sdk"
 )
 
-var (
-	downloads   = map[string]*downloadSession{}
-	downloadsMu sync.Mutex
-	downloadSeq atomic.Uint64
-)
+var downloadSeq atomic.Uint64
 
 type downloadBeginReq struct {
 	Paths []string `json:"paths"`
+	HTTP  bool     `json:"http"`
 }
 
 type downloadBeginResp struct {
+	ID         string `json:"id"`
+	URL        string `json:"url,omitempty"`
 	DownloadID string `json:"download_id"`
 	Filename   string `json:"filename"`
 }
 
-// downloadSession is one in-flight egress, 1:1 with a raw channel.
+// downloadSession describes one validated selection.
 type downloadSession struct {
 	id       string
 	paths    []string // confined absolute source paths
 	zip      bool     // stream a zip archive vs a lone file
 	filename string   // what the browser saves it as
-
-	mu     sync.Mutex
-	failed string
-}
-
-func (s *downloadSession) fail(msg string) {
-	s.mu.Lock()
-	if s.failed == "" {
-		s.failed = msg
-	}
-	s.mu.Unlock()
-}
-
-func (s *downloadSession) failedMsg() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.failed
-}
-
-func clearDownload(id string) {
-	downloadsMu.Lock()
-	delete(downloads, id)
-	downloadsMu.Unlock()
 }
 
 // Register wires download_begin on b. Every path is confined to fsys, the
 // app's own sandbox.
 func Register(b *sdk.Bus, fsys *wfs.FS) {
-	sdk.Handle(b, "download_begin", func(c *sdk.Conn, _ string, req downloadBeginReq) (downloadBeginResp, error) {
-		return downloadBegin(c, b, fsys, req)
+	// PublishIngress waits for the SDK read loop, so initialize lazily on
+	// the writer goroutine, never inside the bus handler.
+	ingress := sync.OnceValue(func() *attachmentServer {
+		return publishAttachments(b.Conn())
+	})
+	sdk.HandleVoid(b, "download_begin", func(c *sdk.Conn, id string, req downloadBeginReq) error {
+		go func() {
+			s, err := prepareDownload(fsys, req.Paths)
+			if err != nil {
+				b.EmitOrLog("download_begin_err", map[string]any{"id": id, "code": err.Code, "msg": err.Msg})
+				return
+			}
+			s.id = "dl-" + c.InstanceID() + "-" + strconv.FormatUint(downloadSeq.Add(1), 10)
+			reply := downloadBeginResp{ID: id, DownloadID: s.id, Filename: s.filename}
+			if req.HTTP {
+				if srv := ingress(); srv != nil {
+					reply.URL = srv.offer(s)
+				}
+			}
+			b.EmitOrLog("download_begin_ok", reply)
+			if reply.URL == "" {
+				runDownloadWriter(c, b, s)
+			}
+		}()
+		return nil
 	})
 }
 
-func fsErr(err error) error {
-	return sdk.Err{Code: wfs.ErrCode(err), Msg: err.Error()}
+func fsErr(err error) *sdk.Err {
+	return &sdk.Err{Code: wfs.ErrCode(err), Msg: err.Error()}
 }
 
-// downloadBegin confines+stats every requested path, decides single-file
-// vs zip and the save name, then hands off to the writer goroutine.
-func downloadBegin(c *sdk.Conn, b *sdk.Bus, fsys *wfs.FS, req downloadBeginReq) (downloadBeginResp, error) {
-	if len(req.Paths) == 0 {
-		return downloadBeginResp{}, sdk.Errf(sdk.ErrBadRequest, "no paths")
+func prepareDownload(fsys *wfs.FS, paths []string) (*downloadSession, *sdk.Err) {
+	if len(paths) == 0 {
+		return nil, &sdk.Err{Code: sdk.ErrBadRequest, Msg: "no paths"}
 	}
-	abs := make([]string, 0, len(req.Paths))
-	for _, p := range req.Paths {
+	s := &downloadSession{zip: len(paths) > 1, filename: "wash-download.zip"}
+	for _, p := range paths {
 		a, err := fsys.Confine(p)
 		if err != nil {
-			return downloadBeginResp{}, fsErr(err)
+			return nil, fsErr(err)
 		}
-		if _, err := os.Lstat(a); err != nil {
-			return downloadBeginResp{}, fsErr(err)
-		}
-		abs = append(abs, a)
-	}
-
-	useZip := len(abs) > 1
-	var name string
-	switch {
-	case len(abs) > 1:
-		name = "wash-download.zip"
-	default:
-		fi, err := os.Lstat(abs[0])
+		fi, err := os.Lstat(a)
 		if err != nil {
-			return downloadBeginResp{}, fsErr(err)
+			return nil, fsErr(err)
 		}
-		base := filepath.Base(abs[0])
-		if fi.IsDir() {
-			useZip = true
-			name = base + ".zip"
-		} else {
-			name = base
+		s.paths = append(s.paths, a)
+		if len(paths) == 1 {
+			s.filename = filepath.Base(a)
+			if fi.IsDir() {
+				s.zip = true
+				s.filename += ".zip"
+			}
 		}
 	}
-
-	id := "dl-" + c.InstanceID() + "-" + strconv.FormatUint(downloadSeq.Add(1), 10)
-	s := &downloadSession{id: id, paths: abs, zip: useZip, filename: name}
-	downloadsMu.Lock()
-	downloads[id] = s
-	downloadsMu.Unlock()
-	go runDownloadWriter(c, b, s)
-	return downloadBeginResp{DownloadID: id, Filename: name}, nil
+	return s, nil
 }
 
 // runDownloadWriter opens the raw channel, announces it, streams the
 // payload, then reports the terminal status (which doubles as the FE's
 // finalize trigger).
 func runDownloadWriter(c *sdk.Conn, b *sdk.Bus, s *downloadSession) {
-	defer clearDownload(s.id)
-
 	// File channel: bulk + creditless (lossless). A download yields to
 	// interactive traffic but is never frame-dropped (docs/QOS.md).
 	ch, err := c.OpenChannelFile(context.Background(), c.WindowID())
 	if err != nil {
-		s.fail("channel open: " + err.Error())
-		finishDownload(c, b, s)
+		finishDownload(c, b, s, fmt.Errorf("channel open: %w", err))
 		return
 	}
 	defer ch.Close()
@@ -171,20 +129,16 @@ func runDownloadWriter(c *sdk.Conn, b *sdk.Bus, s *downloadSession) {
 	if werr == nil {
 		werr = bw.Flush()
 	}
-	if werr != nil {
-		s.fail(werr.Error())
-	}
-	finishDownload(c, b, s)
+	finishDownload(c, b, s, werr)
 }
 
-// finishDownload pushes the terminal status to the FE and fires a toast
-// via the notify helpers — Info on success, Fail on error.
-func finishDownload(c *sdk.Conn, b *sdk.Bus, s *downloadSession) {
-	status := "done"
-	if s.failedMsg() != "" {
-		status = "failed"
+// Both transports toast completion. Only raw channels need a bus finalize signal.
+func finishDownload(c *sdk.Conn, b *sdk.Bus, s *downloadSession, err error) {
+	status, msg := "done", ""
+	if err != nil {
+		status, msg = "failed", err.Error()
 	}
-	log.Printf("%s download id=%s status=%s file=%q zip=%v err=%q", "wash-"+strings.TrimPrefix(c.Manifest().ID, "com.wash."), s.id, status, s.filename, s.zip, s.failedMsg())
+	log.Printf("%s download id=%s status=%s file=%q zip=%v err=%q", "wash-"+strings.TrimPrefix(c.Manifest().ID, "com.wash."), s.id, status, s.filename, s.zip, msg)
 	// EmitBulk, NOT Emit: download_done is the FE's finalize trigger and
 	// MUST arrive after the last file byte. The file channel streams at
 	// ClassBulk, but a plain Emit goes ClassInteractive — and the router's
@@ -193,12 +147,13 @@ func finishDownload(c *sdk.Conn, b *sdk.Bus, s *downloadSession) {
 	// Bulk lane and the FE saves an empty/truncated blob (a real e2e flake:
 	// fm-download "exact bytes" returned ""). Sent at Bulk it rides the same
 	// FIFO lane behind the bytes, so ordering holds.
-	b.EmitBulkOrLog("download_done", map[string]any{"download_id": s.id, "status": status, "error": s.failedMsg()})
-	switch status {
-	case "done":
+	if b != nil {
+		b.EmitBulkOrLog("download_done", map[string]any{"download_id": s.id, "status": status, "error": msg})
+	}
+	if err != nil {
+		c.Fail("Download failed: "+s.filename, err)
+	} else {
 		c.Info("Download ready", s.filename)
-	case "failed":
-		c.Fail("Download failed: "+s.filename, errors.New(s.failedMsg()))
 	}
 }
 

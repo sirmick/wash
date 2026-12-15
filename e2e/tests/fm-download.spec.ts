@@ -1,17 +1,9 @@
-// fm browser download, full-stack:
-//
-//   context menu → download_begin (JSON) → fm opens a raw channel
-//   → streams the file (or a zip of a multi-selection) → download_done
-//   → FE concatenates the chunks into a Blob and clicks a synthetic
-//   <a download> → the browser saves it. A "Download ready" toast fires
-//   via the notify helpers.
-//
-// We assert the real browser download (Playwright's download event) so
-// the test proves bytes reached the browser, plus the BE log line and
-// the success toast. Per [[wash e2e pattern]].
+// Files and ZIPs go directly to the browser download manager via ingress.
+// The raw channel remains available when the HTTP route is unavailable.
 
 import { test, expect, seedSimpleTree } from '../fixtures/router';
 import { writeFileSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 
 test.use({ routerOpts: { fmRoot: true, fmSeed: seedSimpleTree } });
@@ -44,6 +36,36 @@ test('single file → browser download with exact bytes + toast', async ({ page,
   ).toHaveText('Download ready', { timeout: 5_000 });
 });
 
+test('large file uses an HTTP attachment and preserves every byte', async ({ page, router }) => {
+  const body = randomBytes(16 * 1024 * 1024);
+  writeFileSync(join(router.fmRoot, 'large.bin'), body);
+  await openFm(page, router);
+  await page.locator('[data-testid="fm-entry-large.bin"]').click({ button: 'right' });
+  const pending = page.waitForEvent('download');
+  await page.locator('[data-testid="fm-ctx-download"]').click();
+  const download = await pending;
+  expect(download.url()).toMatch(/^https?:\/\/[^/]+\/app\//);
+  expect(download.suggestedFilename()).toBe('large.bin');
+  expect(readFileSync((await download.path())!).equals(body)).toBe(true);
+});
+
+test('unreachable ingress falls back to the raw channel', async ({ page, router }) => {
+  writeFileSync(join(router.fmRoot, 'fallback.txt'), 'still works');
+  await openFm(page, router);
+  const methods: string[] = [];
+  await page.route('**/app/**', route => {
+    methods.push(route.request().method());
+    return route.fulfill({ status: 503 });
+  });
+  await page.locator('[data-testid="fm-entry-fallback.txt"]').click({ button: 'right' });
+  const pending = page.waitForEvent('download');
+  await page.locator('[data-testid="fm-ctx-download"]').click();
+  const download = await pending;
+  expect(methods).toEqual(['HEAD']);
+  expect(download.url()).toMatch(/^blob:/);
+  expect(readFileSync((await download.path())!, 'utf8')).toBe('still works');
+});
+
 test('multi-select → single zip download', async ({ page, router }) => {
   writeFileSync(join(router.fmRoot, 'z-a.txt'), 'a');
   writeFileSync(join(router.fmRoot, 'z-b.txt'), 'b');
@@ -61,6 +83,7 @@ test('multi-select → single zip download', async ({ page, router }) => {
   await page.locator('[data-testid="fm-ctx-download"]').click();
 
   const download = await downloadPromise;
+  expect(download.url()).toMatch(/^https?:/);
   expect(download.suggestedFilename()).toBe('wash-download.zip');
   // A non-empty zip lands on disk (PK magic).
   const path = await download.path();

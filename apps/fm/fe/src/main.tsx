@@ -20,7 +20,7 @@
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { createStore, produce } from 'solid-js/store';
 import type { Component, JSX } from 'solid-js';
-import { BulkConflictOverlay, BulkJobs, Button, ConfirmDialog, FileTree, isDirLike, Menu, MenuItem, MenuSeparator, Overlay, PLACES_FILES, PlacesBar, Splitter, StatusBar, VirtualGrid, createFileClient, defineWashApp, saveDownload, tokens } from '@wash/ui';
+import { BulkConflictOverlay, BulkJobs, Button, ConfirmDialog, FileTree, isDirLike, Menu, MenuItem, MenuSeparator, Overlay, PLACES_FILES, PlacesBar, Splitter, StatusBar, VirtualGrid, createFileClient, defineWashApp, saveDownload, saveDownloadURL, tokens } from '@wash/ui';
 import type { PlacesView } from '@wash/ui';
 import type { BulkConflict, BulkJob } from '@wash/ui';
 import type { FileClient, FileTreeColumn } from '@wash/ui';
@@ -2068,6 +2068,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   const downloads = createDownloads({
     request: (req) => sendWithReply(req),
     openRawChannel: (ch, onBytes) => window.wash.openRawChannel(ch, onBytes),
+    saveURL: (name, path) => saveDownloadURL(name, path, 'fm-download-anchor'),
     save: (name, chunks) => saveDownload(name, chunks, 'fm-download-anchor'),
     onError: (msg) => setStatusOverride(msg),
   });

@@ -1,22 +1,17 @@
-// Download egress, FE half: the BE (internal/download) streams one or more
-// confined paths back over a raw channel; this collects the bytes and
-// hands them to save. A lone file arrives as-is, a directory or a
-// multi-selection as one zip. Framework-free like the rest of the package:
-// the raw channel, the save and the timers are injected, so fm and edit
-// share it and the handshake is unit-testable without a browser.
+// Prefer a native HTTP attachment so the page never buffers file or ZIP
+// bytes. Clients without ingress use the original raw channel protocol:
 //
-//	request download_begin {paths}  → download_begin_ok {download_id, filename}
-//	push    download_channel        {download_id, channel_id}
+//	request download_begin {paths, http} → download_begin_ok {download_id, filename, url?}
+//	push    download_channel             {download_id, channel_id} (raw only)
 //	…bytes on the raw channel…
-//	push    download_done           {download_id, status}
-//
-// download_done is the finalize signal: the BE sends it in the bulk lane
-// behind the last byte, so every chunk is in hand when it lands.
+//	push    download_done                {download_id, status} (raw only)
 
 import type { BEMessage, Clock } from './bus.ts';
 
 export interface DownloadOptions {
   request(req: Record<string, unknown>): Promise<BEMessage>;
+  /** Probe and start a browser download. False means ingress is unreachable. */
+  saveURL?(name: string, path: string): Promise<boolean>;
   /** Subscribe to a raw channel's bytes; returns the unsubscribe. */
   openRawChannel(channelID: number, onBytes: (bytes: Uint8Array) => void): () => void;
   /** Drop the finished bytes into the browser's downloads (saveDownload). */
@@ -46,15 +41,20 @@ export function createDownloads(opts: DownloadOptions): Downloads {
   const channels = new Map<string, (channelID: number) => void>();
   const done = new Map<string, (status: string) => void>();
 
-  const run = async (paths: string[]) => {
+  const run = async (paths: string[], http = !!opts.saveURL): Promise<void> => {
     if (paths.length === 0) return;
-    const begin = await opts.request({ kind: 'download_begin', paths });
+    const begin = await opts.request({ kind: 'download_begin', paths, http });
     if (begin.kind !== 'download_begin_ok') {
       opts.onError(`download: ${String(begin.msg ?? begin.code ?? 'failed')}`);
       return;
     }
     const id = String(begin.download_id);
     const filename = String(begin.filename);
+    if (http && opts.saveURL && typeof begin.url === 'string') {
+      if (await opts.saveURL(filename, begin.url)) return;
+      // Retry once via the wire. No file bytes were requested by the probe.
+      return run(paths, false);
+    }
     // Registered before awaiting anything, so a download_done that beats
     // the channel (the BE failed to open it) still finds its waiter.
     const donePromise = new Promise<string>((resolve) => done.set(id, resolve));
