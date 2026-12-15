@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"os/user"
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
@@ -179,6 +180,13 @@ func Run(args []string) int {
 	// would otherwise dump this whole usage block into the router's boot
 	// log (pkg/wire.DeclineManifestProbe).
 	wire.DeclineManifestProbe(args)
+	// A directly launched router may start with a sparse service environment.
+	// Resolve HOME before any app, login profile or configuration lookup.
+	if os.Getenv("HOME") == "" {
+		if account, err := user.LookupId(strconv.Itoa(os.Geteuid())); err == nil && filepath.IsAbs(account.HomeDir) {
+			_ = os.Setenv("HOME", account.HomeDir)
+		}
+	}
 	fs := flag.NewFlagSet("wash-router", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	listen := fs.String("listen", "", "host:port to bind (overrides WASH_LISTEN)")

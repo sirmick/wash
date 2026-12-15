@@ -28,6 +28,7 @@ type Identity struct {
 	GID   uint32
 	Name  string
 	Shell string
+	Home  string
 }
 
 // Authenticator validates a (user, password) pair. On success it

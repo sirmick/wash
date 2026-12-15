@@ -247,13 +247,18 @@ func (s *Spawner) spawn(id Identity, name string, adoptExisting bool) (Session, 
 			Uid: id.UID,
 			Gid: id.GID,
 		}
-		// Grant group wash as a supplementary group (not the primary gid, so
-		// the user's own files keep the user's group) so the router can create
-		// its dirs under the group-writable, setgid /run/wash and dial nothing
-		// — the setgid bit lands everything group=wash for wash-login to reach.
-		// Requires CAP_SETGID, which wash-system has.
-		if gerr == nil {
-			cred.Groups = []uint32{washGID}
+		// Use the account's groups, never the service account's. The
+		// additional wash group allows access to the setgid runtime tree.
+		var groups []string
+		if u, err := user.Lookup(id.Name); err == nil && u.Uid == strconv.FormatUint(uint64(id.UID), 10) {
+			groups, err = u.GroupIds()
+			if err != nil {
+				return Session{}, false, fmt.Errorf("lookup user groups: %w", err)
+			}
+		}
+		cred.Groups, err = supplementaryGroups(id.GID, groups, washGID, gerr == nil)
+		if err != nil {
+			return Session{}, false, err
 		}
 		cmd.SysProcAttr = &syscall.SysProcAttr{
 			Credential: cred,
@@ -368,6 +373,23 @@ func generateSessID() (string, error) {
 	return "s-" + hex.EncodeToString(buf[:]), nil
 }
 
+func supplementaryGroups(primary uint32, groups []string, washGID uint32, hasWash bool) ([]uint32, error) {
+	var out []uint32
+	for _, group := range groups {
+		gid, err := strconv.ParseUint(group, 10, 32)
+		if err != nil {
+			return nil, fmt.Errorf("invalid user group: %w", err)
+		}
+		if uint32(gid) != primary && (!hasWash || uint32(gid) != washGID) {
+			out = append(out, uint32(gid))
+		}
+	}
+	if hasWash && washGID != primary {
+		out = append(out, washGID)
+	}
+	return out, nil
+}
+
 // childEnv is wash-login's environment with HOME/USER/LOGNAME re-pointed at the
 // authed user, for the spawned wash-router. wash-login runs as wash-system, so
 // its os.Environ() carries HOME=/var/lib/wash; the router is setuid to the
@@ -375,11 +397,13 @@ func generateSessID() (string, error) {
 // wash-system's home — unwritable by the user. The home comes from the user's
 // passwd entry, falling back to /home/<name>. Mirrors vmlogin's childEnv.
 func childEnv(id Identity, runRoot string) []string {
-	home := ""
-	if u, err := user.Lookup(id.Name); err == nil && u.HomeDir != "" {
-		home = u.HomeDir
-	} else if id.Name != "" {
-		home = "/home/" + id.Name
+	home := id.Home
+	if home == "" {
+		if u, err := user.Lookup(id.Name); err == nil && u.HomeDir != "" {
+			home = u.HomeDir
+		} else if id.Name != "" {
+			home = "/home/" + id.Name
+		}
 	}
 	// Per-uid XDG_RUNTIME_DIR. wash-login runs as wash-system, so its own
 	// XDG_RUNTIME_DIR (or none, under a system service) would otherwise pass
@@ -394,11 +418,14 @@ func childEnv(id Identity, runRoot string) []string {
 	parent := os.Environ()
 	env := make([]string, 0, len(parent)+4)
 	for _, kv := range parent {
-		if strings.HasPrefix(kv, "HOME=") || strings.HasPrefix(kv, "USER=") ||
+		if (id.Shell != "" && strings.HasPrefix(kv, "SHELL=")) || strings.HasPrefix(kv, "HOME=") || strings.HasPrefix(kv, "USER=") ||
 			strings.HasPrefix(kv, "LOGNAME=") || strings.HasPrefix(kv, "XDG_RUNTIME_DIR=") {
 			continue // replaced below with the authed user's values
 		}
 		env = append(env, kv)
+	}
+	if id.Shell != "" {
+		env = append(env, "SHELL="+id.Shell)
 	}
 	if home != "" {
 		env = append(env, "HOME="+home)
