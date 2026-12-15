@@ -41,6 +41,22 @@ async function openFm(
 }
 
 test.describe('open routing', () => {
+  test('a second desktop tab cannot reset a double-clicked image to the default folder', async ({ page, router }) => {
+    // Both shells mount the same viewer and request an initial folder scan.
+    const other = await page.context().newPage();
+    await other.goto(router.url);
+    await expect(other.locator('button[title="Apps"]')).toBeVisible();
+    await openFm(page, router);
+    await page.getByTestId('fm-entry-photo.png').dblclick();
+    // Wait past both mounts' debounced saves. The first scan alone can
+    // briefly show the right file even when a second scan wipes it out.
+    await router.waitForLog(/(com\.wash\.imageview save_state persisted[\s\S]*?){2}/);
+    await expect(other.getByTestId('iv-caption')).toContainText('photo.png', { timeout: 5000 });
+    await expect(page.getByTestId('iv-image')).toHaveJSProperty('naturalWidth', 8, { timeout: 5000 });
+    await expect(page.getByTestId('iv-caption')).toContainText('photo.png', { timeout: 5000 });
+    await other.close();
+  });
+
   test('double-clicking an image opens it in the image viewer', async ({ page, router }) => {
     await openFm(page, router);
 
