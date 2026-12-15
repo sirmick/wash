@@ -136,12 +136,16 @@ export function resolveWindowContent(instanceID: string): ResolvedWindowContent 
 // (docs/REMOTE.md §4 — per-origin app wiring). Elements register via
 // window.wash.openRawChannelFor; the per-client WS dispatch routes
 // matching frames through with that client's origin.
-const rawSubscribers = new Map<string, (bytes: WireBytes) => void>();
+type RawSubscriber = (bytes: WireBytes, replay: boolean) => void;
+const rawSubscribers = new Map<string, RawSubscriber>();
+// A resync announces one snapshot frame. Remember it even before the
+// terminal mounts (page reload), scoped just like the raw subscription.
+const replaySizes = new Map<string, number>();
 // pendingRaw queues bytes that arrive on a channel before any
 // subscriber registers (the BE typically writes its first byte the
 // moment the router binds the channel, ahead of the BE → FE
 // app_msg that tells the FE the channel id). Same origin-scoped key.
-const pendingRaw = new Map<string, WireBytes[]>();
+const pendingRaw = new Map<string, { bytes: WireBytes; replay: boolean }[]>();
 // pendingRawBytes mirrors pendingRaw's per-channel byte total so the cap
 // check is O(1) per push instead of re-summing the queue.
 const pendingRawBytes = new Map<string, number>();
@@ -266,9 +270,12 @@ export function deliverToInstance(instanceID: string, data: unknown): void {
 // into an unbounded queue (REVIEW-DATAPATH F7).
 export function deliverRaw(origin: Origin, channelID: number, bytes: WireBytes): boolean {
   const key = compoundChannelId(origin, channelID);
+  const size = replaySizes.get(key);
+  if (size !== undefined) replaySizes.delete(key);
+  const replay = size === bytes.length;
   const cb = rawSubscribers.get(key);
   if (cb) {
-    cb(bytes);
+    cb(bytes, replay);
     return true;
   }
   let q = pendingRaw.get(key);
@@ -276,12 +283,12 @@ export function deliverRaw(origin: Origin, channelID: number, bytes: WireBytes):
     q = [];
     pendingRaw.set(key, q);
   }
-  q.push(bytes);
+  q.push({ bytes, replay });
   let total = (pendingRawBytes.get(key) ?? 0) + bytes.length;
   if (total > PENDING_RAW_CAP_BYTES) {
     let dropped = 0;
     while (q.length > 1 && total > PENDING_RAW_CAP_BYTES) {
-      const old = q.shift()!;
+      const old = q.shift()!.bytes;
       total -= old.length;
       dropped += old.length;
     }
@@ -291,14 +298,14 @@ export function deliverRaw(origin: Origin, channelID: number, bytes: WireBytes):
   return false;
 }
 
-export function subscribeRaw(origin: Origin, channelID: number, cb: (bytes: WireBytes) => void): () => void {
+export function subscribeRaw(origin: Origin, channelID: number, cb: RawSubscriber): () => void {
   const key = compoundChannelId(origin, channelID);
   rawSubscribers.set(key, cb);
   const q = pendingRaw.get(key);
   if (q) {
     pendingRaw.delete(key);
     pendingRawBytes.delete(key);
-    for (const b of q) cb(b);
+    for (const { bytes, replay } of q) cb(bytes, replay);
   }
   return () => {
     if (rawSubscribers.get(key) === cb) {
@@ -310,6 +317,7 @@ export function subscribeRaw(origin: Origin, channelID: number, cb: (bytes: Wire
 export function closeRawSubscriber(origin: Origin, channelID: number): void {
   const key = compoundChannelId(origin, channelID);
   rawSubscribers.delete(key);
+  replaySizes.delete(key);
   pendingRaw.delete(key);
   pendingRawBytes.delete(key);
   const onUnbind = unbindSubscribers.get(key);
@@ -346,8 +354,8 @@ export function subscribeUnbind(origin: Origin, channelID: number, cb: () => voi
 // stream, and a clean reset + realigned snapshot now restores it. The
 // callback runs synchronously, BEFORE the snapshot bytes that follow on
 // the raw channel (same WS message order), so the snapshot renders into a
-// reset terminal. Unlike rawSubscribers there is no pending queue — a
-// resync for an unsubscribed channel is a harmless no-op.
+// reset terminal. A fresh terminal needs no reset, but its queued raw
+// frame still carries the replay flag so old probes stay silent.
 const resyncSubscribers = new Map<string, () => void>();
 
 export function subscribeResync(origin: Origin, channelID: number, cb: () => void): () => void {
@@ -360,8 +368,11 @@ export function subscribeResync(origin: Origin, channelID: number, cb: () => voi
   };
 }
 
-export function deliverResync(origin: Origin, channelID: number): void {
-  resyncSubscribers.get(compoundChannelId(origin, channelID))?.();
+export function deliverResync(origin: Origin, channelID: number, replayBytes = 0): void {
+  const key = compoundChannelId(origin, channelID);
+  if (replayBytes > 0) replaySizes.set(key, replayBytes);
+  else replaySizes.delete(key);
+  resyncSubscribers.get(key)?.();
 }
 
 // ---- Display window ↔ video channel registry ----

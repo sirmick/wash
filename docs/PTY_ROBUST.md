@@ -98,6 +98,16 @@ SGR reset) is exactly how a terminal ends up stuck in the wrong mode. So
   (docs/FLAKE_LOG.md 2026-08-08). "Self-consistent" is a claim about
   *ordering*, and ordering only holds for things that travel as bytes.
 
+  **Replaying history must not type into the PTY.** A program can query
+  terminal modes, device attributes, cursor position and colors, then
+  exit. Answering those queries again would send the replies to whatever
+  is reading the PTY now, often an idle shell. On both reattach and resync,
+  `channel.resync.replay_bytes` gives the size of the single raw snapshot
+  frame. An absent or zero size leaves the next frame live. The shell
+  preserves the flag on buffered frames, even before the terminal mounts.
+  The terminal brackets replay in xterm's write queue so live queries and
+  user input still work. See `e2e/tests/term-replay-replies.spec.ts`.
+
 This is *exactly the reattach replay path* (B2 mode re-seed + `realignReplay`
 torn-head trim + B3 reflow), promoted to a first-class operation the
 wedge-recovery path can trigger without a full reconnect. The only thing ever

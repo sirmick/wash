@@ -241,6 +241,7 @@ interface ShellChannelUnbind {
 
 interface ShellChannelResync {
   t: 'channel.resync';
+  replay_bytes?: number;
   channel_id: number;
   window_id: number;
   kind?: string;
@@ -930,7 +931,7 @@ function makeHandlers(client: RouterClient): ClientHandlers {
         // and just recovered — the trail you want when chasing a terminal
         // that "went black" under an otherwise-healthy socket.
         shellLog('info', 'resync', `channel ${msg.channel_id} resync (origin=${client.origin})`);
-        deliverResync(client.origin, msg.channel_id);
+        deliverResync(client.origin, msg.channel_id, msg.replay_bytes);
         break;
       }
       // Link-health telemetry (docs/QOS.md): the LOCAL router's per-class

@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { deliverRaw, subscribeRaw, closeRawSubscriber } from './api.ts';
+import { deliverRaw, deliverResync, subscribeRaw, closeRawSubscriber } from './api.ts';
 import { LOCAL_ORIGIN } from './clients.ts';
 
 test('deliverRaw reports consumed=true only when a subscriber exists', () => {
@@ -71,5 +71,44 @@ test('closeRawSubscriber clears parked bytes', () => {
   const unsub = subscribeRaw(LOCAL_ORIGIN, ch, (b) => got.push(b.length));
   assert.deepEqual(got, []);
   unsub();
+  closeRawSubscriber(LOCAL_ORIGIN, ch);
+});
+
+test('only the announced snapshot is replay, including before terminal mount', () => {
+  const ch = 105;
+  const frame = () => new Uint8Array(8);
+  const got: boolean[] = [];
+  const record = (_bytes: Uint8Array, replay: boolean) => got.push(replay);
+  subscribeRaw('remote', ch, record);
+  deliverResync(LOCAL_ORIGIN, ch, 8);
+  deliverRaw('remote', ch, frame());
+  deliverRaw(LOCAL_ORIGIN, ch, frame());
+  deliverRaw(LOCAL_ORIGIN, ch, frame());
+  subscribeRaw(LOCAL_ORIGIN, ch, record);
+  assert.deepEqual(got, [false, true, false]);
+
+  deliverResync(LOCAL_ORIGIN, ch, 8);
+  deliverRaw(LOCAL_ORIGIN, ch, frame());
+  deliverRaw(LOCAL_ORIGIN, ch, frame());
+  assert.deepEqual(got.slice(3), [true, false]);
+  closeRawSubscriber('remote', ch);
+  closeRawSubscriber(LOCAL_ORIGIN, ch);
+});
+
+test('a reset without history, a mismatched frame or unbind cannot mute later live output', () => {
+  const ch = 106;
+  const got: boolean[] = [];
+  const send = () => deliverRaw(LOCAL_ORIGIN, ch, new Uint8Array(8));
+  deliverResync(LOCAL_ORIGIN, ch, 8);
+  closeRawSubscriber(LOCAL_ORIGIN, ch);
+  subscribeRaw(LOCAL_ORIGIN, ch, (_, replay) => got.push(replay));
+  send();
+  deliverResync(LOCAL_ORIGIN, ch, 8);
+  deliverResync(LOCAL_ORIGIN, ch, 0);
+  send();
+  deliverResync(LOCAL_ORIGIN, ch, 8);
+  deliverRaw(LOCAL_ORIGIN, ch, new Uint8Array(4));
+  send();
+  assert.deepEqual(got, [false, false, false, false]);
   closeRawSubscriber(LOCAL_ORIGIN, ch);
 });
