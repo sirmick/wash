@@ -153,10 +153,18 @@ func TestSpawnIdentityUsesAccountInsteadOfServiceDefaults(t *testing.T) {
 		t.Fatalf("identity: %+v, %v", id, err)
 	}
 	t.Setenv("HOME", "/var/lib/wash")
+	t.Setenv("PWD", "/service")
+	t.Setenv("OLDPWD", "/service")
+	t.Setenv("XDG_STATE_HOME", "/service/state")
+	t.Setenv("XDG_CONFIG_HOME", "/service/config")
 	t.Setenv("SHELL", "/bin/false")
 	env := childEnv(id, t.TempDir())
 	if !slices.Contains(env, "HOME=/users/alex") || !slices.Contains(env, "SHELL=/bin/zsh") || slices.Contains(env, "HOME=/var/lib/wash") || slices.Contains(env, "SHELL=/bin/false") {
 		t.Fatal("wrong account environment")
+	}
+	if slices.Contains(env, "PWD=/service") || slices.Contains(env, "OLDPWD=/service") ||
+		slices.Contains(env, "XDG_STATE_HOME=/service/state") || slices.Contains(env, "XDG_CONFIG_HOME=/service/config") {
+		t.Fatal("session inherited service paths")
 	}
 	if _, err := s.spawnIdentity(Payload{Name: "alex", UID: 1299}); err == nil {
 		t.Fatal("accepted stale UID")

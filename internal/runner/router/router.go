@@ -258,6 +258,19 @@ func Run(args []string) int {
 		}
 	}
 
+	// A login router runs as the account now. Start its apps in the
+	// account home, even if the login service started in /. Keep the
+	// desktop usable when a home mount is temporarily unavailable.
+	if *listenUnix != "" {
+		if home := os.Getenv("HOME"); filepath.IsAbs(home) {
+			if err := os.Chdir(home); err != nil {
+				log.Printf("login home unavailable: %v", err)
+			} else {
+				_ = os.Setenv("PWD", home)
+			}
+		}
+	}
+
 	// --login-env: adopt the user's login-shell environment before
 	// anything reads PATH or spawns. Done here — after the log-file
 	// redirect so the outcome lands in the session log, before app

@@ -231,12 +231,6 @@ func (s *Spawner) spawn(id Identity, name string, adoptExisting bool) (Session, 
 	// /dev/null, so a crash-before-logging is still diagnosable.
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
-	// Re-point HOME/USER/LOGNAME at the authed user. wash-login runs as
-	// wash-system (HOME=/var/lib/wash); without this the router — though
-	// spawned under the target uid below — inherits wash-system's HOME and
-	// resolves ~/.config/wash, ~/.cache, and the fm/edit start dir to a path
-	// the user can't write (perm denied; wash-vscode's code-server download
-	// was the visible failure). Mirrors the vmlogin launcher's childEnv.
 	cmd.Env = childEnv(id, s.runRoot())
 
 	// Setuid only when target differs from self. Avoids the
@@ -418,9 +412,14 @@ func childEnv(id Identity, runRoot string) []string {
 	parent := os.Environ()
 	env := make([]string, 0, len(parent)+4)
 	for _, kv := range parent {
-		if (id.Shell != "" && strings.HasPrefix(kv, "SHELL=")) || strings.HasPrefix(kv, "HOME=") || strings.HasPrefix(kv, "USER=") ||
-			strings.HasPrefix(kv, "LOGNAME=") || strings.HasPrefix(kv, "XDG_RUNTIME_DIR=") {
-			continue // replaced below with the authed user's values
+		key, _, _ := strings.Cut(kv, "=")
+		switch key {
+		case "HOME", "USER", "LOGNAME", "SHELL", "XDG_RUNTIME_DIR", "PWD", "OLDPWD":
+			continue
+		case "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME":
+			// The service's private directories belong to wash-system.
+			// Let the account's profile or the XDG defaults set these.
+			continue
 		}
 		env = append(env, kv)
 	}
