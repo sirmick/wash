@@ -428,7 +428,37 @@ const (
 )
 
 type PromptResponse struct {
-	StopReason string `json:"stopReason"`
+	StopReason string          `json:"stopReason"`
+	Meta       json.RawMessage `json:"_meta,omitempty"`
+}
+
+// TerminalFailure reads AIR v1 sessionFailure from the prompt result. Codex
+// can return end_turn even on a failed turn. Ignore retry warnings and
+// unrelated extensions, and never infer a failure from transcript text.
+func (r PromptResponse) TerminalFailure() string {
+	if len(r.Meta) != 0 {
+		var meta struct {
+			JetBrains struct {
+				Air struct {
+					Version        int
+					SessionFailure struct{ Severity, Title string }
+				}
+			}
+		}
+		if json.Unmarshal(r.Meta, &meta) == nil {
+			air := meta.JetBrains.Air
+			if air.Version == 1 && air.SessionFailure.Severity == "error" {
+				if title := air.SessionFailure.Title; title != "" {
+					return title
+				}
+				return "The adapter reported a terminal session failure."
+			}
+		}
+	}
+	if r.StopReason == StopRefusal {
+		return "The agent refused the request."
+	}
+	return ""
 }
 
 type CancelNotification struct {

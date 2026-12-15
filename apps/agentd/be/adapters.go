@@ -37,6 +37,7 @@ import (
 	"github.com/sirmick/wash/internal/agentproto"
 	"github.com/sirmick/wash/internal/version"
 	"github.com/sirmick/wash/pkg/sdk"
+	"github.com/sirmick/wash/pkg/wire"
 )
 
 // initTimeout bounds the handshake. An adapter that has not answered
@@ -472,7 +473,9 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 		// asyncTasks: claude-agent-acp reports background work (a Bash
 		// run in the background) so an agent waiting on it shows as
 		// such, not as idle.
-		Meta: map[string]any{"jetbrains": map[string]any{"air": map[string]any{"version": 1, "capabilities": []string{"asyncTasks"}}}},
+		// sessionFailure: codex-acp otherwise renders policy errors as
+		// assistant prose and reports an ordinary end_turn.
+		Meta: map[string]any{"jetbrains": map[string]any{"air": map[string]any{"version": 1, "capabilities": []string{"asyncTasks", "sessionFailure"}}}},
 	}, acp.Implementation{Name: "wash", Title: "wash", Version: version.Version})
 	if err != nil {
 		h.stop()
@@ -541,6 +544,10 @@ func promptHosted(h *hosted, t turn) (next turn) {
 	}
 	blocks = append(blocks, t.blocks...)
 	res, err := h.client.Prompt(ctx, h.sessionID, blocks...)
+	failure := res.TerminalFailure()
+	if err == nil && failure != "" {
+		err = errors.New(failure)
+	}
 	h.mu.Lock()
 	abandoned, interrupted := h.abandoned, h.interrupted
 	h.abandoned, h.interrupted = false, false
@@ -581,7 +588,14 @@ func promptHosted(h *hosted, t turn) (next turn) {
 			// to find the router log to learn which. The composer stays
 			// usable: the session is still up, so the next prompt is the
 			// retry.
-			h.note("The turn failed: " + turnError(err) + "\n\nThe session is still open — send again to retry.")
+			if failure != "" {
+				h.note("The turn failed: " + failure)
+				if h.conn != nil {
+					desktop(h.conn, agentproto.Notify{Key: h.key, Title: h.agent + " turn failed", Body: failure, Level: wire.NotifyLevelError})
+				}
+			} else {
+				h.note("The turn failed: " + turnError(err) + "\n\nThe session is still open — send again to retry.")
+			}
 		}
 		return turn{}
 	case res.StopReason == acp.StopCancelled:

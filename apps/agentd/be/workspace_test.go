@@ -1281,3 +1281,65 @@ func TestTeamViewShowsTheQueueAndUnreported(t *testing.T) {
 		t.Fatalf("unreported = %v", red["unreported"])
 	}
 }
+
+// codex-acp 2.15 returns end_turn even when the provider rejected a turn.
+// A second inbox delivery must wait for explicit resume.
+func TestTerminalFailurePausesInbox(t *testing.T) {
+	withStateDir(t)
+	reset()
+	withState(t, 1)
+	h := &hosted{key: "acp:policy", agent: "codex", sessionID: "lead", cwd: t.TempDir()}
+	a := newScriptedAdapter(t, h)
+	bindTranscript(h.key, h.sessionID, h.record(), h.cwd, time.Now())
+	h.register()
+	h.sessionReady.Store(true)
+	s, err := swarm.Open(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.Setup("lead", "codex", h.cwd, "Team", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := workspaces
+	defer func() { workspaces = old }()
+	ws := &workspaceService{store: s}
+	workspaces = ws
+	send := func(body string) {
+		t.Helper()
+		if err := s.Mutate("lead", true, func(w *swarm.Workspace, _ *swarm.Member) error {
+			_, err := swarm.AddMessage(w, w.Lead, w.Lead, "instruction", body, "", "", "")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("first")
+	batch, err := s.Next("lead")
+	if err != nil || len(batch) != 1 || !h.claim() {
+		t.Fatalf("claim: %v %v", batch, err)
+	}
+	send("second")
+	done := make(chan turn, 1)
+	go func() { done <- promptHosted(h, inboxTurn(batch, func(swarm.Message) string { return "test" })) }()
+	p := a.next(t)
+	fmt.Fprintf(a.out, `{"jsonrpc":"2.0","id":%s,"result":{"stopReason":"end_turn","_meta":{"jetbrains":{"air":{"version":1,"sessionFailure":{"category":"request","severity":"error","title":"Blocked by provider"}}}}}}`+"\n", p.id)
+	if next := <-done; !next.empty() {
+		t.Fatal("automatic continuation after failure")
+	}
+	ws.dispatch()
+	got := s.View("lead")
+	if got.State != "paused" || got.Messages[0].State != "uncertain" || got.Messages[1].State != "queued" {
+		t.Fatalf("workspace %s messages %+v", got.State, got.Messages)
+	}
+	waitRow(t, h.key, func(r agentproto.Row) bool { return r.State == "failed" })
+	if !strings.Contains(fmt.Sprint(snapshot(h.key)), "Blocked by provider") {
+		t.Fatal("missing failure detail")
+	}
+	if _, err := ws.lifecycle(context.Background(), h, "member_resume", w.Lead); err != nil {
+		t.Fatal(err)
+	}
+	if batch, err = s.Next("lead"); err != nil || len(batch) != 1 || batch[0].Body != "second" {
+		t.Fatalf("after resume: %v %v", batch, err)
+	}
+}

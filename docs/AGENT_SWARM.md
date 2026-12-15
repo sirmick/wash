@@ -168,6 +168,12 @@ names and schemas below are provisional; these distinctions are the contract.
 4. A paused or failed member retains pending messages. Stopping a turn pauses
    automatic inbox dispatch, so queued mail cannot immediately undo the user's
    Stop action. Resume is explicit.
+   An ACP refusal or an AIR v1 `sessionFailure` error in a prompt result
+   pauses the affected member. A lead failure pauses all inbox dispatch.
+   Wash keeps the failed batch as uncertain because work may have run
+   before the error. Inspect the transcript and results before using
+   `member_resume`. Use `message_retry` only for messages that need replay.
+   Retry warnings alone do not pause dispatch.
 5. `member_update.waiting` records the reason and optional correlation ID, returns promptly,
    and instructs the agent to finish its turn. The agent is only actually waiting
    once the turn ends. Recheck the inbox then: a reply arriving before the yield
