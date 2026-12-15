@@ -155,19 +155,29 @@ func (f *FS) ListN(p string, maxEntries int) (entries []Entry, abs string, total
 		return nil, abs, 0, err
 	}
 	defer dir.Close()
-	infos, err := dir.Readdir(-1)
+	// Readdir aborts the whole listing if even one child cannot be
+	// statted (common for a different user's FUSE mount in /tmp).
+	// Read names first so a child error never masks a directory error.
+	names, err := dir.Readdirnames(-1)
 	if err != nil {
 		return nil, abs, 0, err
 	}
-	total = len(infos)
-	if len(infos) > maxEntries {
-		infos = infos[:maxEntries]
-	}
-	out := make([]Entry, 0, len(infos))
+	out := make([]Entry, 0, min(len(names), maxEntries))
 	owners := map[uint32]string{}
 	groups := map[uint32]string{}
 	mounts := mountPoints()
-	for _, fi := range infos {
+	for _, name := range names {
+		fi, err := os.Lstat(filepath.Join(abs, name))
+		if errors.Is(err, os.ErrPermission) || errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, abs, 0, err
+		}
+		total++
+		if len(out) == maxEntries {
+			continue
+		}
 		e := entryFor(abs, fi, owners, groups)
 		if e.Type == "dir" && mounts[filepath.Join(abs, fi.Name())] {
 			e.Mount = true
@@ -236,17 +246,20 @@ func (f *FS) Complete(partial string, maxMatches int) []string {
 		return nil
 	}
 	defer d.Close()
-	infos, err := d.Readdir(-1)
+	names, err := d.Readdirnames(-1)
 	if err != nil {
 		return nil
 	}
 	matches := make([]string, 0, 16)
-	for _, fi := range infos {
-		name := fi.Name()
+	for _, name := range names {
 		if !strings.HasPrefix(name, prefix) {
 			continue
 		}
 		full := filepath.Join(abs, name)
+		fi, err := os.Lstat(full)
+		if err != nil {
+			continue
+		}
 		if fi.IsDir() {
 			full += "/"
 		}

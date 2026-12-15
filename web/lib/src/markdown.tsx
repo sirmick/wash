@@ -3,8 +3,8 @@
 // Agents answer in Markdown, so a transcript that renders it as
 // pre-wrapped text shows `###` and backticks as literal noise.
 //
-// The important decision here is what this DOESN'T do: it never produces
-// an HTML string, and nothing ever reaches innerHTML. Every node is built
+// The renderer never turns agent text into HTML. Visual engines run in
+// isolated frames and receive source through a message channel. Every node is built
 // with Solid or the KaTeX DOM API, so agent output — which is model-generated text
 // wash does not control — has no path to executing anything, and there is
 // no sanitiser to get subtly wrong. That is worth more than completeness:
@@ -22,7 +22,10 @@
 // reply is the commonest thing anyone does with one. Their URLs and the
 // files they name are links, as in prose (path-links.tsx).
 
-import { For, Show, createSignal, onCleanup, onMount } from 'solid-js';
+import { Button } from './button';
+import { Visual, formats } from './visual';
+import { saveDownload } from './save-download';
+import { createMemo, For, Show, createSignal, onCleanup, onMount } from 'solid-js';
 import type { Component, JSX } from 'solid-js';
 import { tokens } from './tokens';
 import { washCopyText } from './clipboard';
@@ -34,7 +37,7 @@ type Block =
   | { t: 'math'; source: string }
   | { t: 'p'; lines: string[] }
   | { t: 'h'; level: number; text: string }
-  | { t: 'code'; lang: string; lines: string[] }
+  | { t: 'code'; lang: string; lines: string[]; closed: boolean }
   | { t: 'quote'; lines: string[] }
   | { t: 'list'; ordered: boolean; start: number; items: string[] }
   | { t: 'table'; head: string[]; rows: string[][]; align: Align[] };
@@ -113,8 +116,9 @@ export function parseBlocks(src: string): Block[] {
       // An unterminated fence runs to the end — which is exactly what a
       // half-streamed code block looks like, and it must still render.
       while (i < lines.length && !fenceClose(lines[i], fence)) body.push(lines[i++]);
-      i++; // consume the closing fence if present
-      out.push({ t: 'code', lang: fence.lang, lines: body });
+      const closed = i < lines.length;
+      if (closed) i++;
+      out.push({ t: 'code', lang: fence.lang, lines: body, closed });
       continue;
     }
 
@@ -455,9 +459,15 @@ export interface MarkdownProps {
 }
 
 /** Renders Markdown as Solid elements. Never touches innerHTML. */
-export const Markdown: Component<MarkdownProps> = (props) => (
-  <div style={{ display: 'flex', 'flex-direction': 'column', gap: `${tokens.spaceMd}px` }}>
-    <For each={parseBlocks(props.text)}>
+export const Markdown: Component<MarkdownProps> = (props) => {
+  // Keep completed frames and their zoom/source state while later prose streams.
+  const blocks = createMemo<Block[]>((prev = []) => parseBlocks(props.text).map((b, i) => {
+    const old = prev[i];
+    return b.t === 'code' && b.closed && old?.t === 'code' && old.closed &&
+      b.lang === old.lang && b.lines.join('\n') === old.lines.join('\n') ? old : b;
+  }));
+  return <div style={{ display: 'flex', 'flex-direction': 'column', gap: `${tokens.spaceMd}px` }}>
+    <For each={blocks()}>
       {(b) => (
         <>
           {b.t === 'math' && <Equation source={b.source} />}
@@ -480,12 +490,13 @@ export const Markdown: Component<MarkdownProps> = (props) => (
             </div>
           </Show>
 
-          <Show when={b.t === 'code'}>
-            <CodeBlock
-              code={(b as { lines: string[] }).lines.join('\n')}
-              lang={(b as { lang: string }).lang}
-            />
-          </Show>
+          {b.t === 'code' && (() => {
+            const code = b.lines.join('\n');
+            const lang = b.lang.toLowerCase();
+            const block = () => <CodeBlock code={code} lang={b.lang} />;
+            return b.closed && formats.includes(lang)
+              ? <Visual code={code} lang={lang}>{block()}</Visual> : block();
+          })()}
 
           <Show when={b.t === 'quote'}>
             <div
@@ -501,6 +512,17 @@ export const Markdown: Component<MarkdownProps> = (props) => (
           </Show>
 
           <Show when={b.t === 'table'}>
+            {b.t === 'table' && <div style={{display:'flex', gap:'6px'}}>
+              <Button size="sm" onClick={() => washCopyText(
+                [b.head,...b.rows].map(row => row.join('\t')).join('\n'))}>Copy table</Button>
+              <Button size="sm" onClick={() => {
+                const csv = [b.head,...b.rows].map(row => row.map(cell => {
+                  const safe = /^[=+@-]/.test(cell) && !Number.isFinite(Number(cell)) ? "'" + cell : cell;
+                  return '"' + safe.replaceAll('"','""') + '"';
+                }).join(',')).join('\r\n');
+                saveDownload('table.csv', [new TextEncoder().encode(csv)], 'table-download');
+              }}>CSV</Button>
+            </div>}
             {/* Its own scroll container. A wide table must not make the
                 whole transcript scroll sideways — the same rule the code
                 blocks follow. */}
@@ -579,8 +601,8 @@ export const Markdown: Component<MarkdownProps> = (props) => (
         </>
       )}
     </For>
-  </div>
-);
+  </div>;
+};
 
 // The link helpers live with the path links; these were always here.
 export { LinkText, isWebURL, trimURL };

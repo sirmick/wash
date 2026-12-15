@@ -237,5 +237,6 @@ func (a *suAuth) resolveAfterAuth(user string) (Identity, error) {
 		GID:   u.GID,
 		Name:  u.Name,
 		Shell: u.Shell,
+		Home:  u.Home,
 	}, nil
 }

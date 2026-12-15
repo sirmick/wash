@@ -385,32 +385,37 @@ func (s *Server) handoffToSession(w http.ResponseWriter, r *http.Request, target
 	}
 }
 
-// spawnFor materialises an Identity from the cookie payload and
-// runs the Spawner. Used by /ws auto-spawn and /sessions/new.
-// gid + shell aren't in the cookie; we stub them with the wash-login
-// process's gid + /bin/sh, which is correct for the --auth-test
-// dev path. Real shadow-auth resolves these from the user database
-// at auth time and the picker spawn re-derives from a richer cookie
-// payload — out of v1 scope.
+// The cookie identifies the account. Re-read the account before a
+// privilege change so a stale cookie cannot select another user's groups.
+func (s *Server) spawnIdentity(payload Payload) (Identity, error) {
+	if test, ok := s.auth.(*testAuth); ok {
+		if payload.UID != test.uid || payload.Name != test.user {
+			return Identity{}, ErrInvalidCredentials
+		}
+		return Identity{UID: test.uid, GID: test.gid, Name: test.user, Shell: test.shell}, nil
+	}
+	if s.users == nil {
+		return Identity{}, ErrInvalidCredentials
+	}
+	u, err := s.users.Lookup(payload.Name)
+	if err != nil || u.UID != payload.UID || u.Name != payload.Name {
+		return Identity{}, ErrInvalidCredentials
+	}
+	return Identity{UID: u.UID, GID: u.GID, Name: u.Name, Shell: u.Shell, Home: u.Home}, nil
+}
+
 func (s *Server) spawnFor(payload Payload, name string) (Session, error) {
-	id := Identity{
-		UID:   payload.UID,
-		GID:   uint32(0),
-		Name:  payload.Name,
-		Shell: "/bin/sh",
+	id, err := s.spawnIdentity(payload)
+	if err != nil {
+		return Session{}, err
 	}
 	return s.spawner.Spawn(id, name)
 }
 
-// spawnIfNone is spawnFor for the auto-attach path: it adopts a
-// session that another request spawned while this one waited for the
-// spawn lock, rather than forking a second router for the same user.
 func (s *Server) spawnIfNone(payload Payload, name string) (Session, bool, error) {
-	id := Identity{
-		UID:   payload.UID,
-		GID:   uint32(0),
-		Name:  payload.Name,
-		Shell: "/bin/sh",
+	id, err := s.spawnIdentity(payload)
+	if err != nil {
+		return Session{}, false, err
 	}
 	return s.spawner.SpawnIfNone(id, name)
 }

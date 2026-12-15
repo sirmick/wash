@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -139,4 +140,40 @@ func names(users []User) []string {
 		out[i] = u.Name
 	}
 	return out
+}
+
+func TestSpawnIdentityUsesAccountInsteadOfServiceDefaults(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "passwd")
+	if err := os.WriteFile(p, []byte("alex:x:1298:823::/users/alex:/bin/zsh\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := Server{users: &PasswdLister{Path: p}}
+	id, err := s.spawnIdentity(Payload{Name: "alex", UID: 1298})
+	if err != nil || id.GID != 823 {
+		t.Fatalf("identity: %+v, %v", id, err)
+	}
+	t.Setenv("HOME", "/var/lib/wash")
+	t.Setenv("PWD", "/service")
+	t.Setenv("OLDPWD", "/service")
+	t.Setenv("XDG_STATE_HOME", "/service/state")
+	t.Setenv("XDG_CONFIG_HOME", "/service/config")
+	t.Setenv("SHELL", "/bin/false")
+	env := childEnv(id, t.TempDir())
+	if !slices.Contains(env, "HOME=/users/alex") || !slices.Contains(env, "SHELL=/bin/zsh") || slices.Contains(env, "HOME=/var/lib/wash") || slices.Contains(env, "SHELL=/bin/false") {
+		t.Fatal("wrong account environment")
+	}
+	if slices.Contains(env, "PWD=/service") || slices.Contains(env, "OLDPWD=/service") ||
+		slices.Contains(env, "XDG_STATE_HOME=/service/state") || slices.Contains(env, "XDG_CONFIG_HOME=/service/config") {
+		t.Fatal("session inherited service paths")
+	}
+	if _, err := s.spawnIdentity(Payload{Name: "alex", UID: 1299}); err == nil {
+		t.Fatal("accepted stale UID")
+	}
+}
+
+func TestRouterKeepsAccountGroupsAlongsideWash(t *testing.T) {
+	got, err := supplementaryGroups(823, []string{"823", "10", "44", "993"}, 993, true)
+	if err != nil || !slices.Equal(got, []uint32{10, 44, 993}) {
+		t.Fatalf("router groups: %v, %v", got, err)
+	}
 }

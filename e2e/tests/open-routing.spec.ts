@@ -16,6 +16,7 @@ const PNG = Buffer.from(
 const PATCH = '--- a/note.txt\n+++ b/note.txt\n@@ -1 +1 @@\n-before\n+after\n';
 
 function seedOpenables(root: string): void {
+  writeFileSync(join(root, 'another.png'), PNG);
   writeFileSync(join(root, 'change.diff'), PATCH);
   writeFileSync(join(root, 'change.patch'), PATCH);
   writeFileSync(join(root, 'photo.png'), PNG);
@@ -44,6 +45,22 @@ async function openFm(
 }
 
 test.describe('open routing', () => {
+  test('a second desktop tab cannot reset a double-clicked image to the default folder', async ({ page, router }) => {
+    // Both shells mount the same viewer and request an initial folder scan.
+    const other = await page.context().newPage();
+    await other.goto(router.url);
+    await expect(other.locator('button[title="Apps"]')).toBeVisible();
+    await openFm(page, router);
+    await page.getByTestId('fm-entry-photo.png').dblclick();
+    // Wait past both mounts' debounced saves. The first scan alone can
+    // briefly show the right file even when a second scan wipes it out.
+    await router.waitForLog(/(com\.wash\.imageview save_state persisted[\s\S]*?){2}/);
+    await expect(other.getByTestId('iv-caption')).toContainText('photo.png', { timeout: 5000 });
+    await expect(page.getByTestId('iv-image')).toHaveJSProperty('naturalWidth', 8, { timeout: 5000 });
+    await expect(page.getByTestId('iv-caption')).toContainText('photo.png', { timeout: 5000 });
+    await other.close();
+  });
+
   test('double-clicking an image opens it in the image viewer', async ({ page, router }) => {
     await openFm(page, router);
 
@@ -55,6 +72,11 @@ test.describe('open routing', () => {
     await expect(page.locator('wash-app-imageview [data-testid="iv-image"]')).toBeVisible({ timeout: 15_000 });
     // The list found the sibling image too.
     await expect(page.locator('wash-app-imageview [data-testid="iv-thumb-photo.png"]')).toBeVisible();
+    await expect(page.getByTestId('iv-caption')).toContainText('photo.png');
+    await expect(page.getByTestId('iv-image')).toHaveJSProperty('naturalWidth', 8);
+    await page.reload();
+    await expect(page.getByTestId('iv-caption')).toContainText('photo.png');
+    await expect(page.getByTestId('iv-image')).toHaveJSProperty('naturalWidth', 8);
   });
 
   test('double-clicking a markdown file opens it in the editor', async ({ page, router }) => {

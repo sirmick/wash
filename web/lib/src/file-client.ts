@@ -16,13 +16,15 @@
 
 interface WashRawApi {
   sendAppMsg(instanceID: string, data: unknown): void;
-  openRawChannel(channelID: number, onBytes: (bytes: Uint8Array) => void): () => void;
+  openRawChannelFor(origin: string, channelID: number, onBytes: (bytes: Uint8Array) => void): () => void;
 }
 const washApi = (): WashRawApi => (window as unknown as { wash: WashRawApi }).wash;
 
 export interface FileClientOptions {
   /** the app's own instance id (props.instance). */
   instance: string;
+  /** Raw channel numbers are scoped to a single router connection. */
+  origin: string;
   /** the host to listen on for the file_channel/file_done pushes. EventTarget,
    *  not HTMLElement: add/removeEventListener is all this uses, and demanding
    *  an element meant a test could not hand it a plain EventTarget. */
@@ -115,10 +117,24 @@ export function createFileClient(opts: FileClientOptions): FileClient {
     await acquire();
     const reqID = `${opts.instance}-fc-${++seq}`;
     const chunks: Uint8Array[] = [];
-    let unsubscribe: (() => void) | null = null;
+    let unsubscribe: () => void = () => {};
     let timer: number | undefined;
 
-    const channelPromise = new Promise<ChannelInfo>((res) => onChannel.set(reqID, res));
+    // Subscribe during the announcement. A relay can deliver the bytes and
+    // channel close in the same task, before an awaited promise resumes.
+    const channelPromise = new Promise<ChannelInfo>((resolve, reject) => {
+      onChannel.set(reqID, (info) => {
+        onChannel.delete(reqID);
+        try {
+          unsubscribe = washApi().openRawChannelFor(opts.origin, info.channelID, (bytes) => {
+            chunks.push(bytes.slice());
+          });
+          resolve(info);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    });
     const donePromise = new Promise<{ status: string; error?: string }>((res) => onDone.set(reqID, res));
     const timeout = new Promise<never>((_, rej) => {
       timer = window.setTimeout(() => rej(new Error('file fetch timeout')), timeoutMs);
@@ -136,20 +152,15 @@ export function createFileClient(opts: FileClientOptions): FileClient {
       if (first.t === 'done') {
         throw new Error(first.d.error || 'file fetch failed');
       }
-      // Subscribe; the shell buffers any bytes that landed before now and
-      // flushes them on subscribe, so nothing is lost between the
-      // file_channel push and here.
-      unsubscribe = washApi().openRawChannel(first.info.channelID, (bytes) => {
-        chunks.push(bytes.slice()); // copy: the shell may reuse the buffer
-      });
       const done = await Promise.race([donePromise, timeout]);
       if (done.status !== 'done') {
         throw new Error(done.error || 'file fetch failed');
       }
+      if (!chunks.length) throw new Error('No image data received');
       return URL.createObjectURL(new Blob(chunks as BlobPart[], { type: first.info.mime }));
     } finally {
       if (timer !== undefined) clearTimeout(timer);
-      unsubscribe?.();
+      unsubscribe();
       onChannel.delete(reqID);
       onDone.delete(reqID);
       release();

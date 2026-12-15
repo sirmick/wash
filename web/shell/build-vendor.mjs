@@ -165,4 +165,16 @@ await xtermAddon('@xterm/addon-unicode11', 'xterm-unicode11', ['Unicode11Addon']
 // See web/lib/vite.config.ts; that build writes wash-ui.js into
 // this same /vendor/ output dir.
 
+
+// Each renderer runs alone in an opaque-origin frame. Bundle its dependencies
+// here so the frame needs no module loader or network access.
+for (const name of ['mermaid', 'plantuml', 'vega-lite']) {
+  await build({
+    ...shared, format: 'iife', legalComments: 'eof',
+    // Minifying TeaVM's generated labeled loops can produce invalid JS.
+    minify: name !== 'plantuml',
+    entryPoints: [resolve(__dirname, '../lib/src/visuals', name + '.js')],
+    outfile: resolve(outDir, 'visual-' + name + '.js'),
+  });
+}
 console.log(`build-vendor: wrote bundles to ${outDir}`);

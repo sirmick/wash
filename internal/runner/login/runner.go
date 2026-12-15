@@ -295,6 +295,24 @@ func Run(args []string) int {
 		if runRootPath == "" {
 			runRootPath = defaultRunRoot()
 		}
+		// The spawned desktop starts in the user's home. Keep all service
+		// paths relative to the directory where wash-login was invoked.
+		runRootPath, err = filepath.Abs(runRootPath)
+		if err != nil {
+			logger.Printf("run root: %v", err)
+			return 1
+		}
+		dirs := filepath.SplitList(*appsDir)
+		for i, dir := range dirs {
+			if dir == "" {
+				continue
+			}
+			dirs[i], err = filepath.Abs(dir)
+			if err != nil {
+				logger.Printf("apps dir: %v", err)
+				return 1
+			}
+		}
 		sessions := login.NewProcRegistry()
 		// An EXPLICIT --run-root means "only the sessions under this root".
 		// Production passes no flag and stays unscoped on purpose: a real host
@@ -311,7 +329,7 @@ func Run(args []string) int {
 			RouterBinary:             routerBin,
 			AllowUID:                 uint32(os.Getuid()),
 			RunRoot:                  runRootPath,
-			AppsDir:                  *appsDir,
+			AppsDir:                  strings.Join(dirs, string(os.PathListSeparator)),
 			IdleTimeout:              *idleTimeout,
 			IdleTimeoutSet:           setFlags["idle-timeout"],
 			IdleTimeoutUnattached:    *idleTimeoutUnattached,

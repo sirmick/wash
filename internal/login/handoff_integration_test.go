@@ -220,3 +220,20 @@ func killSpawnedRouters(t *testing.T, runRoot string) {
 		}
 	}
 }
+
+func TestLoginRouterStartsInAccountHome(t *testing.T) {
+	if testing.Short() || runtime.GOOS != "linux" {
+		t.Skip("requires a live router and /proc")
+	}
+	root, home := t.TempDir(), t.TempDir()
+	sp := Spawner{RouterBinary: testRouterBinary(t), AllowUID: uint32(os.Getuid()), RunRoot: root}
+	defer killSpawnedRouters(t, root)
+	session, err := sp.Spawn(Identity{UID: uint32(os.Getuid()), GID: uint32(os.Getgid()), Name: "alice", Home: home, Shell: "/bin/sh"}, "desktop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cwd, err := os.Readlink(fmt.Sprintf("/proc/%d/cwd", session.Pid))
+	if err != nil || cwd != home {
+		t.Fatalf("router cwd %q, want %q (error %v)", cwd, home, err)
+	}
+}
