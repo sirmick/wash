@@ -13,7 +13,11 @@ const PNG = Buffer.from(
   'base64',
 );
 
+const PATCH = '--- a/note.txt\n+++ b/note.txt\n@@ -1 +1 @@\n-before\n+after\n';
+
 function seedOpenables(root: string): void {
+  writeFileSync(join(root, 'change.diff'), PATCH);
+  writeFileSync(join(root, 'change.patch'), PATCH);
   writeFileSync(join(root, 'photo.png'), PNG);
   writeFileSync(join(root, 'notes.md'), '# notes\n\nhello from the editor\n');
   // No app registers ".xyz" → double-click falls back to the preview pane.
@@ -68,6 +72,17 @@ test.describe('open routing', () => {
       timeout: 15_000,
     });
   });
+
+  for (const ext of ['diff', 'patch']) {
+    test(`double-clicking a .${ext} file opens it in Diff / Patch mode`, async ({ page, router }) => {
+      await openFm(page, router);
+      await page.locator(`[data-testid="fm-entry-change.${ext}"]`).dblclick();
+
+      const editor = page.locator('wash-app-edit');
+      await expect(editor.getByTestId('edit-status-lang')).toHaveText('Diff / Patch');
+      await expect(editor.locator('.cm-content')).toContainText('+after');
+    });
+  }
 
   test('double-clicking a file with no registered handler falls back to preview', async ({ page, router }) => {
     await openFm(page, router);
