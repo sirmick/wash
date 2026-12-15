@@ -599,13 +599,29 @@ export const Terminal: Component<TerminalProps> = (props) => {
   // viewport rather than xterm's 80×24 default. External-I/O mode
   // is the caller's responsibility — they hold the api.write
   // handle and decide when to feed bytes.
-  let pending: Uint8Array[] | null = [];
+  let pending: { bytes: Uint8Array; replay: boolean }[] | null = [];
+  // xterm parses asynchronously. Queue both boundaries with the snapshot
+  // so they cannot affect live output queued before or after it. Keep
+  // stdin enabled throughout for keystrokes and paste.
+  let replaying = false;
+  const writeOutput = (data: Uint8Array | string, replay: boolean, done?: () => void) => {
+    if (!term) return;
+    if (!replay) {
+      term.write(data, done);
+      return;
+    }
+    term.write('', () => { replaying = true; });
+    term.write(data, () => {
+      replaying = false;
+      done?.();
+    });
+  };
   // ACTIVITY_MS coalesces onActivity. Long enough that a noisy build is a
   // handful of calls a second, short enough that a single line of output
   // in a background tab lights its dot at once.
   const ACTIVITY_MS = 250;
   let lastActivityAt = 0;
-  const writeOrBuffer = (bytes: Uint8Array) => {
+  const writeOrBuffer = (bytes: Uint8Array, replay = false) => {
     awaitingOutput = false;
     if (props.onActivity) {
       const now = Date.now();
@@ -614,8 +630,8 @@ export const Terminal: Component<TerminalProps> = (props) => {
         props.onActivity();
       }
     }
-    if (pending) pending.push(bytes);
-    else term?.write(bytes);
+    if (pending) pending.push({ bytes, replay });
+    else writeOutput(bytes, replay);
   };
   const channelId = props.channelId ?? 0;
   const origin = props.origin ?? 'local';
@@ -900,7 +916,7 @@ export const Terminal: Component<TerminalProps> = (props) => {
   const onResync = () => {
     if (!term) return;
     const seq = modesToSeq({ dec: { ...decModes }, keypad });
-    term.write('\x1bc' + (seq ?? ''));
+    writeOutput('\x1bc' + seq, true);
   };
   const unsubResync = channelId > 0
     ? window.wash.subscribeResyncFor(origin, channelId, onResync)
@@ -1089,7 +1105,24 @@ export const Terminal: Component<TerminalProps> = (props) => {
     // still spans the padding box: the scrollbar sits at the true right
     // edge while the text is inset. That is the layout we want.
     term.element!.style.padding = `0 ${TERM_INSET_PX}px`;
+    // Replaying an old TUI's probes must not type xterm's answers into
+    // today's shell. Consume query instructions in the parser, so even
+    // keys that look like responses (e.g. modified F3) still get through.
+    const consumeReplayQuery = () => replaying;
+    term.parser.registerCsiHandler({ final: 'c' }, consumeReplayQuery); // DA
+    term.parser.registerCsiHandler({ prefix: '>', final: 'c' }, consumeReplayQuery);
+    for (const prefix of ['', '?']) {
+      term.parser.registerCsiHandler({ prefix, final: 'n' }, consumeReplayQuery); // DSR / cursor
+      term.parser.registerCsiHandler({ prefix, intermediates: '$', final: 'p' }, consumeReplayQuery); // DECRQM
+    }
+    term.parser.registerDcsHandler({ intermediates: '$', final: 'q' }, consumeReplayQuery); // DECRQSS
+    term.parser.registerCsiHandler({ final: 't' }, ([op]) =>
+      replaying && (op === 14 || op === 16 || op === 18)); // window size
     term.onData((s) => {
+      // Focus tracking and palette changes must still take effect. A
+      // single OSC can both change and query colors, so discard only the
+      // reports these instructions generate, not the instructions.
+      if (replaying && (s === '\x1b[I' || s === '\x1b[O' || /^\x1b\](?:4;\d+|1[012]);rgb:/.test(s))) return;
       try {
         const bytes = encoder.encode(s);
         if (channelId > 0) {
@@ -1247,7 +1280,7 @@ export const Terminal: Component<TerminalProps> = (props) => {
     requestAnimationFrame(() => {
       if (props.initialModes) {
         const seq = modesToSeq(props.initialModes);
-        if (seq) term!.write(seq);
+        if (seq) writeOutput(seq, true);
       }
       if (!restored) safeFit();
       const drain = pending ?? [];
@@ -1287,16 +1320,12 @@ export const Terminal: Component<TerminalProps> = (props) => {
           },
         });
       };
-      if (restored && drain.length) {
-        // xterm.write parses asynchronously; the reflow fit must not
-        // run until the replay has rendered at the old grid, so it
-        // rides the final chunk's write-callback.
-        for (let i = 0; i < drain.length - 1; i++) term!.write(drain[i]);
-        term!.write(drain[drain.length - 1], finish);
-      } else {
-        for (const b of drain) term!.write(b);
-        finish();
-      }
+      // Reflow only after the restored grid has finished parsing.
+      const waitForDrain = restored && drain.length > 0;
+      drain.forEach(({ bytes, replay }, i) => {
+        writeOutput(bytes, replay, waitForDrain && i === drain.length - 1 ? finish : undefined);
+      });
+      if (!waitForDrain) finish();
     });
 
     // A host coming back from display:none (a background tab brought

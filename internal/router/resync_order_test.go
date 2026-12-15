@@ -76,6 +76,9 @@ func TestResync_StaysBehindStaleBulk(t *testing.T) {
 				t.Fatalf("decode ctrl: %v", err)
 			}
 			if rs, ok := msg.(wire.ShellChannelResync); ok && rs.ChannelID == channelID {
+				if rs.ReplayBytes != len(snapshot) {
+					t.Fatalf("announced replay size = %d, want %d", rs.ReplayBytes, len(snapshot))
+				}
 				order = append(order, "RESET")
 			} else {
 				t.Fatalf("unexpected ctrl frame: %T", msg)

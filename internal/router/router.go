@@ -1949,11 +1949,13 @@ func (r *Router) migrateToHead(s *ShellSession, gen uint64) {
 		// Generic (terminal) channels: reset the FE terminal BEFORE the
 		// replay so a LIVE-page reconnect (suspend/wake, blip, idle-reap)
 		// doesn't append the scrollback snapshot to an xterm that already
-		// shows it (REVIEW-RECONNECT H1 / REVIEW-DATAPATH F3). deliverResync
-		// is a no-op for an unsubscribed channel, so a fresh page reload is
-		// unaffected. Video-kind resync is handled separately (Phase D).
+		// shows it (REVIEW-RECONNECT H1 / REVIEW-DATAPATH F3). Even a fresh
+		// page needs the snapshot size to silence queries in the replay.
+		// Video-kind resync is handled separately (Phase D).
 		if kind == wire.ChannelKindGeneric {
-			if err := s.WriteCtrl(wire.NewShellChannelResync(id, win, kind)); err != nil {
+			reset := wire.NewShellChannelResync(id, win, kind)
+			reset.ReplayBytes = len(replay)
+			if err := s.WriteCtrl(reset); err != nil {
 				// Reset never reached the FE — leave the channel marked
 				// behind so the per-shell watchdog retries a full resync
 				// instead of live output resuming mid-stream.
@@ -2069,7 +2071,9 @@ func (r *Router) resyncChannel(b *channelBinding) {
 	// those bytes twice (REVIEW-DATAPATH F4). The deferral logic below already
 	// tolerates a TrySubmit failure, so staying behind on a full Bulk queue is
 	// safe — the next credit grant or the watchdog retries.
-	if !sh.tryWriteCtrlClass(wire.NewShellChannelResync(b.channelID, b.windowID, b.kind), wire.ClassBulk) {
+	reset := wire.NewShellChannelResync(b.channelID, b.windowID, b.kind)
+	reset.ReplayBytes = len(replay)
+	if !sh.tryWriteCtrlClass(reset, wire.ClassBulk) {
 		// Bulk queue full — stay behind, retry later. Logged: if this
 		// keeps happening the channel never recovers and the FE stays dark.
 		r.log("channel %d: resync deferred (bulk queue full) conn=%d", b.channelID, sh.connID)

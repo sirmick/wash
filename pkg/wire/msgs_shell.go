@@ -731,6 +731,9 @@ type ShellChannelResync struct {
 	ChannelID uint32 `json:"channel_id"`
 	WindowID  uint32 `json:"window_id"`
 	Kind      string `json:"kind,omitempty"`
+	// ReplayBytes is the size of the single raw snapshot frame that
+	// follows. Zero means reset only, so the next output is live.
+	ReplayBytes int `json:"replay_bytes,omitempty"`
 }
 
 // NewShellChannelResync builds a channel.resync control message.
