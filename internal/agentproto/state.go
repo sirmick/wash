@@ -257,8 +257,9 @@ type PendingQuestion struct {
 
 // Session is one remembered agent session.
 type Session struct {
-	SessionID string `json:"session_id"`
-	Agent     string `json:"agent"`
+	Selection *LaunchSelection `json:"selection,omitempty"`
+	SessionID string           `json:"session_id"`
+	Agent     string           `json:"agent"`
 	// Connection is what a resume must launch through again; Catalog and
 	// Model are what the launcher defaults to next time (launchRecord).
 	Connection string `json:"connection,omitempty"`
@@ -396,9 +397,26 @@ type KeyView struct {
 	Testable bool   `json:"testable,omitempty"`
 }
 
+// LaunchOption describes a choice made before the adapter process starts.
+// An empty model list applies to all models. Connection defaults to direct.
+type LaunchOption struct {
+	ID         string        `json:"id"`
+	Name       string        `json:"name"`
+	Connection string        `json:"connection,omitempty"`
+	Models     []string      `json:"models,omitempty"`
+	Values     []ConfigValue `json:"values"`
+}
+
+// LaunchSelection preserves the resolved model even when a catalog slot changes.
+type LaunchSelection struct {
+	Model  string            `json:"model"`
+	Values map[string]string `json:"values"`
+}
+
 // Adapter is one way to reach an agent over ACP, as the launcher shows it:
 // whether this box can start it, and if not, why.
 type Adapter struct {
+	LaunchOptions []LaunchOption `json:"launch_options,omitempty"`
 	// ID is what the launcher and the roster call this agent.
 	ID string `json:"id"`
 	// Name is what a human reads.

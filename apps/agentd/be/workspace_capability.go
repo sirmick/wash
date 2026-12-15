@@ -3,6 +3,7 @@ package agentd
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/sirmick/wash/internal/agentproto"
 	"slices"
 	"strings"
 
@@ -311,6 +312,9 @@ func savedWorkspaceLaunch(session string) sessionLaunch {
 func memberLaunch(w swarm.Workspace, m swarm.Member) sessionLaunch {
 	l := sessionLaunch{member: m.ID != w.Lead && m.State != "ended"}
 	if m.LaunchSettings != nil {
+		if len(m.LaunchSettings.LaunchOptions) > 0 {
+			l.selection = &agentproto.LaunchSelection{Model: m.LaunchSettings.Model, Values: m.LaunchSettings.LaunchOptions}
+		}
 		l.connection = m.LaunchSettings.Connection
 		l.capability = m.LaunchSettings.Capability
 		l.enforcement = m.LaunchSettings.Enforcement

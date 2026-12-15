@@ -523,6 +523,7 @@ func (ws *workspaceService) callCore(h *hosted, call workspacemcp.Call) (any, er
 }
 func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string) (any, error) {
 	var member swarm.Member
+	var launch sessionLaunch
 	var workspaceID string
 	err := ws.store.Mutate(parent.sessionID, true, func(w *swarm.Workspace, _ *swarm.Member) error {
 		// A relaunch used to force the workspace active, lifting the pause
@@ -536,6 +537,7 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 			return errors.New("member is not pending launch")
 		}
 		member, workspaceID = *m, w.ID
+		launch = memberLaunch(*w, *m)
 		m.State = "starting"
 		return nil
 	})
@@ -544,7 +546,8 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 	}
 
 	settings := memberSettings(member)
-	child, err := startHostedCapability(settings.Provider, member.Cwd, ws.conn, sessionLaunch{connection: settings.Connection, catalog: member.Catalog, model: member.Model, capability: settings.Capability, enforcement: settings.Enforcement, member: true, noSubagents: settings.Subagents == "deny"})
+	launch.catalog, launch.model = member.Catalog, member.Model
+	child, err := startHostedCapability(settings.Provider, member.Cwd, ws.conn, launch)
 	var initialConfigs map[string]string
 	var notes []string
 	if err == nil {
@@ -558,6 +561,9 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 		})
 	}
 
+	if err == nil {
+		err = child.verifyLaunch()
+	}
 	if err != nil {
 		if child != nil {
 			child.retire()

@@ -18,7 +18,6 @@ package agentd
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -57,6 +56,7 @@ type adapterDef struct {
 	// Package is the npm package to fall back to via npx when Command is
 	// not on PATH. Empty means there is no fallback.
 	Package string
+	driver  launchDriver
 }
 
 // adapters is the table. Order is launcher order.
@@ -66,6 +66,7 @@ var adapters = []adapterDef{
 		Name:    "Codex",
 		Command: "codex-acp",
 		Package: "@agentclientprotocol/codex-acp",
+		driver:  codexDriver{},
 	},
 	{
 		ID:      "claude",
@@ -176,40 +177,16 @@ func (a adapterDef) launchWith(cfg agentpolicy.AgentConfig) (cmd string, args []
 	return npx, append([]string{"--yes", a.Package}, a.Args...), "via npx " + a.Package, true
 }
 
-// codexContextEnv merges into the effective codex-acp config. Preserve
-// unrelated settings verbatim and never include config contents in errors.
-func codexContextEnv(env []string, tokens int) ([]string, error) {
-	if tokens == 0 {
-		return env, nil
-	}
-	if tokens < 0 {
-		return nil, errors.New("Codex context length cannot be negative")
-	}
-	raw := os.Getenv("CODEX_CONFIG")
-	for _, entry := range env {
-		if value, ok := strings.CutPrefix(entry, "CODEX_CONFIG="); ok {
-			raw = value
-		}
-	}
-	config := make(map[string]json.RawMessage)
-	if raw != "" && (json.Unmarshal([]byte(raw), &config) != nil || config == nil) {
-		return nil, errors.New("cannot set Codex context length: CODEX_CONFIG must be a JSON object")
-	}
-	config["model_context_window"] = json.RawMessage(fmt.Sprint(tokens))
-	merged, err := json.Marshal(config)
-	if err != nil {
-		return nil, err
-	}
-	return append(env, "CODEX_CONFIG="+string(merged)), nil
-}
-
 // Probe reports which adapters this box can actually launch. Cheap enough
-// to call on every sweep — it is a PATH lookup per row.
+// to call on every sweep. Drivers cache expensive discovery results.
 func Probe(pol agentpolicy.Policy) []agentproto.Adapter {
 	out := make([]agentproto.Adapter, 0, len(adapters))
 	for _, a := range adapters {
 		_, _, note, ok := a.launchWith(pol.AgentFor(a.ID))
 		out = append(out, agentproto.Adapter{ID: a.ID, Name: a.Name, Note: note, Available: ok})
+		if ok {
+			out[len(out)-1].LaunchOptions = a.launchOptions()
+		}
 	}
 	return out
 }
@@ -262,6 +239,7 @@ type sessionLaunch struct {
 	// the launcher can default to the catalog used last. They change
 	// nothing about the launch itself.
 	catalog, model string
+	selection      *agentproto.LaunchSelection
 	// capability "reviewer" restricts the provider's tools (Claude, OpenCode).
 	capability string
 	// enforcement "unverified" launches a reviewer on an adapter version
@@ -362,8 +340,16 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 		return nil, err
 	}
 	run.Env = append(append(a.builtinEnv(cfg), run.Env...), connEnv...)
-	if agentID == "codex" && pol.Launch != nil {
-		run.Env, err = codexContextEnv(run.Env, pol.Launch.CodexContextLength)
+	if sel := launch.selection; sel != nil {
+		if len(sel.Values) == 0 {
+			return nil, errors.New("empty saved launch options")
+		}
+		if err := validateOptions(a.launchOptions(), launch.connection, sel.Model, sel.Values); err != nil {
+			return nil, err
+		}
+	}
+	if a.driver != nil {
+		run.Env, err = a.driver.Prepare(run.Env, pol, launch.selection)
 		if err != nil {
 			return nil, err
 		}
@@ -407,7 +393,7 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 	key := "acp:" + itoa(hostedSeq)
 	hostedMu.Unlock()
 
-	h := &hosted{capability: capability, workspaceMember: launch.member, key: key, agent: a.ID, connection: launch.connection, catalog: launch.catalog, model: launch.model, cwd: cwd, conn: svcConn, mcp: acpMCPServers(run.MCPServers), stderrDone: make(chan struct{}), pid: cmd.Process.Pid}
+	h := &hosted{capability: capability, workspaceMember: launch.member, key: key, agent: a.ID, connection: launch.connection, catalog: launch.catalog, model: launch.model, selection: launch.selection, cwd: cwd, conn: svcConn, mcp: acpMCPServers(run.MCPServers), stderrDone: make(chan struct{}), pid: cmd.Process.Pid}
 
 	// Only the injected coordination server is available to restricted reviewers.
 	if capability == "reviewer" {
@@ -543,7 +529,11 @@ func promptHosted(h *hosted, t turn) (next turn) {
 		blocks = append(blocks, acp.Text(text))
 	}
 	blocks = append(blocks, t.blocks...)
-	res, err := h.client.Prompt(ctx, h.sessionID, blocks...)
+	var res acp.PromptResponse
+	err := h.verifyLaunch()
+	if err == nil {
+		res, err = h.client.Prompt(ctx, h.sessionID, blocks...)
+	}
 	failure := res.TerminalFailure()
 	if err == nil && failure != "" {
 		err = errors.New(failure)
@@ -707,6 +697,9 @@ func resolveCwd(cwd string) (string, error) {
 func resumeHosted(rec launchRecord, cwd, sessionID string, svcConn *sdk.Conn) (*hosted, error) {
 	launch := savedWorkspaceLaunch(sessionID)
 	launch.connection, launch.catalog, launch.model = rec.Connection, rec.Catalog, rec.Model
+	if rec.Selection != nil {
+		launch.selection = rec.Selection
+	}
 	return resumeHostedCapability(rec.Agent, cwd, sessionID, svcConn, launch)
 }
 func resumeHostedCapability(agentID, cwd, sessionID string, svcConn *sdk.Conn, launch sessionLaunch) (*hosted, error) {

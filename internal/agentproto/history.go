@@ -8,9 +8,10 @@ package agentproto
 // transcript's head and tail without reading the conversation in
 // between — a history list must not cost the sum of every transcript.
 type SessionMeta struct {
-	SessionID  string `json:"session_id"`
-	Agent      string `json:"agent,omitempty"`
-	Connection string `json:"connection,omitempty"`
+	Selection  *LaunchSelection `json:"selection,omitempty"`
+	SessionID  string           `json:"session_id"`
+	Agent      string           `json:"agent,omitempty"`
+	Connection string           `json:"connection,omitempty"`
 	// Catalog and LaunchModel are how the session was started (the model
 	// as asked: a slot name or an id), for starting another the same way;
 	// Model is what it actually ran, from its summary.

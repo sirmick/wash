@@ -69,6 +69,36 @@ budget catalogs for Anthropic, OpenAI and OpenRouter (open-weight models
 only, chosen by `tools/openrouter-eval`). Details and the tables: §6
 "Catalogs, connections and keys".
 
+### Adapter launch options
+
+An adapter can advertise named choices that take effect before ACP
+initialization. Each option lists its allowed values, connection and eligible
+models. The launcher renders a checkbox for one choice and a menu for several.
+It clears choices when the catalog or model changes and after launch.
+Workspace members use the same `launch_options` map. Keys and values are
+public IDs persisted in session history. Keep credentials in the key store.
+
+The launch driver validates availability at start and resume, prepares the
+adapter environment and checks the effective configuration before prompts.
+The saved selection includes the resolved model, so editing a catalog slot
+cannot redirect an existing selection. Ordinary ACP settings remain under
+`configs` and can change after startup.
+
+### Codex example
+
+On the New session tab, select a direct Codex model marked **Daybreak Blue**
+and tick its checkbox. A workspace member can request the same option with
+`launch_options = { access_program = "daybreak_blue" }` in its TOML definition.
+Other agents keep their defaults.
+
+Wash reads the model list cached by Codex in `$CODEX_HOME/models_cache.json`
+(default `~/.codex`). Refresh Codex model discovery on this host if access
+has recently changed. A missing or unreadable cache hides the option.
+Wash passes `daybreak: true` and the resolved model in that adapter's
+`CODEX_CONFIG`, including on resume. The session stays on that model.
+Start a separate session to use another model. The label describes the
+request. Codex determines access and ACP provides no per-turn confirmation.
+
 ### Setup tab
 
 One tab for the machine's agent configuration

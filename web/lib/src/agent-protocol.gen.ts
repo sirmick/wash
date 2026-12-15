@@ -10,6 +10,7 @@ export const AGENT_PROTOCOL_VERSION = 1;
  * whether this box can start it, and if not, why.
  */
 export interface Adapter {
+  launch_options?: LaunchOption[];
   /** ID is what the launcher and the roster call this agent. */
   id: string;
   /** Name is what a human reads. */
@@ -147,6 +148,7 @@ export interface AgentPendingSteer {
 
 /** AgentProfile describes launch settings and an optional enforced capability profile. */
 export interface AgentProfile {
+  launch_options?: Record<string, string>;
   capability?: string;
   /**
    * Approval "auto" launches the member with host auto-approval on; ""
@@ -355,6 +357,8 @@ export interface AgentSetYolo {
 /** AgentStart starts a session. */
 export interface AgentStart {
   kind: 'agent_start';
+  /** LaunchOptions selects advertised adapter settings before startup. */
+  launch_options?: Record<string, string>;
   /**
    * Catalog and Model choose the settings (catalogs.go): Model is a slot
    * of a curated catalog (frontier, coding, small; frontier when empty)
@@ -821,6 +825,18 @@ export interface KeyView {
 }
 
 /**
+ * LaunchOption describes a choice made before the adapter process starts.
+ * An empty model list applies to all models. Connection defaults to direct.
+ */
+export interface LaunchOption {
+  id: string;
+  name: string;
+  connection?: string;
+  models?: string[];
+  values: ConfigValue[] | null;
+}
+
+/**
  * LaunchPrefs is the remembered default for a launch: the catalog and model
  * "start an agent" means, and the two permission settings it starts with —
  * the adapter's own approval preset and wash's auto-approval.
@@ -848,6 +864,12 @@ export interface LaunchPrefs {
   mode?: Record<string, string>;
   /** Yolo starts every session with host-side auto-approval on. */
   yolo?: boolean;
+}
+
+/** LaunchSelection preserves the resolved model even when a catalog slot changes. */
+export interface LaunchSelection {
+  model: string;
+  values: Record<string, string> | null;
 }
 
 /**
@@ -1445,6 +1467,7 @@ export interface Rule {
 
 /** Session is one remembered agent session. */
 export interface Session {
+  selection?: LaunchSelection;
   session_id: string;
   agent: string;
   /**
@@ -1520,6 +1543,7 @@ export interface SessionClaimed {
  * between — a history list must not cost the sum of every transcript.
  */
 export interface SessionMeta {
+  selection?: LaunchSelection;
   session_id: string;
   agent?: string;
   connection?: string;

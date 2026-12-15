@@ -256,6 +256,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           setStarting(false);
           setError(m.error);
         } else if (role() === 'manager') {
+          patchForm({ launchOptions: {} });
           setStarting(false);
           setError('');
         }

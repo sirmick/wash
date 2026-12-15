@@ -90,10 +90,11 @@ var (
 // the launcher defaults to next time.
 type launchRecord struct {
 	Agent, Connection, Catalog, Model string
+	Selection                         *agentproto.LaunchSelection
 }
 
 func (h *hosted) record() launchRecord {
-	return launchRecord{Agent: h.agent, Connection: h.connection, Catalog: h.catalog, Model: h.model}
+	return launchRecord{Agent: h.agent, Connection: h.connection, Catalog: h.catalog, Model: h.model, Selection: h.selection}
 }
 
 // rememberSession records (or refreshes) a session. Called from the roster
@@ -134,6 +135,10 @@ func rememberSession(launch launchRecord, sessionID, cwd, title string, now time
 				*f.to, changed = f.v, true
 			}
 		}
+		if history[i].Selection == nil && launch.Selection != nil {
+			history[i].Selection = launch.Selection
+			changed = true
+		}
 		history[i].LastSeen = now.Unix()
 		// Move-to-front so the list reads most-recent-first.
 		s := history[i]
@@ -147,6 +152,7 @@ func rememberSession(launch launchRecord, sessionID, cwd, title string, now time
 		Connection: launch.Connection,
 		Catalog:    launch.Catalog,
 		Model:      launch.Model,
+		Selection:  launch.Selection,
 		Cwd:        cwd,
 		Dir:        dirLabel(cwd),
 		Title:      title,
@@ -228,7 +234,7 @@ func resumeSession(c *sdk.Conn, sessionID string) {
 		return
 	}
 	cwd, sid := s.Cwd, s.SessionID
-	launch := launchRecord{Agent: s.Agent, Connection: s.Connection, Catalog: s.Catalog, Model: s.Model}
+	launch := launchRecord{Agent: s.Agent, Connection: s.Connection, Catalog: s.Catalog, Model: s.Model, Selection: s.Selection}
 	// The live-session check above closes the eventual-consistency window after
 	// registration. This closes the earlier window: repeated clicks while the
 	// adapter is still starting must share the first loadSession rather than
@@ -292,6 +298,7 @@ func resolveResumeTarget(sessionID string) (agentproto.Session, bool) {
 		Connection: m.Connection,
 		Catalog:    m.Catalog,
 		Model:      m.LaunchModel,
+		Selection:  m.Selection,
 		Cwd:        m.Cwd,
 		Dir:        m.Dir,
 		Title:      m.Title,
@@ -427,4 +434,3 @@ func writeHistory(data []byte) {
 		return
 	}
 }
-

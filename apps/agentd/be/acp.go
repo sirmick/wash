@@ -82,6 +82,7 @@ type hosted struct {
 	agent string
 	// connection, catalog and model are how it was launched (sessionLaunch).
 	connection, catalog, model string
+	selection                  *agentproto.LaunchSelection
 	cwd                        string
 
 	client *acp.Client
@@ -773,6 +774,11 @@ func (h *hosted) publishRow() {
 		r.Yolo = snap.yolo
 		r.ShowThinking = snap.showThinking
 		r.Configs = publicConfigs(snap.configs)
+		if h.selection != nil {
+			if a, ok := adapterByID(h.agent); ok && a.driver != nil {
+				a.driver.Decorate(*h.selection, r.Configs)
+			}
+		}
 		r.Commands = publicCommands(snap.commands)
 		r.Background = snap.background
 		r.Roots = snap.roots

@@ -40,7 +40,7 @@ const adapterOptions: agentproto.AdapterOptions[] = [{
   ],
 }];
 
-const mount = (initial: Partial<LaunchForm> = {}, over: { catalogs?: agentproto.CatalogView[]; launch?: agentproto.LaunchPrefs } = {}) => {
+const mount = (initial: Partial<LaunchForm> = {}, over: { adapters?: agentproto.Adapter[]; catalogs?: agentproto.CatalogView[]; launch?: agentproto.LaunchPrefs } = {}) => {
   const [form, setForm] = createSignal<LaunchForm>({ ...emptyForm(), catalog: 'anthropic-pro', ...initial });
   const [list, setCatalogs] = createSignal(over.catalogs ?? catalogs);
   const [launch, setLaunch] = createSignal<agentproto.LaunchPrefs>(over.launch ?? {});
@@ -49,7 +49,7 @@ const mount = (initial: Partial<LaunchForm> = {}, over: { catalogs?: agentproto.
   const r = render(() => (
     <Launcher
       catalogs={list()}
-      adapters={adapters}
+      adapters={over.adapters ?? adapters}
       adapterOptions={adapterOptions}
       launch={launch()}
       onLaunch={(p) => { launches.push(p); setLaunch(p); }}
@@ -186,4 +186,41 @@ test('an unavailable catalog cannot be started, and says why', () => {
 test('launchBlocker with nothing chosen asks for a catalog', () => {
   expect(launchBlocker({ ...emptyForm() }, catalogs)).toContain('Choose a catalog');
   expect(launchBlocker({ ...emptyForm(), catalog: 'anthropic' }, catalogs)).toBe('');
+});
+
+test('An adapter option is opt-in for the resolved Codex slot and clears on model change', () => {
+  const { getByTestId, queryByTestId, started, launches } = mount({ catalog: 'openai', model: 'coding' }, {
+    adapters: [{ id: 'codex', name: 'Codex', available: true, launch_options: [{ id: 'feature', name: 'Feature', models: ['codex-coding'], values: [{ value: 'fast', name: 'Fast' }] }] }],
+    catalogs: [{ id: 'openai', name: 'OpenAI', available: true, builtin: true, slots: slots('codex') }],
+  });
+  expect(options(getByTestId('ai-model-select'))[1].label).toContain('Fast');
+  fireEvent.click(getByTestId('ai-start'));
+  expect(started[0].launch_options).toBeUndefined();
+  fireEvent.click(getByTestId('ai-launch-feature'));
+  fireEvent.click(getByTestId('ai-start'));
+  expect(started[1]).toMatchObject({ model: 'coding', launch_options: { feature: 'fast' } });
+  fireEvent.input(getByTestId('ai-model-select'), { target: { value: 'frontier' } });
+  expect(queryByTestId('ai-launch-feature')).toBeNull();
+  fireEvent.click(getByTestId('ai-start'));
+  expect(started[2].launch_options).toBeUndefined();
+  expect(launches).toEqual([]);
+});
+
+test('provider-defined choices use their wire values and respect the connection', () => {
+  const { getByTestId, started, queryByTestId } = mount({ catalog: 'local' }, {
+    adapters: [{ id: 'example', name: 'Example', available: true, launch_options: [
+      { id: 'runtime', name: 'Runtime', values: [{ value: 'x', name: 'Small' }, { value: 'y', name: 'Large' }] },
+    ] }],
+    catalogs: [
+      { id: 'local', name: 'Local', adapter: 'example', available: true, builtin: true },
+      { id: 'other', name: 'Remote', adapter: 'example', connection: 'remote', available: true, builtin: true },
+    ],
+  });
+  fireEvent.input(getByTestId('ai-launch-runtime'), { target: { value: 'y' } });
+  fireEvent.click(getByTestId('ai-start'));
+  expect(started[0].launch_options).toEqual({ runtime: 'y' });
+  fireEvent.input(getByTestId('ai-catalog-select'), { target: { value: 'other' } });
+  expect(queryByTestId('ai-launch-runtime')).toBeNull();
+  fireEvent.click(getByTestId('ai-start'));
+  expect(started[1].launch_options).toBeUndefined();
 });
