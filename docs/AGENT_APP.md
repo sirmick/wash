@@ -109,6 +109,23 @@ One tab for the machine's agent configuration
   thinking collapsed with a live count, file paths as links that open in
   **this window's own editor** at the line. Local Markdown links such as
   `README.md#first-live-psk31` open at the matching heading when available.
+- Agent replies can contain fenced `mermaid`, `plantuml` and `vega-lite`
+  blocks. Source stays visible until the fence closes and on render errors.
+  Use **Expand**, zoom and drag to inspect diagrams, **Source** to copy or
+  review the input, and **PNG** to save a picture. Markdown tables offer
+  tab-separated copy and CSV download.
+- Renderers run locally in isolated browser frames. Keep visuals under
+  50,000 characters. Use self-contained PlantUML between `@startuml` and
+  `@enduml` without preprocessor commands. Omit Mermaid configuration and
+  click directives. Vega-Lite accepts single bar, line, area, point, circle
+  or rect charts with up to 2,000 rows in `data.values`. For example,
+
+  ```vega-lite
+  {"data":{"values":[{"run":"A","ms":3},{"run":"B","ms":5}]},
+   "mark":"bar","encoding":{"x":{"field":"run","type":"nominal"},
+   "y":{"field":"ms","type":"quantitative"}}}
+  ```
+
 - **References** opens a resizable sidebar shared with the workspace. Search
   the conversation and tool-touched files, or select Tool activity or All
   to include tool output. Expand a reference's count to jump to a mention,

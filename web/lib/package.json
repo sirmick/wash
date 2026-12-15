@@ -33,11 +33,16 @@
     "@noble/ciphers": "^2.2.0",
     "@noble/curves": "^2.2.0",
     "@noble/hashes": "^2.2.0",
+    "@plantuml/core": "^1.2026.10",
     "@xterm/addon-search": "0.15.0",
     "@xterm/addon-unicode11": "0.8.0",
     "@xterm/addon-web-links": "0.11.0",
     "katex": "^0.19.1",
-    "lucide-solid": "^1.16.0"
+    "lucide-solid": "^1.16.0",
+    "mermaid": "^11.17.2",
+    "vega": "^6.4.2",
+    "vega-interpreter": "^2.3.2",
+    "vega-lite": "^6.5.0"
   },
   "devDependencies": {
     "typescript": "^5.5.4",
