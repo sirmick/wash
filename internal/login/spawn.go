@@ -237,23 +237,11 @@ func (s *Spawner) spawn(id Identity, name string, adoptExisting bool) (Session, 
 	// "Operation not permitted" surface in dev where wash-login
 	// runs unprivileged and target == self.
 	if uint32(os.Geteuid()) != id.UID {
-		cred := &syscall.Credential{
-			Uid: id.UID,
-			Gid: id.GID,
-		}
-		// Use the account's groups, never the service account's. The
-		// additional wash group allows access to the setgid runtime tree.
-		var groups []string
-		if u, err := user.Lookup(id.Name); err == nil && u.Uid == strconv.FormatUint(uint64(id.UID), 10) {
-			groups, err = u.GroupIds()
-			if err != nil {
-				return Session{}, false, fmt.Errorf("lookup user groups: %w", err)
-			}
-		}
-		cred.Groups, err = supplementaryGroups(id.GID, groups, washGID, gerr == nil)
+		cred, err := resolveCredential(id, washGID, gerr == nil)
 		if err != nil {
 			return Session{}, false, err
 		}
+		id.GID = cred.Gid
 		cmd.SysProcAttr = &syscall.SysProcAttr{
 			Credential: cred,
 			// Detach from wash-login's controlling tty / session so
@@ -367,14 +355,41 @@ func generateSessID() (string, error) {
 	return "s-" + hex.EncodeToString(buf[:]), nil
 }
 
+// Recheck the account at launch so a missing or reassigned name fails closed.
+func resolveCredential(id Identity, washGID uint32, hasWash bool) (*syscall.Credential, error) {
+	u, err := user.Lookup(id.Name)
+	if err != nil {
+		return nil, fmt.Errorf("resolve groups for %q: %w", id.Name, err)
+	}
+	if u.Uid != strconv.FormatUint(uint64(id.UID), 10) {
+		return nil, fmt.Errorf("resolve groups for %q: passwd uid %s != session uid %d", id.Name, u.Uid, id.UID)
+	}
+	gid, err := strconv.ParseUint(u.Gid, 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf("resolve groups for %q: bad gid %q", id.Name, u.Gid)
+	}
+	cred := &syscall.Credential{Uid: id.UID, Gid: uint32(gid)}
+	gids, err := u.GroupIds()
+	if err != nil {
+		return nil, fmt.Errorf("resolve groups for %q: %w", id.Name, err)
+	}
+	cred.Groups, err = supplementaryGroups(cred.Gid, gids, washGID, hasWash)
+	if err != nil {
+		return nil, err
+	}
+	return cred, nil
+}
+
 func supplementaryGroups(primary uint32, groups []string, washGID uint32, hasWash bool) ([]uint32, error) {
 	var out []uint32
+	seen := map[uint32]bool{primary: true}
 	for _, group := range groups {
 		gid, err := strconv.ParseUint(group, 10, 32)
 		if err != nil {
 			return nil, fmt.Errorf("invalid user group: %w", err)
 		}
-		if uint32(gid) != primary && (!hasWash || uint32(gid) != washGID) {
+		if !seen[uint32(gid)] && (!hasWash || uint32(gid) != washGID) {
+			seen[uint32(gid)] = true
 			out = append(out, uint32(gid))
 		}
 	}
