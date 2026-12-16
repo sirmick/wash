@@ -271,7 +271,7 @@ on plan nodes, accepts nodes, and keeps per-thread QA files. Members are
 ordinary sessions with a reduced tool set; reviewers can be made read-only
 (`capability:"reviewer"`, Claude Code and OpenCode only). A supervisor tells
 the orchestrator when work stalls. Workspaces survive a wash restart. The
-fourteen tools: [AGENT_SWARM_BULK.md](AGENT_SWARM_BULK.md); design:
+fourteen workspace tools: [AGENT_SWARM_BULK.md](AGENT_SWARM_BULK.md); design:
 [AGENT_SWARM.md](AGENT_SWARM.md); open work:
 [AGENT_SWARM_BACKLOG.md](AGENT_SWARM_BACKLOG.md).
 

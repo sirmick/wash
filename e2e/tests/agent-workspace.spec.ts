@@ -314,7 +314,8 @@ test('bulk workspace setup keeps package workers resident and QA survives refres
   const text=await outputs.last().innerText();expect(text).toMatch(error?/^WORKSPACE_ERROR /:/^WORKSPACE_RESULT /);return error?text:JSON.parse(text.slice('WORKSPACE_RESULT '.length));
  };
  await expect(composer).toBeEnabled();
- const about=await tool('workspace_get',{view:'about'});expect(about.tools).toHaveLength(14);
+ const about=await tool('workspace_get',{view:'about'});expect(about.tools).toHaveLength(15);
+ expect(about.tools).toContain('schedule');
  expect(about.tools).not.toContain('member_spawn');
  await tool('member_spawn',{},true);
  await tool('setup_workspace',{name:'Removed'},true);

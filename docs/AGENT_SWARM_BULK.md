@@ -1,7 +1,7 @@
 # Bulk workspace MCP contract
 
 Implemented API 4.2.0, 2026-10-04 (4.1.0 on 2026-10-01, 4.0.0 on 2026-09-26). This supersedes the incremental v1 catalog in
-[the original design](AGENT_SWARM.md). Discovery advertises fourteen tools.
+[the original design](AGENT_SWARM.md). Discovery advertises fourteen workspace tools plus the [schedule tool](AGENT_APP.md#scheduled-reports) for ordinary sessions.
 Removed operations and fields return errors; there are no hidden aliases or
 compatibility handlers. Agent instructions and examples use the surface below. No live desktop upgrade is implied.
 
@@ -148,7 +148,7 @@ message or event id is refused saying so (R15). A model id not in the list the p
 last reported on this host is an advisory in the configure receipt and a note on the catalog
 slot in the launcher, not a failure.
 
-## Fourteen tools
+## Fourteen workspace tools
 
 | Tool | Responsibility |
 | --- | --- |
