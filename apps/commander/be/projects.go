@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sirmick/wash/internal/observe"
+	"github.com/sirmick/wash/internal/places"
 	"github.com/sirmick/wash/pkg/inference"
 	"github.com/sirmick/wash/pkg/inference/activity"
 	"github.com/sirmick/wash/pkg/sdk"
@@ -30,6 +31,10 @@ type project struct {
 	Excluded bool   `json:"excluded,omitempty"`
 }
 type membership struct {
+	inherited bool
+	Group     string `json:"group,omitempty"`
+	app       string
+
 	Project  string `json:"project,omitempty"`
 	Manual   bool   `json:"manual,omitempty"`
 	Title    string `json:"title,omitempty"`
@@ -195,10 +200,80 @@ func (o *organization) apply(e edit) error {
 		}
 		m.Project = id
 		m.Manual = id != ""
+		m.inherited = false
 	}
 	o.members[e.Instance] = m
+	o.reconcileLocked(m.Group)
 	return nil
 }
+
+// link records only a reporting window's own Places membership, even if
+// there is no usable observation. No title, directory or model matching.
+func (o *organization) link(from wire.Sender, group string) (changed, excluded bool) {
+	if !places.Known(from.AppID) || from.InstanceID == "" || len(group) > 64 {
+		return false, false
+	}
+	o.Lock()
+	defer o.Unlock()
+	m := o.members[from.InstanceID]
+	if m.Group == group {
+		return false, false
+	}
+	if m.Group != "" && m.Group != group {
+		m.inherited = false
+	}
+	m.Group, m.app = group, from.AppID
+	o.members[from.InstanceID] = m
+	o.reconcileLocked(group)
+	for _, peer := range o.members {
+		if group != "" && peer.Group == group && o.projects[peer.Project].Excluded {
+			return true, true
+		}
+	}
+	return true, false
+}
+
+// Prefer the Agent's project. With no assigned Agent, prefer an explicit
+// assignment, then a stable tie-breaker. Never overwrite a manual move.
+// Keep the last assignment when a group dissolves.
+func (o *organization) reconcileLocked(group string) {
+	if group == "" {
+		return
+	}
+	var best string
+	score := 0
+	for id, m := range o.members {
+		if m.Group != group || m.Project == "" {
+			continue
+		}
+		// A surviving peer can pass the original project to a new
+		// companion even after the Agent has closed.
+		rank := 1
+		switch {
+		case m.inherited:
+		case m.app == places.AppAgent:
+			rank = 4
+		case m.Manual:
+			rank = 3
+		default:
+			rank = 2
+		}
+		if rank > score || rank == score && id < best {
+			best, score = id, rank
+		}
+	}
+	if best == "" {
+		return
+	}
+	for id, m := range o.members {
+		if m.Group == group && !m.Manual && id != best {
+			m.inherited = true
+			m.Project = o.members[best].Project
+			o.members[id] = m
+		}
+	}
+}
+
 func (o *organization) excluded(id string) bool {
 	if o == nil {
 		return false
@@ -225,7 +300,8 @@ func (o *organization) record(e wire.ObserveRosterEntry, source string, b activi
 	if o.projects[m.Project].Excluded {
 		return nil
 	}
-	if m.Project == "" {
+	// Agent evidence takes precedence even if a companion answered first.
+	if m.Project == "" || (m.inherited && m.app == places.AppAgent && !m.Manual) {
 		id, added := o.ensureLocked(b.Project)
 		if added {
 			if err := o.saveLocked(); err != nil {
@@ -233,7 +309,10 @@ func (o *organization) record(e wire.ObserveRosterEntry, source string, b activi
 				return err
 			}
 		}
-		m.Project = id
+		if id != "" {
+			m.Project = id
+			m.inherited = false
+		}
 	}
 	if t := label(b.Title, 40); t != "" && category(e.App) != "other" {
 		m.Title = t
@@ -243,6 +322,7 @@ func (o *organization) record(e wire.ObserveRosterEntry, source string, b activi
 	m.At = time.Now().UnixMilli()
 	m.Source = source
 	o.members[e.InstanceID] = m
+	o.reconcileLocked(m.Group)
 	return nil
 }
 

@@ -101,6 +101,13 @@ func (n *fakeNet) count(app string) int {
 func (w *fakeWin) SendAppMsg(any) error { return nil }
 
 func (w *fakeWin) SendAppMsgTo(r wire.Recipient, data any) error {
+	if r.AppID == "com.wash.commander" {
+		notice, ok := data.(GroupNotice)
+		if !ok || notice.Kind != MsgGroup || notice.Group != w.p.View().Group {
+			w.net.t.Fatalf("invalid membership notice: %+v", data)
+		}
+		return nil
+	}
 	msg, ok := data.(Show)
 	if !ok {
 		w.net.t.Fatalf("unexpected payload %T", data)

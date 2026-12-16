@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sirmick/wash/internal/places"
 	"github.com/sirmick/wash/internal/version"
 	"github.com/sirmick/wash/pkg/apps/registry"
 	"github.com/sirmick/wash/pkg/inference"
@@ -187,6 +188,16 @@ func onReady(c *sdk.Conn, instanceID string, _ uint32) {
 		return nil
 	})
 
+	sdk.HandleFromVoid(bus, places.MsgGroup, func(_ *sdk.Conn, _ string, r places.GroupNotice, from wire.Sender) error {
+		changed, excluded := org.link(from, r.Group)
+		if changed {
+			if excluded {
+				s.interrupt()
+			}
+			s.d.publish(s.state())
+		}
+		return nil
+	})
 	sdk.HandleFromVoid(bus, "commander.view", func(_ *sdk.Conn, _ string, _ struct{}, from wire.Sender) error {
 		if from.AppID == viewerID {
 			org.Lock()

@@ -115,3 +115,71 @@ func TestTurnsOnlyWakeOnDistinctEvents(t *testing.T) {
 		t.Fatal("disabled category woke scheduler")
 	}
 }
+
+func TestPlacesInheritance(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	o := newOrganization(nil)
+	link := func(app, id, group string) {
+		t.Helper()
+		if ok, _ := o.link(wire.Sender{AppID: "com.wash." + app, InstanceID: id}, group); !ok {
+			t.Fatal("missing link", id)
+		}
+	}
+	record := func(app, id, name string) {
+		t.Helper()
+		if err := o.record(wire.ObserveRosterEntry{App: "com.wash." + app, InstanceID: id}, "agent", activity.Brief{Project: name}, activity.Meta{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("ai", "agent", "Main")
+	link("ai", "agent", "group1")
+	link("fm", "files", "group1") // No observation.
+	link("edit", "editor", "group1")
+	record("edit", "editor", "Misleading folder name")
+	link("term", "terminal", "group1")
+	if len(o.projects) != 1 {
+		t.Fatalf("redundant projects: %+v", o.projects)
+	}
+	parent := o.members["agent"].Project
+	for _, id := range []string{"files", "editor", "terminal"} {
+		if o.members[id].Project != parent {
+			t.Fatalf("%s not grouped", id)
+		}
+	}
+	split := "Separate"
+	if err := o.apply(edit{Instance: "editor", Project: &split}); err != nil {
+		t.Fatal(err)
+	}
+	move := "New home"
+	if err := o.apply(edit{Instance: "agent", Project: &move}); err != nil {
+		t.Fatal(err)
+	}
+	if o.projects[o.members["editor"].Project].Name != split || o.projects[o.members["files"].Project].Name != move {
+		t.Fatal("manual override or inherited membership lost")
+	}
+	yes := true
+	if err := o.apply(edit{ID: o.members["agent"].Project, Excluded: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	o.forget("terminal")
+	link("term", "replacement", "group1")
+	if !o.excluded("replacement") || o.excluded("editor") {
+		t.Fatal("wrong privacy policy")
+	}
+	link("ai", "other", "group2")
+	link("fm", "otherfiles", "group2")
+	record("fm", "otherfiles", "Provisional")
+	record("ai", "other", "Second")
+	if o.projects[o.members["otherfiles"].Project].Name != "Second" {
+		t.Fatal("late agent did not win")
+	}
+	link("edit", "otheredit", "group2")
+	o.forget("other")
+	link("term", "later", "group2")
+	if o.projects[o.members["later"].Project].Name != "Second" {
+		t.Fatal("remaining peers lost their project")
+	}
+	if ok, _ := o.link(wire.Sender{AppID: "com.wash.test", InstanceID: "unknown"}, "group1"); ok {
+		t.Fatal("accepted unrelated app")
+	}
+}

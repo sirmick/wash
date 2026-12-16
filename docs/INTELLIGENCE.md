@@ -21,6 +21,13 @@
 5. Enable automatic briefs under **Commander** if desired. Check the
    **Usage** tab for service counters, request budget and provider errors.
 
+Windows linked through [Places](PLACES.md) appear together immediately,
+even before the first brief. Each app reports its own group ID. Commander
+uses the Agent’s project for linked windows, including Files when the
+folder is empty. A manual assignment on a companion stays in place. A
+group without a project appears as **Linked** until you assign one or a
+brief identifies it. Unrelated windows can still share a project by name.
+
 These features don't move windows, change Places associations or require a
 local model. Each Commander window manages the router that hosts it. The
 existing 2D window manager owns focus, restoration and viewport changes.

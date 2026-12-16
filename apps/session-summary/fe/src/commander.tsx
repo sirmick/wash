@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component
 import { Button, Input, tokens, createAppBus, type WashAppProps } from '@wash/ui';
 
 interface Member {
+  group?: string;
   project?: string;
   title?: string;
   pin?: string;
@@ -84,11 +85,13 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
   const windows = createMemo(() => wins().filter((w) => w.origin === origin && w.instanceID !== props.instance));
   const member = (w: WashWindowInfo): Member => report()?.members[id(w)] ?? {};
   const project = (key: string) => report()?.projects[key];
+  const stamp = (w: WashWindowInfo) => member(w).pin || w.taskTitle || w.title || w.appID;
   const groups = createMemo(() => {
     const byID = new Map<string, WashWindowInfo[]>();
     for (const key of Object.keys(report()?.projects ?? {})) byID.set(key, []);
     for (const w of windows()) {
-      const key = member(w).project ?? '';
+      const m = member(w);
+      const key = m.project || (m.group ? 'places:' + m.group : '');
       if (!byID.has(key)) byID.set(key, []);
       byID.get(key)!.push(w);
     }
@@ -96,7 +99,9 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
       .map(([key, list]) => ({
         key,
         list,
-        name: project(key)?.name ?? 'Unassigned',
+        name:
+          project(key)?.name ??
+          (key ? 'Linked · ' + stamp(list.find((w) => w.appID === 'com.wash.ai') ?? list[0]) : 'Unassigned'),
         last: Math.max(0, ...list.map((w) => member(w).at ?? 0)),
         attention: list.some((w) => w.attention),
       }))
@@ -109,7 +114,6 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
       );
   });
   const current = () => groups().find((g) => g.key === selected()) ?? groups()[0];
-  const stamp = (w: WashWindowInfo) => member(w).pin || w.taskTitle || w.title || w.appID;
   const eventsFor = (list: WashWindowInfo[]) =>
     events().filter(
       (e) => e.kind !== 'brief' && list.some((w) => e.instance === id(w) || e.intent?.instance_id === id(w)),
@@ -410,7 +414,7 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
                               Remove empty project
                             </Button>
                           </Show>
-                          <Show when={g().key}>
+                          <Show when={project(g().key)}>
                             <div style={row}>
                               <Button
                                 variant="ghost"

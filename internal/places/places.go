@@ -524,9 +524,21 @@ func (p *Places) OnInstanceGone(c Conn, _ string, instanceID string) {
 	}
 }
 
+// GroupNotice contains only the reporting window's group. Commander
+// identifies the window by the router-attested sender, never a peer list.
+type GroupNotice struct {
+	Kind  string `json:"kind"`
+	Group string `json:"group"`
+}
+
+const MsgGroup = "commander.places"
+
 func (p *Places) changed(c Conn) {
+	view := p.View()
+	// Optional service. A missing Commander must not block Places operations.
+	_ = c.SendAppMsgTo(wire.Recipient{AppID: "com.wash.commander"}, GroupNotice{Kind: MsgGroup, Group: view.Group})
 	if p.onChange != nil {
-		p.onChange(c, p.View())
+		p.onChange(c, view)
 	}
 }
 
