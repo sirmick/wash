@@ -16,6 +16,8 @@ const Version = 1
 // waiting on a human first, then the ones working, then everything else —
 // the sidebar is a queue of things to attend to, not a table.
 type State struct {
+	// Schedules appear only in controller and manager views.
+	Schedules []Schedule `json:"schedules,omitempty"`
 	// Version is always the package's Version (see above).
 	Version int   `json:"version"`
 	Rows    []Row `json:"rows"`

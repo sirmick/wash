@@ -231,6 +231,7 @@ func adapterByID(id string) (adapterDef, bool) {
 // The zero value is an ordinary session on the adapter direct, which may go
 // on to lead a workspace.
 type sessionLaunch struct {
+	previousID string // A reset must never overwrite its source transcript.
 	// connection names an agentpolicy.Connection for the adapter; "" is
 	// the adapter direct.
 	connection string
@@ -276,6 +277,10 @@ func startHostedCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 				agentID, authNames(h.authMethods), err)
 		}
 		return nil, fmt.Errorf("session/new %s: %w", agentID, err)
+	}
+	if launch.previousID != "" && (res2.SessionID == "" || res2.SessionID == launch.previousID) {
+		h.stop()
+		return nil, errors.New("adapter did not issue a new session ID")
 	}
 	h.sessionID = res2.SessionID
 	// Name the transcript now: before the adapter answers there is no
@@ -556,6 +561,18 @@ func promptHosted(h *hosted, t turn) (next turn) {
 			log.Printf("agentd: workspace turn outcome: %v", e)
 		}
 		defer workspaces.signal()
+	}
+	if t.finished != nil {
+		result := "Completed"
+		switch {
+		case abandoned || res.StopReason == acp.StopCancelled:
+			result = "Cancelled"
+		case err != nil:
+			result = "Failed"
+		case t.follow != nil:
+			return *t.follow
+		}
+		defer t.finished(result)
 	}
 	switch {
 	case abandoned:

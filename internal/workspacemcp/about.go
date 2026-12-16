@@ -11,7 +11,7 @@ const APIVersion = "4.2.0"
 const (
 	visualInstructions = `
 Use Markdown tables or fenced blocks for visuals: mermaid, plantuml (@startuml to @enduml), vega-lite (chart JSON, inline data.values). No external resources.`
-	OrchestratorInstructions = `Wash can give you a team: members (other agents) that you plan for, assign work to and accept work from, in a workspace. Only when the owner asks for a team or a workspace, call workspace_get {"view":"about"} and follow its guide. In a workspace: messages arrive in your turn; when you are waiting, set waiting with member_update and end your turn (they wake you; do not poll); ask the owner with decision_request, never in prose.` + visualInstructions
+	OrchestratorInstructions = `Use schedule for recurring prompts on owner request. Wash can give you a team in a workspace. Only when the owner asks for a team or a workspace, call workspace_get {"view":"about"} and follow its guide. In a workspace: messages arrive in your turn; when you are waiting, set waiting with member_update and end your turn (they wake you; do not poll); ask the owner with decision_request, never in prose.` + visualInstructions
 	MemberInstructions       = `You are a member of a Wash workspace: another agent, the orchestrator, gives you work. Your brief and assignments arrive as messages. Do what an assignment asks, report it once with member_update, then stop changing its files. Ask the orchestrator with message_send; ask the owner only with decision_request. When you have nothing to do, set waiting with member_update and end your turn; messages wake you. Do not poll.` + visualInstructions
 )
 

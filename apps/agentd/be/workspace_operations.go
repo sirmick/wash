@@ -187,6 +187,9 @@ func reportDir(s *swarm.Store, h *hosted) string {
 }
 
 func (ws *workspaceService) call(ctx context.Context, h *hosted, c workspacemcp.Call) (any, error) {
+	if c.Name == "schedule" {
+		return scheduleCall(h, c)
+	}
 	seen := map[string]bool{}
 	if ws.store == nil {
 		return ws.callOperation(ctx, h, c)

@@ -1934,6 +1934,20 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       setTermTabs(termTabs().map((t) => (t.id === tab ? { ...t, agentKey: key } : t)));
       return;
     }
+    if (m.kind === 'agent.replaced') {
+      const key = String(m.key);
+      const tab = termTabs().find((t) => t.agentKey === key);
+      if (!tab) return;
+      const drafts = { ...agentDrafts() };
+      delete drafts[tab.id];
+      setAgentDrafts(drafts);
+      setTermTabs(termTabs().map((t) => (t === tab ? { ...t, agentKey: String(m.new_key) } : t)));
+      agentResyncPending.delete(key);
+      const events = { ...agentEvents() };
+      delete events[key];
+      setAgentEvents(events);
+      return;
+    }
     if (m.kind === 'agent.start_failed') {
       const tab = String(m.tab ?? '');
       // Name the failure in the tab rather than leaving it "starting…"

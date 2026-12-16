@@ -264,6 +264,12 @@ export interface AgentResume {
   session_id: string;
 }
 
+export interface AgentSchedule {
+  kind: 'agent_schedule';
+  action: string;
+  schedule: Schedule;
+}
+
 /**
  * AgentSetCatalog stores one catalog under agents.json `catalogs`, whole,
  * as the Setup tab holds it. For a built-in catalog this is its override;
@@ -1465,6 +1471,30 @@ export interface Rule {
   cwd?: string;
 }
 
+/** Schedule is the editable task and its latest occurrence. Times are Unix ms. */
+export interface Schedule {
+  id: string;
+  session_id: string;
+  name: string;
+  prompt: string;
+  every?: string;
+  cron?: string;
+  timezone?: string;
+  mode: string;
+  paused?: boolean;
+  notify?: boolean;
+  next: number;
+  last?: number;
+  result?: string;
+  pending?: boolean;
+  unread?: boolean;
+}
+
+export interface ScheduleResult {
+  kind: 'schedule_result';
+  error?: string;
+}
+
 /** Session is one remembered agent session. */
 export interface Session {
   selection?: LaunchSelection;
@@ -1608,6 +1638,13 @@ export interface SessionMeta {
   row_key?: string;
 }
 
+/** SessionReplaced tells transcript watchers to follow the new conversation. */
+export interface SessionReplaced {
+  kind: 'session_replaced';
+  key: string;
+  new_key: string;
+}
+
 /**
  * SessionState is one Agent window's view: its own row and the questions
  * waiting on it.
@@ -1648,6 +1685,8 @@ export interface SlotView {
 }
 
 export interface State {
+  /** Schedules appear only in controller and manager views. */
+  schedules?: Schedule[];
   version: number;
   rows: Row[] | null;
   /**
@@ -2109,6 +2148,7 @@ export type AgentdRequest =
   | AgentSetPolicy
   | Subscribe
   | Unsubscribe
+  | AgentSchedule
   | AgentStart
   | AgentPrompt
   | AgentCancel
@@ -2136,6 +2176,7 @@ export type AgentdRequestKind = AgentdRequest['kind'];
 export type AgentdPush =
   | CodexContextSaved
   | CatalogSaved
+  | SessionReplaced
   | SessionClaimed
   | ClaimDenied
   | Raise
@@ -2151,6 +2192,7 @@ export type AgentdPush =
   | RosterState
   | ManagerState
   | SessionState
+  | ScheduleResult
   | AgentStarted
   | Detach
   | DefaultPrompt

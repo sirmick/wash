@@ -188,6 +188,9 @@ type hosted struct {
 	// than as concurrent session/prompt calls, which the protocol does not
 	// allow.
 	pending []turn
+	// A controller can send one last message as a fresh run takes over.
+	// Route it to the replacement instead of stranding it on the old queue.
+	replacement *hosted
 	// extraRoots are folders allowed beyond cwd (roots.go).
 	extraRoots []string
 
@@ -224,6 +227,10 @@ type hosted struct {
 // splitting it into two turns would make the agent answer the first
 // without the second.
 type turn struct {
+	// Preparation and report share the same turn reservation. Only a
+	// successful preparation proceeds to follow. finished runs once.
+	finished func(string)
+	follow   *turn
 	// id names a turn while it waits in pending, for cancel and steer.
 	id          string
 	origin      string
@@ -247,6 +254,10 @@ func (t turn) empty() bool { return t.text == "" && len(t.blocks) == 0 }
 // goes when the agent says it is idle (agent_turn.go).
 func (h *hosted) submitPrompt(t turn) (queued bool) {
 	h.mu.Lock()
+	if next := h.replacement; next != nil {
+		h.mu.Unlock()
+		return next.submitPrompt(t)
+	}
 	if h.turnLive || h.agentRunning {
 		if t.id == "" {
 			t.id = pendingID()
@@ -1535,6 +1546,14 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 			desktop(conn, agentproto.Notify{Title: "Session still opening", Body: "Your message was not sent. Please retry when the session is ready.", Level: wire.NotifyLevelWarn})
 			return nil
 		}
+		if strings.TrimSpace(req.Text) == "/reset" {
+			if len(req.Blocks) > 0 {
+				h.note("Send /reset without attachments.")
+			} else {
+				h.requestReset()
+			}
+			return nil
+		}
 		// Queued inside a turn, run otherwise — never a second concurrent
 		// session/prompt, which the protocol does not allow and which
 		// flipped beginTurn/endTurn out of order.
@@ -1777,11 +1796,11 @@ func publicConfigs(in []acp.ConfigOption) []agentproto.Config {
 }
 
 func publicCommands(in []acp.AvailableCommand) []agentproto.Command {
-	if len(in) == 0 {
-		return nil
-	}
-	out := make([]agentproto.Command, 0, len(in))
+	out := []agentproto.Command{{Name: "reset", Description: "Start a clean conversation here and keep this one in History"}}
 	for _, c := range in {
+		if c.Name == "reset" {
+			continue
+		}
 		out = append(out, agentproto.Command{Name: c.Name, Description: c.Description})
 	}
 	return out

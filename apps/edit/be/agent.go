@@ -69,6 +69,9 @@ func initAgent(c *sdk.Conn) {
 				"kind": "agent.started", "tab": tab, "key": key, "session_id": sessionID,
 			})
 		},
+		Replaced: func(oldKey, newKey string) {
+			_ = c.SendAppMsg(map[string]any{"kind": "agent.replaced", "key": oldKey, "new_key": newKey})
+		},
 		Snapshot: func(key string, events []agentproto.Event) {
 			_ = c.SendAppMsg(map[string]any{"kind": "agent.snapshot", "key": key, "events": events})
 		},

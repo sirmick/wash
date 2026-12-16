@@ -232,3 +232,17 @@ func TestWatcherClockIsOneSeam(t *testing.T) {
 		t.Errorf("TTL under a bad env = %s, want the default", got)
 	}
 }
+
+func TestReplacedFollowsOnlyWatchedTabs(t *testing.T) {
+	var moves []string
+	cl := New(nil, Handlers{Replaced: func(old, new string) { moves = append(moves, old+"->"+new) }})
+	defer cl.Close()
+	cl.keys["first"] = true
+	cl.keys["other"] = true
+	for _, key := range []string{"unknown", "first", "first"} {
+		cl.Handle(map[string]any{"kind": "session_replaced", "key": key, "new_key": "next"})
+	}
+	if len(moves) != 1 || moves[0] != "first->next" || cl.Watching("first") || !cl.Watching("next") || !cl.Watching("other") {
+		t.Fatalf("moves=%v subscriptions=%v", moves, cl.watched())
+	}
+}

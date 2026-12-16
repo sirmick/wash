@@ -6,6 +6,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { applyWorkspacePatch } from './workspace-patch';
 import { pathProbes } from './path-probes';
+import { ScheduleEditor, ScheduledPane, ScheduleStrip } from './Schedules';
 import { References } from './References';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { HistoryPanel, historyAction, historySignature } from './HistoryPanel.tsx';
@@ -99,7 +100,12 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // the keys. Machine configuration is a different job from starting a
   // session, and lived at the bottom of the launcher until the launcher
   // was too tall for its pane.
-  const [managerTab, setManagerTab] = createSignal<'new' | 'setup' | 'permissions'>('new');
+  const [editing, setEditing] = createSignal<agentproto.Schedule>();
+  const [scheduleError, setScheduleError] = createSignal('');
+  const editSchedule = (task: agentproto.Schedule) => { setScheduleError(''); setEditing(task); };
+  const scheduleAction = (action: string, schedule: agentproto.Schedule) =>
+    sendAgentd({ kind: 'agent_schedule', action, schedule });
+  const [managerTab, setManagerTab] = createSignal<'new' | 'setup' | 'permissions' | 'scheduled'>('new');
   const cwd = () => form().cwd;
   const [starting, setStarting] = createSignal(false);
   const [picking, setPicking] = createSignal(false);
@@ -240,7 +246,16 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         patchForm({ cwd: m.cwd });
         setStarting(true);
         break;
+      case 'schedule_result':
+        setScheduleError(m.error ?? '');
+        if (!m.error) setEditing(undefined);
+        break;
       case 'started':
+        if (sessionKey() && sessionKey() !== m.key) {
+          setDraftIn(undefined);
+          setEditing(undefined);
+          setRoster({});
+        }
         setSessionKey(m.key);
         setEvents([]);
         held.clear();
@@ -300,7 +315,8 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         break;
       }
       case 'confirm_close':
-        setConfirmClose(true);
+        if (roster().schedules?.length) sendLocal({ kind: 'detach' });
+        else setConfirmClose(true);
         break;
       case 'history':
         // Ignore an answer to a query we have already moved past, or the
@@ -1251,9 +1267,14 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           >
             <div role="tablist" data-testid="agents-tabs" style={{ display: 'flex', 'align-items': 'flex-end', padding: `${tokens.spaceSm}px ${tokens.spaceMd}px 0`, 'border-bottom': `1px solid ${tokens.borderMenu}`, 'flex-shrink': 0 }}>
               <Tab role="tab" active={managerTab() === 'new'} aria-selected={managerTab() === 'new'} data-testid="agents-tab-new" onClick={() => setManagerTab('new')}>New session</Tab>
+              <Tab role="tab" active={managerTab() === 'scheduled'} aria-selected={managerTab() === 'scheduled'} onClick={() => setManagerTab('scheduled')}>Scheduled {roster().schedules?.some(t=>t.unread) ? '●' : ''}</Tab>
               <Tab role="tab" active={managerTab() === 'setup'} aria-selected={managerTab() === 'setup'} data-testid="agents-tab-setup" onClick={() => setManagerTab('setup')}>Setup</Tab>
               <Tab role="tab" active={managerTab() === 'permissions'} aria-selected={managerTab() === 'permissions'} data-testid="agents-tab-permissions" onClick={() => setManagerTab('permissions')}>Permissions</Tab>
             </div>
+            <Show when={managerTab() === 'scheduled'}>
+              <ScheduledPane tasks={roster().schedules ?? []} edit={editSchedule} act={scheduleAction}
+                open={task => sendAgentd({ kind: 'agent_resume', session_id: task.session_id })}/>
+            </Show>
             <Show when={managerTab() === 'setup'}>
               <section data-testid="agents-setup-pane" style={{ flex: 1, 'min-height': 0, overflow: 'auto' }}>
                 {setupPane}
@@ -1316,6 +1337,10 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     {savePicker}
     <div style={{ height: '100%', display: 'flex', 'flex-direction': 'column' }}>
       {menubar}
+      <Show when={row()?.session_id}>
+        {sid => <ScheduleStrip edit={editSchedule} act={scheduleAction} task={roster().schedules?.find(t => t.session_id === sid()) ??
+          { id: '', session_id: sid(), name: row()?.title ?? '', prompt: '', every: '15m', mode: 'continue', next: 0 }} />}
+      </Show>
       <div
         data-testid="ai-body"
         style={{
@@ -1398,6 +1423,15 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       when={!protocolError()}
       fallback={<div data-testid="ai-protocol-error" style={{ padding: `${tokens.spaceXl}px`, color: tokens.fgDanger, font: tokens.type.textMd }}>{protocolError()}</div>}
     >
+      <Show when={editing()} keyed>
+        {task => <ScheduleEditor task={task} act={scheduleAction} error={scheduleError()}
+          close={() => { setEditing(undefined); setScheduleError(''); }} />}
+      </Show>
+      <Show when={!editing() && scheduleError()}>
+        <Overlay onDismiss={() => setScheduleError('')}>
+          {scheduleError()} <Button onClick={() => setScheduleError('')}>Close</Button>
+        </Overlay>
+      </Show>
       <Show when={role() === 'manager'} fallback={sessionView}>{managerView}</Show>
     </Show>
   );
