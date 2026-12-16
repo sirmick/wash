@@ -8,6 +8,7 @@ import (
 	"embed"
 	"io/fs"
 	"log"
+	"net"
 	"net/url"
 	"strings"
 	"sync"
@@ -38,7 +39,7 @@ func init() {
 	def = &sdk.AppDef{Manifest: sdk.Manifest{
 		ID: AppID, Name: "AI Provider", Version: version.Version, ProtocolVersion: sdk.ProtocolVersion,
 		Surface: sdk.SurfaceBackground, Instancing: sdk.InstancingSingleton,
-		SettingsPanel: &sdk.SettingsPanel{Section: "AI Provider", Element: "wash-settings-panel-inference"},
+		SettingsPanel: &sdk.SettingsPanel{Section: "Intelligence", Element: "wash-settings-panel-inference"},
 	}, Assets: sub, OnReady: onReady, OnInstanceGone: onInstanceGone}
 	registry.Register(&registry.App{Name: "wash-inference", Manifest: def.Manifest, Assets: def.Assets, Run: run})
 }
@@ -168,20 +169,17 @@ func (s *server) info(id string, from wire.Sender) error {
 	return nil
 }
 
-// isLocal says the connection runs on this box: a CLI adapter (the
-// codex/claude binaries run here, whatever they talk to — the person
-// chose them), or an OpenAI-compatible endpoint on loopback (Ollama).
+// A local CLI can transmit its input to a hosted model.
 func isLocal(c connection) bool {
-	switch c.Adapter {
-	case "codex", "claude":
-		return true
+	if c.Adapter != "openai" {
+		return false
 	}
 	u, err := url.Parse(c.BaseURL)
 	if err != nil || u.Host == "" {
-		return u != nil && u.Scheme == "unix"
+		return false
 	}
-	h := u.Hostname()
-	return h == "localhost" || h == "127.0.0.1" || h == "::1" || strings.HasPrefix(h, "127.")
+	host := u.Hostname()
+	return host == "localhost" || net.ParseIP(host).IsLoopback()
 }
 
 func (s *server) publicStateLocked() state {
@@ -261,6 +259,11 @@ func (s *server) start(id string, req shared.Request, from wire.Sender) error {
 	if selected.ID == "" {
 		s.mu.Unlock()
 		s.fail(from, id, "not_configured", "selected provider is unavailable")
+		return nil
+	}
+	if from.AppID == "com.wash.commander" && !req.AllowHosted && !isLocal(selected) {
+		s.mu.Unlock()
+		s.fail(from, id, "hosted", "remote processing is disabled")
 		return nil
 	}
 	if s.activeBySource[from.InstanceID] {

@@ -1,5 +1,7 @@
 # Session Summary (experimental)
 
+> Current desktop behavior is documented in [Intelligence and Commander](INTELLIGENCE.md). It supersedes earlier provider, scheduling and UI details below.
+
 Session Summary is an optional, manually invoked window that answers “what am
 I doing?” across the current wash session. It is the first consumer of the
 router's **observe** verb and the **activity brief** (docs/COMMANDER.md §4,

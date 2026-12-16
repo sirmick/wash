@@ -99,6 +99,7 @@ import {
   deliverToInstance,
   forgetVideoChannel,
   mountedElement,
+  savedStateFor,
   replaceSavedStates,
   resolveWindowContent,
   setSavedState,
@@ -129,6 +130,7 @@ import {
   ingestHostgwMsg,
   onHostgwState,
 } from './hostgw';
+import { fileLabel, taskTitles, type TitleState } from './task-titles';
 import { pickWindow } from './focus-or-launch';
 import { TextMenuLayer } from './text-menu.tsx';
 import { installClipboardGestures } from './clipboard-gestures.ts';
@@ -1427,34 +1429,49 @@ function installHostgwSubscriber(client: RouterClient): void {
   });
 }
 
+// Recompute labels only when paths or Commander state change. Neither
+// changing a caption nor opening an observer should trigger inference.
+const [pathTick, setPathTick] = createSignal(0);
+const [titleStates, setTitleStates] = createSignal<Map<string, TitleState>>(new Map());
+onHostgwState((m) => {
+  const next = new Map<string, TitleState>();
+  for (const [origin, services] of m) {
+    const state = services.get('commander') as TitleState | undefined;
+    if (state) next.set(origin, state);
+  }
+  setTitleStates((old) => old.size === next.size && [...next].every(([k, v]) => old.get(k) === v) ? old : next);
+});
+
 // Mirror Solid's windows store into the cross-element Sub so vanilla
 // custom elements (the session chrome) can subscribe without taking
 // a Solid dep.
 createEffect(() => {
   const s = screenSize();
-  windowsSub.set(
-    windows.map((w) => ({
-      origin: w.origin,
-      windowID: w.windowID,
-      instanceID: w.instanceID,
-      appID: clientForOrigin(w.origin)?.appIDs.get(parseInstanceId(w.instanceID).bare) ?? '',
-      element: w.element,
-      icon: w.icon,
-      title: w.title,
-      // isFocused() reads the focused signal, so this effect re-runs on
-      // focus change.
-      focused: isFocused(w),
-      attention: w.attention ?? false,
-      state: w.state,
-      x: w.x,
-      y: w.y,
-      w: w.w,
-      h: w.h,
-      // viewport: cell where the window's center lives; convenient
-      // for the pager + taskbar dblclick snap-to.
-      viewport: viewportFor(w),
-    })),
-  );
+  pathTick();
+  const current = windows.map((w) => ({
+    isRoot: w.isRoot,
+    origin: w.origin,
+    windowID: w.windowID,
+    instanceID: w.instanceID,
+    appID: clientForOrigin(w.origin)?.appIDs.get(parseInstanceId(w.instanceID).bare) ?? '',
+    element: w.element,
+    icon: w.icon,
+    title: w.title,
+    // isFocused() reads the focused signal, so this effect re-runs on
+    // focus change.
+    focused: isFocused(w),
+    attention: w.attention ?? false,
+    state: w.state,
+    x: w.x,
+    y: w.y,
+    w: w.w,
+    h: w.h,
+    // viewport: cell where the window's center lives; convenient
+    // for the pager + taskbar dblclick snap-to.
+    viewport: viewportFor(w),
+  }));
+  const labels = taskTitles(current, titleStates(), (id) => fileLabel(savedStateFor(id)));
+  windowsSub.set(current.map(({ isRoot: _root, ...w }, i) => ({ ...w, taskTitle: labels[i] })));
   // screenSub also updates here because window list rendering for
   // the pager depends on cell dimensions; cheaper than its own effect.
   if (screenSub.value.w !== s.w || screenSub.value.h !== s.h) {
@@ -1528,6 +1545,7 @@ function handleSnapshot(client: RouterClient, msg: ShellSessionSnapshot, isLocal
     localShellID = msg.shell_id;
   }
   replaceSavedStates(client.origin, msg.app_state);
+  setPathTick((t) => t + 1);
   // Window layouts ride the same map under shell: keys, on the local router.
   if (isLocal) replaceTilingState(msg.app_state);
   if (isLocal) shellPacks = msg.packs ?? null;
@@ -1625,7 +1643,10 @@ function handlePatch(client: RouterClient, msg: ShellSessionPatch): void {
   for (const p of msg.patches) {
     if (p.op === 'app_state' && typeof p.instance_id === 'string') {
       if (client.origin === LOCAL_ORIGIN && patchTilingState(p.instance_id, p.state)) continue;
-      setSavedState(compoundInstanceId(client.origin, p.instance_id), p.state ?? null);
+      const id = compoundInstanceId(client.origin, p.instance_id);
+      const old = fileLabel(savedStateFor(id));
+      setSavedState(id, p.state ?? null);
+      if (old !== fileLabel(p.state))setPathTick((t) => t + 1);
     }
   }
   // First-sight detection for viewport auto-relocation: any

@@ -57,12 +57,12 @@ func TestLoadMissingConfigDefaultsOff(t *testing.T) {
 	}
 }
 
-// The on-box rule the commander's automatic mode relies on: CLI adapters
-// and loopback endpoints are local, anything else is hosted.
+// The on-box rule the commander's automatic mode relies on: only loopback HTTP endpoints are local.
 func TestIsLocal(t *testing.T) {
 	cases := map[connection]bool{
-		{Adapter: "codex"}: true,
-		{Adapter: "claude", BaseURL: "https://api.anthropic.com"}:  true,
+		{Adapter: "codex"}: false,
+		{Adapter: "claude", BaseURL: "https://api.anthropic.com"}:  false,
+		{Adapter: "openai", BaseURL: "http://127.fake.test"}:       false,
 		{Adapter: "openai", BaseURL: "http://127.0.0.1:11434/v1"}:  true,
 		{Adapter: "openai", BaseURL: "http://localhost:8080/v1"}:   true,
 		{Adapter: "openai", BaseURL: "http://[::1]:8080/v1"}:       true,

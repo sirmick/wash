@@ -108,8 +108,9 @@ type Conn struct {
 }
 
 type noteMsg struct {
-	method string
-	params json.RawMessage
+	drained chan struct{}
+	method  string
+	params  json.RawMessage
 }
 
 // NewConn wires a peer to an already-started adapter's stdout/stdin. The
@@ -238,6 +239,10 @@ func (c *Conn) noteLoop() {
 		case <-c.done:
 			return
 		case n := <-c.notes:
+			if n.drained != nil {
+				close(n.drained)
+				continue
+			}
 			c.h.Notify(c.ctx, n.method, n.params)
 		}
 	}

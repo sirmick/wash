@@ -11,6 +11,13 @@ import (
 // the commander runs at all, whether it may use a hosted provider, and
 // how hard it works. Persisted at $XDG_CONFIG_HOME/wash/commander.json.
 type Settings struct {
+	Catalog        string   `json:"catalog,omitempty"`
+	Model          string   `json:"model,omitempty"`
+	OriginalTitles bool     `json:"original_titles,omitempty"`
+	TurnThreshold  int      `json:"turn_threshold,omitempty"`
+	Disabled       []string `json:"disabled,omitempty"`
+	InputKiB       int      `json:"input_kib,omitempty"`
+
 	// Automatic turns the schedule on. Off by default: nothing is observed
 	// or sent anywhere until a person switches it on.
 	Automatic bool `json:"automatic"`
@@ -37,12 +44,21 @@ const (
 )
 
 func defaultSettings() Settings {
-	return Settings{IntervalSec: defaultInterval, BudgetPerHour: defaultBudget, BatchMax: defaultBatch}
+	return Settings{TurnThreshold: 2, InputKiB: 8, IntervalSec: defaultInterval, BudgetPerHour: defaultBudget, BatchMax: defaultBatch}
 }
 
 // normalised fills zeroes with defaults and clamps what a hand-edited
 // file could set to something the schedule cannot honour.
 func (s Settings) normalised() Settings {
+	if s.TurnThreshold < 1 {
+		s.TurnThreshold = 2
+	}
+	if s.InputKiB <= 0 {
+		s.InputKiB = 8
+	}
+	if s.InputKiB > 32 {
+		s.InputKiB = 32
+	}
 	if s.IntervalSec <= 0 {
 		s.IntervalSec = defaultInterval
 	}

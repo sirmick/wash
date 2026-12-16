@@ -1,5 +1,7 @@
 # Mission Commander — activity journal, observation, and summaries
 
+> Current desktop behavior is documented in [Intelligence and Commander](INTELLIGENCE.md). It supersedes earlier provider, scheduling and UI details below.
+
 Status: design (2026-09-16); **§9 step 3a (the commander service:
 automatic briefs on a cadence, batched, deduplicated) built 2026-09-17** —
 `apps/commander/be` (scheduler with revision/content/brief dedup, per-hour

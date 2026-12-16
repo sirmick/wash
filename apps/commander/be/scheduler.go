@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/sirmick/wash/pkg/inference"
 	"github.com/sirmick/wash/pkg/inference/activity"
 	"github.com/sirmick/wash/pkg/sdk"
 	"github.com/sirmick/wash/pkg/wire"
@@ -40,32 +42,40 @@ type ProviderInfo struct {
 // Stats is what the rail shows beside the switch: whether the schedule is
 // running and why not, and what it has done this session.
 type Stats struct {
-	Running    bool   `json:"running"`
-	Reason     string `json:"reason,omitempty"`
-	Provider   string `json:"provider,omitempty"`
-	Model      string `json:"model,omitempty"`
-	Local      bool   `json:"local,omitempty"`
-	LastTickAt int64  `json:"last_tick_at,omitempty"`
-	NextTickAt int64  `json:"next_tick_at,omitempty"`
-	Ticks      int    `json:"ticks"`
-	Observed   int    `json:"observed"`
-	Changed    int    `json:"changed"`
-	Requests   int    `json:"requests"`
-	Briefs     int    `json:"briefs"`
-	Deduped    int    `json:"deduped"`
-	Errors     int    `json:"errors"`
-	LastError  string `json:"last_error,omitempty"`
+	Busy         bool   `json:"busy"`
+	Used         int    `json:"used"`
+	InputTokens  int    `json:"input_tokens"`
+	OutputTokens int    `json:"output_tokens"`
+	ElapsedMS    int64  `json:"elapsed_ms"`
+	Running      bool   `json:"running"`
+	Reason       string `json:"reason,omitempty"`
+	Provider     string `json:"provider,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Local        bool   `json:"local,omitempty"`
+	LastTickAt   int64  `json:"last_tick_at,omitempty"`
+	NextTickAt   int64  `json:"next_tick_at,omitempty"`
+	Ticks        int    `json:"ticks"`
+	Observed     int    `json:"observed"`
+	Changed      int    `json:"changed"`
+	Requests     int    `json:"requests"`
+	Briefs       int    `json:"briefs"`
+	Deduped      int    `json:"deduped"`
+	Errors       int    `json:"errors"`
+	LastError    string `json:"last_error,omitempty"`
 }
 
 // State is the published shape: settings and stats together.
 type State struct {
-	Settings Settings `json:"settings"`
-	Stats    Stats    `json:"stats"`
+	Titles   map[string]string `json:"titles,omitempty"`
+	Settings Settings          `json:"settings"`
+	Stats    Stats             `json:"stats"`
 }
 
 // deps is everything the schedule touches outside itself, so a test can
 // stand the whole thing up with fakes.
 type deps struct {
+	org      *organization
+	bus      *sdk.Bus
 	roster   func(ctx context.Context) (sdk.Roster, error)
 	observe  func(ctx context.Context, instanceID string) (wire.Observation, error)
 	gen      activity.Generator
@@ -83,7 +93,12 @@ type seen struct {
 }
 
 type scheduler struct {
-	d deps
+	cancel    context.CancelFunc
+	lastTurn  uint64
+	turns     int
+	requested bool
+	cursors   map[string]transcriptCursor
+	d         deps
 
 	mu       sync.Mutex
 	settings Settings
@@ -105,14 +120,28 @@ func newScheduler(d deps, s Settings) *scheduler {
 	if d.publish == nil {
 		d.publish = func(State) {}
 	}
-	return &scheduler{d: d, settings: s.normalised(), last: map[string]*seen{}, backoff: 1, wake: make(chan struct{}, 1)}
+	return &scheduler{cursors: map[string]transcriptCursor{}, d: d, settings: s.normalised(), last: map[string]*seen{}, backoff: 1, wake: make(chan struct{}, 1)}
 }
 
 // setSettings replaces the settings and wakes the loop so a switch takes
 // effect now, not at the end of the current wait.
 func (s *scheduler) setSettings(n Settings) {
 	s.mu.Lock()
-	s.settings = n.normalised()
+	n = n.normalised()
+	// Display preferences cannot cancel a running summary or spend quota.
+	previous := s.settings
+	previous.OriginalTitles = n.OriginalTitles
+	if reflect.DeepEqual(previous, n) {
+		s.settings = n
+		s.mu.Unlock()
+		s.d.publish(s.state())
+		return
+	}
+	if s.cancel != nil {
+		s.cancel()
+	}
+	s.turns = 0
+	s.settings = n
 	if !s.settings.Automatic {
 		s.stats.Running, s.stats.Reason, s.stats.NextTickAt = false, "off", 0
 	}
@@ -127,6 +156,31 @@ func (s *scheduler) state() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return State{Settings: s.settings, Stats: s.stats}
+}
+
+func (s *scheduler) interrupt() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cancel != nil {
+		s.cancel()
+	}
+}
+func (s *scheduler) manual() { s.mu.Lock(); s.requested = true; s.mu.Unlock(); s.kick() }
+
+// turn is a cheap hint. Feed no journal text into the model and do not
+// enqueue work per tool event. The ordinary budget and dedup gates apply.
+func (s *scheduler) turn(seq uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.settings.Automatic || !s.settings.allows("com.wash.ai") || seq <= s.lastTurn {
+		return
+	}
+	s.lastTurn = seq
+	s.turns++
+	if s.turns >= s.settings.TurnThreshold {
+		s.turns = 0
+		s.kick()
+	}
 }
 
 // kick asks the loop to tick as soon as it can.
@@ -149,16 +203,23 @@ func (s *scheduler) run(ctx context.Context) {
 		}
 		s.mu.Unlock()
 		var timer <-chan time.Time
+		var t *time.Timer
 		if on {
-			t := time.NewTimer(wait)
+			t = time.NewTimer(wait)
 			timer = t.C
-			defer t.Stop()
+
 		}
 		select {
 		case <-ctx.Done():
+			if t != nil {
+				t.Stop()
+			}
 			return
 		case <-timer:
 		case <-s.wake:
+		}
+		if t != nil {
+			t.Stop()
 		}
 		s.tick(ctx)
 	}
@@ -178,10 +239,21 @@ type report struct {
 func (s *scheduler) tick(ctx context.Context) report {
 	s.mu.Lock()
 	set := s.settings
+	manual := s.requested
+	s.requested = false
+	ctx, cancel := context.WithCancel(ctx)
+	s.cancel = cancel
+	s.stats.Busy = true
+	s.stats.LastError = ""
 	s.mu.Unlock()
-	rep := s.pass(ctx, set)
+	s.d.publish(s.state())
+	rep := s.pass(ctx, set, manual)
+	cancel()
 
 	s.mu.Lock()
+	s.cancel = nil
+	s.stats.Busy = false
+	s.stats.Used = s.hourUsed
 	s.stats.Ticks++
 	s.stats.LastTickAt = s.d.now().UnixMilli()
 	s.stats.Observed += rep.observed
@@ -190,6 +262,9 @@ func (s *scheduler) tick(ctx context.Context) report {
 	s.stats.Briefs += rep.briefs
 	s.stats.Deduped += rep.deduped
 	s.stats.Errors += rep.errors
+	if !s.settings.Automatic {
+		s.stats.Running = false
+	}
 	if rep.skipped != "" {
 		s.stats.Reason = rep.skipped
 	} else {
@@ -213,14 +288,22 @@ func (s *scheduler) tick(ctx context.Context) report {
 
 // pass is one look at everything: the gates, the roster, the
 // observations, the batches, the journal.
-func (s *scheduler) pass(ctx context.Context, set Settings) report {
+func (s *scheduler) pass(ctx context.Context, set Settings, manual bool) report {
 	var rep report
-	if !set.Automatic {
+	if !set.Automatic && !manual {
 		s.setRunning(false)
 		rep.skipped = "off"
 		return rep
 	}
-	info, err := s.d.provider(ctx)
+	var info ProviderInfo
+	var err error
+	generator := s.d.gen
+	if set.Catalog != "" {
+		info = ProviderInfo{Connection: set.Catalog, Adapter: "acp", Available: true, Model: set.Model}
+		generator = inference.Background{Bus: s.d.bus, Catalog: set.Catalog, Model: set.Model}
+	} else {
+		info, err = s.d.provider(ctx)
+	}
 	if err != nil {
 		s.fail(err)
 		rep.errors++
@@ -258,18 +341,26 @@ func (s *scheduler) pass(ctx context.Context, set Settings) report {
 
 	// Observe every eligible window; keep the ones that moved.
 	type changed struct {
-		entry wire.ObserveRosterEntry
-		obs   wire.Observation
-		key   string
+		entry  wire.ObserveRosterEntry
+		obs    wire.Observation
+		key    string
+		cursor transcriptCursor
 	}
 	var work []changed
 	live := map[string]bool{}
 	for _, e := range roster.Instances {
-		if !e.Eligible {
+		if ctx.Err() != nil {
+			return rep
+		}
+		if !e.Eligible || !set.allows(e.App) || s.d.org.excluded(e.InstanceID) {
 			continue
 		}
 		live[e.InstanceID] = true
-		obs, err := s.d.observe(ctx, e.InstanceID)
+		since := s.cursors[e.InstanceID]
+		if manual {
+			since = transcriptCursor{}
+		}
+		obs, cursor, err := s.capture(ctx, set, e, since)
 		if err != nil {
 			rep.errors++
 			s.fail(err)
@@ -286,16 +377,17 @@ func (s *scheduler) pass(ctx context.Context, set Settings) report {
 		s.mu.Lock()
 		prev := s.last[e.InstanceID]
 		s.mu.Unlock()
-		if prev != nil && prev.key == key {
+		if !manual && prev != nil && prev.key == key {
 			continue
 		}
-		work = append(work, changed{entry: e, obs: obs, key: key})
+		work = append(work, changed{entry: e, obs: obs, key: key, cursor: cursor})
 	}
 	// Forget windows that are gone.
 	s.mu.Lock()
 	for id := range s.last {
 		if !live[id] {
 			delete(s.last, id)
+			delete(s.cursors, id)
 		}
 	}
 	s.mu.Unlock()
@@ -317,19 +409,23 @@ func (s *scheduler) pass(ctx context.Context, set Settings) report {
 		}
 		batch := work[start:end]
 		start = end
-		if !s.spend(set) {
+		if ctx.Err() != nil {
+			return rep
+		}
+		if !s.available(set) {
 			rep.skipped = "hourly budget spent"
 			break
 		}
-		rep.requests++
+
 		srcs := make([]activity.Source, len(batch))
 		for i, w := range batch {
-			srcs[i] = activity.Source{
-				AppID: w.entry.App, Title: w.entry.Title, Kind: w.obs.Source,
-				ContentType: w.obs.ContentType, Content: w.obs.Content, Truncated: w.obs.Truncated,
-			}
+			srcs[i] = s.source(w.entry, w.obs)
 		}
-		briefs, meta, err := activity.GenerateBatch(ctx, s.d.gen, srcs)
+		g := countedGenerator{generator: generator, scheduler: s, settings: set, report: &rep}
+		briefs, meta, err := activity.GenerateBatch(ctx, g, srcs)
+		if ctx.Err() != nil {
+			return rep
+		}
 		if err != nil {
 			rep.errors++
 			s.fail(err)
@@ -337,7 +433,7 @@ func (s *scheduler) pass(ctx context.Context, set Settings) report {
 			// every tick; a change retries.
 			s.mu.Lock()
 			for _, w := range batch {
-				s.last[w.entry.InstanceID] = &seen{key: w.key, at: s.d.now()}
+				s.last[w.entry.InstanceID] = &seen{key: w.key, brief: prevBrief(s.last[w.entry.InstanceID]), at: s.d.now()}
 			}
 			s.mu.Unlock()
 			if errors.Is(err, context.Canceled) {
@@ -347,6 +443,15 @@ func (s *scheduler) pass(ctx context.Context, set Settings) report {
 		}
 		for i, w := range batch {
 			b := briefs[i]
+			if b != nil {
+				if w.cursor.Epoch != "" {
+					s.cursors[w.entry.InstanceID] = w.cursor
+				}
+				if err := s.d.org.record(w.entry, w.obs.Source, *b, meta); err != nil {
+					s.fail(err)
+					rep.errors++
+				}
+			}
 			s.mu.Lock()
 			prev := s.last[w.entry.InstanceID]
 			now := s.d.now()
@@ -383,6 +488,11 @@ func prevBrief(p *seen) *activity.Brief {
 }
 
 // spend takes one request from the rolling hour; false when it is spent.
+func (s *scheduler) available(set Settings) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.hourAt.IsZero() || s.d.now().Sub(s.hourAt) >= time.Hour || s.hourUsed < set.BudgetPerHour
+}
 func (s *scheduler) spend(set Settings) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

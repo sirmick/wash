@@ -57,6 +57,7 @@ interface WashWindowInfo {
   // is the only unique window identity — ids are per-router.
   origin: string;
   windowID: number;
+  taskTitle?: string;
   instanceID: string;
   appID: string;
   element: string;

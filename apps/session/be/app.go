@@ -226,6 +226,16 @@ func serviceFEKind(appID string) string {
 // Settings, never from a FE directly. The payload is the service's own
 // partial-update shape; this BE adds nothing and checks nothing.
 func registerCommanderGateway(bus *sdk.Bus) {
+	sdk.HandleVoid(bus, "commander_turn", func(c *sdk.Conn, _ string, r struct {
+		Seq uint64 `json:"seq"`
+	}) error { return c.SendAppMsgTo(wire.Recipient{AppID: CommanderAppID}, map[string]any{"kind": "commander.turn", "seq": r.Seq}) })
+	sdk.HandleVoid(bus, "commander_pin", func(c *sdk.Conn, _ string, r struct {
+		Instance string `json:"instance"`
+		Pin      string `json:"pin"`
+	}) error {
+		return c.SendAppMsgTo(wire.Recipient{AppID: CommanderAppID}, map[string]any{"kind": "commander.edit", "instance": r.Instance, "pin": r.Pin})
+	})
+
 	sdk.HandleVoid(bus, "commander_set", func(conn *sdk.Conn, _ string, req map[string]any) error {
 		msg := map[string]any{"kind": "commander.set"}
 		for _, k := range []string{"automatic", "hosted", "interval_sec", "budget_per_hour", "batch_max"} {

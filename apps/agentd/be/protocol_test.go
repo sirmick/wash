@@ -17,7 +17,7 @@ import (
 func TestHandlersMatchTheRegistry(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	handled := map[string]bool{}
-	re := regexp.MustCompile(`sdk\.Handle(?:From)?Void\(bus, (?:"([a-z_.]+)"|FocusKind),`)
+	re := regexp.MustCompile(`sdk\.Handle(?:From)?(?:Void)?\(bus, (?:"([a-z_.]+)"|FocusKind),`)
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
 			continue

@@ -39,6 +39,7 @@ export interface WindowInfo {
   /** Origin (router) the window belongs to; LOCAL for the shell's own. */
   origin: Origin;
   windowID: number;
+  taskTitle?: string;
   instanceID: string;
   appID: string;
   element: string;
@@ -102,6 +103,9 @@ const pendingMessages = new Map<string, unknown[]>();
 // as a `wash:state` CustomEvent on (re)mount. Updated by router's
 // session.snapshot / session.patch deliveries.
 const savedStates = new Map<string, unknown>();
+export function savedStateFor(id: string): unknown {
+  return savedStates.get(id);
+}
 
 export interface ResolvedWindowContent {
   source: 'app' | 'backing-store' | 'none';

@@ -704,6 +704,18 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
     return { on, detail };
   };
 
+  // Only an event sequence crosses the gateway. The service merges
+  // duplicate hints from browsers attached to the same router.
+  const automaticBriefs = createMemo(() => commanderAuto()?.on ?? false);
+  createEffect(() => {
+    if (!automaticBriefs()) return;
+    onCleanup(window.wash.onActivity(e => {
+      if (e.host === LOCAL_ORIGIN && e.kind === 'agent.turn' && e.line.startsWith('turn done')) {
+        window.wash.sendAppMsg(props.instance, { kind: 'commander_turn', seq: e.seq });
+      }
+    }));
+  });
+
   // ---- activity timeline (docs/COMMANDER.md §6) ----
   // The journal is per host; the widget shows every connected host's,
   // merged newest first. Loaded on mount and whenever the section opens,
@@ -2544,7 +2556,7 @@ const WindowPill: Component<{
       <Show when={props.win.icon}>
         <SpriteIcon name={props.win.icon!} size={14} />
       </Show>
-      <span style={{ overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>{props.win.title}</span>
+      <span style={{ overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>{props.win.taskTitle || props.win.title}</span>
       {/* Amber dot = this window said something urgent you haven't read.
           Placed after the title so it reads as a status, not an icon. */}
       <Show when={props.attention}>

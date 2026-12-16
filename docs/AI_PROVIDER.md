@@ -1,5 +1,7 @@
 # AI provider — bounded inference for wash apps
 
+> Current desktop behavior is documented in [Intelligence and Commander](INTELLIGENCE.md). It supersedes earlier provider, scheduling and UI details below.
+
 Status: **foundational v1 and the experimental Session Summary are implemented;
 automatic observation and Mission Commander remain design** here. Since
 2026-09-17 those parts are superseded by [COMMANDER.md](COMMANDER.md) (§7–9

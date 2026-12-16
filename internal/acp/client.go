@@ -314,3 +314,24 @@ func (d *dispatch) Handle(ctx context.Context, method string, params json.RawMes
 	}
 	return nil, ErrMethodNotFound
 }
+
+// DrainNotifications waits for notifications queued before a response.
+// Call from the prompt owner, never from a notification handler.
+func (c *Client) DrainNotifications(ctx context.Context) error {
+	done := make(chan struct{})
+	select {
+	case c.conn.notes <- noteMsg{drained: done}:
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.Done():
+		return ErrClosed
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.Done():
+		return ErrClosed
+	}
+}

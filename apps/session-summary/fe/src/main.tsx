@@ -1,3 +1,4 @@
+import { Commander } from './commander';
 import { createSignal, For, Show } from 'solid-js';
 import type { Component } from 'solid-js';
 import { Button, createAppBus, defineWashApp, tokens, type WashAppProps } from '@wash/ui';
@@ -121,4 +122,4 @@ const App: Component<WashAppProps> = (props) => {
   );
 };
 
-defineWashApp('wash-app-session-summary', App, { style: 'display:block;width:100%;height:100%;' });
+defineWashApp('wash-app-session-summary', props => <Commander {...props} legacy={() => <App {...props}/>}/>, { style: 'display:block;width:100%;height:100%;' });

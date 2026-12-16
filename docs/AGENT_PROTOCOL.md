@@ -111,6 +111,10 @@ edit by hand.
 | `agent_prune` | [`AgentPrune`](#agentprune) | any frontend | history_pruned | Delete stored sessions older than an age. |
 | `agent_set_key` | [`AgentSetKey`](#agentsetkey) | a manager (manager_subscribe) | key_saved | Store or clear a connection key. |
 | `agent_test_key` | [`AgentTestKey`](#agenttestkey) | a manager (manager_subscribe) | key_test | Check a key with its provider. |
+| `intelligence.defaults` | [`IntelligenceDefaults`](#intelligencedefaults) | Settings |  | Read catalogs or change only the interactive default catalog and model. |
+| `intelligence.generate` | [`BackgroundRequest`](#backgroundrequest) | Commander |  | Run one isolated ACP brief. Reply by req_id, without registering an interactive session. |
+| `intelligence.cancel` | [`IntelligenceCancel`](#intelligencecancel) | Commander |  | Cancel the requesting instance's current background job. |
+| `intelligence.excerpt` | [`IntelligenceExcerpt`](#intelligenceexcerpt) | Commander |  | Bounded recent user and assistant messages after the supplied transcript revision. |
 | `agent_set_policy` | [`AgentSetPolicy`](#agentsetpolicy) | a manager (manager_subscribe) | policy_saved | Store the approval policy (enabled, default, ask_desktop, rules) in agents.json, leaving the rest of the file alone. |
 | `subscribe` | [`Subscribe`](#subscribe) | any app (the session gateway, hostgw) | state, now and on every change | Subscribe to the whole roster. |
 | `unsubscribe` | [`Unsubscribe`](#unsubscribe) | a subscriber |  | Stop receiving state. |
@@ -567,6 +571,16 @@ Attach hands a window agentd opened the session it is to show; the lease is alre
 |---|---|---|
 | `key` | `string` |  |
 
+#### BackgroundRequest
+
+| Field | Type | |
+|---|---|---|
+| `req_id?` | `string` |  |
+| `catalog` | `string` |  |
+| `model?` | `string` |  |
+| `request` | `Request` |  |
+| `job` | `string` |  |
+
 #### CatalogSaved
 
 CatalogSaved answers AgentSetCatalog and AgentDeleteCatalog.
@@ -758,6 +772,28 @@ Identity is the state of a member's checkout when it reported: read by Wash from
 | `untracked?` | `boolean` |  |
 | `unavailable?` | `string` | Unavailable says why nothing was read: not a repository, git missing, or too slow. A report is never held up for it. |
 | `read_at` | `number` |  |
+
+#### IntelligenceCancel
+
+| Field | Type | |
+|---|---|---|
+| `job` | `string` |  |
+
+#### IntelligenceDefaults
+
+| Field | Type | |
+|---|---|---|
+| `save?` | `boolean` |  |
+| `catalog?` | `string` |  |
+| `model?` | `string` |  |
+
+#### IntelligenceExcerpt
+
+| Field | Type | |
+|---|---|---|
+| `instance` | `string` |  |
+| `epoch?` | `string` |  |
+| `since?` | `number` |  |
 
 #### KeySaved
 
@@ -956,6 +992,13 @@ Option is one choice.
 | `label` | `string` |  |
 | `description?` | `string` |  |
 
+#### Part
+
+| Field | Type | |
+|---|---|---|
+| `type` | `string` |  |
+| `text` | `string` |  |
+
 #### PendingPrompt
 
 PendingPrompt is a prompt waiting for the current turn to end.
@@ -1121,6 +1164,19 @@ Raise tells a session's controller to come forward.
 | Field | Type | |
 |---|---|---|
 | `key` | `string` |  |
+
+#### Request
+
+Request is one tool call the host policy decides.
+
+| Field | Type | |
+|---|---|---|
+| `allow_hosted?` | `boolean` |  |
+| `purpose?` | `string` |  |
+| `input` | `Part[] \| null` |  |
+| `instructions?` | `string` |  |
+| `max_output_tokens?` | `number` |  |
+| `temperature?` | `number` |  |
 
 #### RosterState
 

@@ -29,6 +29,7 @@ import { resizeRect, sendToViewportRect, viewportForRect, type ResizeEdge } from
 import {
   VIEWPORTS_PER_AXIS,
   CrashInfo,
+  desktop,
   cellWorkArea,
   viewport,
   isFocused,
@@ -753,6 +754,22 @@ export function FloatingWindow(props: WindowProps) {
                 />
               )}
             </For>
+            <Show when={m().taskbar && props.win.origin === LOCAL_ORIGIN && !props.win.isRoot &&
+              window.wash.hostgwState().get(LOCAL_ORIGIN)?.has('commander')}>
+              <MenuItem
+                label="Rename taskbar entry…"
+                data-testid="window-ctx-name"
+                onClick={() => {
+                  setTitleMenu(null);
+                  const d = desktop();
+                  if (!d) return;
+                  const instance = props.win.instanceID;
+                  const current = window.wash.windows().find(w => w.instanceID === instance);
+                  const pin = window.prompt('Taskbar title (clear to use the automatic title)', current?.taskTitle || props.win.title);
+                  if (pin !== null) window.wash.sendAppMsg(d.instanceID, { kind: 'commander_pin', instance, pin });
+                }}
+              />
+            </Show>
             <Show when={m().taskbar}>
               <MenuSeparator />
               <MenuItem

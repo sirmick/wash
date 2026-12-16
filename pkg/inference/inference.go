@@ -23,6 +23,7 @@ type Part struct {
 }
 
 type Request struct {
+	AllowHosted     bool    `json:"allow_hosted,omitempty"`
 	Purpose         string  `json:"purpose,omitempty"`
 	Input           []Part  `json:"input"`
 	Instructions    string  `json:"instructions,omitempty"`

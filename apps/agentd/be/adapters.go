@@ -326,25 +326,14 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 	// editing the file takes effect on the next session rather than the
 	// next router restart.
 	pol := hostedPolicy()
-	cfg := pol.AgentFor(agentID)
-	bin, args, note, ok := a.launchWith(cfg)
-	if !ok {
-		return nil, fmt.Errorf("agent %q is not installed here: %s", agentID, note)
+	run, note, err := adapterLaunch(a, pol, launch.connection)
+	if err != nil {
+		return nil, err
 	}
 	if strings.HasPrefix(note, "via npx ") {
 		npxLaunchMu.Lock()
 		defer npxLaunchMu.Unlock()
 	}
-	run := pol.Merge(agentID, agentpolicy.Launch{Command: bin, Args: args})
-	// Built-ins come first so an explicit agents.json environment entry is
-	// appended later and retains the documented user-wins precedence. The
-	// connection's environment is more specific than the adapter's, so it
-	// comes last of all.
-	connEnv, err := connectionEnv(pol, keyStore(), agentID, launch.connection)
-	if err != nil {
-		return nil, err
-	}
-	run.Env = append(append(a.builtinEnv(cfg), run.Env...), connEnv...)
 	if sel := launch.selection; sel != nil {
 		if len(sel.Values) == 0 {
 			return nil, errors.New("empty saved launch options")
@@ -390,7 +379,7 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("start %s: %w", bin, err)
+		return nil, fmt.Errorf("start %s: %w", run.Command, err)
 	}
 
 	hostedMu.Lock()
@@ -787,4 +776,25 @@ func acpMCPServers(list []agentpolicy.MCPServer) []acp.McpServer {
 		out = append(out, m)
 	}
 	return out
+}
+
+// adapterLaunch resolves the same provider, policy and connection for foreground and background sessions.
+func adapterLaunch(a adapterDef, pol agentpolicy.Policy, connection string) (agentpolicy.Launch, string, error) {
+	agentID := a.ID
+	cfg := pol.AgentFor(agentID)
+	bin, args, note, ok := a.launchWith(cfg)
+	if !ok {
+		return agentpolicy.Launch{}, "", fmt.Errorf("agent %q is not installed here: %s", agentID, note)
+	}
+	run := pol.Merge(agentID, agentpolicy.Launch{Command: bin, Args: args})
+	// Built-ins come first so an explicit agents.json environment entry is
+	// appended later and retains the documented user-wins precedence. The
+	// connection's environment is more specific than the adapter's, so it
+	// comes last of all.
+	connEnv, err := connectionEnv(pol, keyStore(), agentID, connection)
+	if err != nil {
+		return agentpolicy.Launch{}, "", err
+	}
+	run.Env = append(append(a.builtinEnv(cfg), run.Env...), connEnv...)
+	return run, note, nil
 }

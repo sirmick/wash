@@ -1,8 +1,6 @@
-// Package sessionsummary provides the experimental, explicitly-invoked
-// Session Summary window: "brief the live windows now" (docs/COMMANDER.md
-// §5.2). The window observes each other window through the router's
-// observe verb, briefs each observation through com.wash.inference, then
-// reduces the briefs into one task-oriented view.
+// Package sessionsummary hosts the Commander window under its original
+// app ID. A standalone installation without the background service can
+// still invoke the original Session Summary workflow explicitly.
 package sessionsummary
 
 import (
@@ -20,6 +18,7 @@ import (
 	"github.com/sirmick/wash/pkg/inference"
 	"github.com/sirmick/wash/pkg/inference/activity"
 	"github.com/sirmick/wash/pkg/sdk"
+	"github.com/sirmick/wash/pkg/wire"
 )
 
 const AppID = "com.wash.session-summary"
@@ -66,13 +65,13 @@ func init() {
 	}
 	def = &sdk.AppDef{
 		Manifest: sdk.Manifest{
-			ID: AppID, Name: "Session Summary", Version: version.Version,
+			ID: AppID, Name: "Commander", Version: version.Version,
 			ProtocolVersion: sdk.ProtocolVersion, Element: "wash-app-session-summary",
 			Surface: sdk.SurfaceWindow, Icon: "sparkles", Accent: "#9b87f5",
 			Instancing: sdk.InstancingSingleton,
 			// A summary of summaries is nothing to observe.
 			Observation: sdk.ObservationNone,
-			Window:      &sdk.WindowHints{DefaultWidth: 720, DefaultHeight: 560, MinWidth: 460, MinHeight: 320},
+			Window:      &sdk.WindowHints{DefaultWidth: 820, DefaultHeight: 540, MinWidth: 460, MinHeight: 320},
 		},
 		Assets: sub, OnReady: onReady,
 	}
@@ -85,6 +84,20 @@ func run(ctx context.Context) error { return sdk.Run(ctx, def) }
 func onReady(c *sdk.Conn, _ string, _ uint32) {
 	bus := sdk.NewBus(c)
 	client := inference.NewClient(bus)
+	const service = "com.wash.commander"
+	for _, verb := range []string{"commander.view", "commander.inspect", "commander.refresh", "commander.edit", "commander.titles"} {
+		sdk.HandleVoid(bus, verb, func(c *sdk.Conn, _ string, r map[string]any) error {
+			return c.SendAppMsgTo(wire.Recipient{AppID: service}, r)
+		})
+	}
+	for _, verb := range []string{"commander.report", "commander.preview", "commander.error"} {
+		sdk.HandleFromVoid(bus, verb, func(c *sdk.Conn, _ string, r map[string]any, from wire.Sender) error {
+			if from.AppID != service {
+				return nil
+			}
+			return c.SendAppMsgBulk(r)
+		})
+	}
 	sdk.HandleVoid[summarizeReq](bus, "summary.start", func(_ *sdk.Conn, _ string, req summarizeReq) error {
 		startSummary(c, client, req)
 		return nil

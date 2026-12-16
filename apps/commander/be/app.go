@@ -1,13 +1,7 @@
-// Package commander is the Mission Commander service (docs/COMMANDER.md
-// §5): the one component that spends anything. On a cadence, while a
-// person is attached and the provider is allowed, it observes the eligible
-// windows through the router's observe verb, briefs the ones that changed
-// through com.wash.inference — batched — and writes each new brief into
-// the activity journal, where the Timeline shows it in place.
-//
-// The router never calls a model; this service never talks to a provider
-// itself. Automatic mode is off until switched on, and stays on-box unless
-// the hosted switch is ticked too.
+// Package commander owns passive desktop organization. Its scheduler
+// uses the selected agent catalog or the existing one-shot provider.
+// Short title hints flow through hostgw. The detailed report is private
+// to the Commander window on this router.
 package commander
 
 import (
@@ -45,6 +39,15 @@ func init() {
 			Observation:     sdk.ObservationNone,
 		},
 		OnReady: onReady,
+		OnInstanceGone: func(_ *sdk.Conn, _ string, id string) {
+			schedMu.Lock()
+			s := sched
+			schedMu.Unlock()
+			if s != nil {
+				s.d.org.forget(id)
+				s.d.publish(s.state())
+			}
+		},
 	}
 	registry.Register(&registry.App{Name: "wash-commander", Manifest: def.Manifest, Run: run})
 }
@@ -54,6 +57,13 @@ func run(ctx context.Context) error { return sdk.Run(ctx, def) }
 
 // setReq is a partial update: only the fields present change.
 type setReq struct {
+	TurnThreshold  *int      `json:"turn_threshold,omitempty"`
+	Catalog        *string   `json:"catalog,omitempty"`
+	Model          *string   `json:"model,omitempty"`
+	OriginalTitles *bool     `json:"original_titles,omitempty"`
+	Disabled       *[]string `json:"disabled,omitempty"`
+	InputKiB       *int      `json:"input_kib,omitempty"`
+
 	Automatic     *bool `json:"automatic,omitempty"`
 	Hosted        *bool `json:"hosted,omitempty"`
 	IntervalSec   *int  `json:"interval_sec,omitempty"`
@@ -74,12 +84,14 @@ func onReady(c *sdk.Conn, instanceID string, _ uint32) {
 	}
 	bus := sdk.NewBus(c)
 	client := inference.NewClient(bus)
-	states := sdk.NewStateService(bus, State{Settings: settings})
+	org := newOrganization(bus)
+	states := sdk.NewStateService(bus, State{Settings: settings}, sdk.WithSubscribeGate(func(from wire.Sender) bool { return settingsCallers[from.AppID] || from.AppID == "com.wash.hostgw" }))
 
 	// Every round trip to the router is bounded: a verb that goes
 	// unanswered must cost one tick, never the loop.
 	const routerGrace = 10 * time.Second
 	s := newScheduler(deps{
+		org: org, bus: bus,
 		roster: func(ctx context.Context) (sdk.Roster, error) {
 			ctx, cancel := context.WithTimeout(ctx, routerGrace)
 			defer cancel()
@@ -99,7 +111,7 @@ func onReady(c *sdk.Conn, instanceID string, _ uint32) {
 			return ProviderInfo{Connection: in.Connection, Adapter: in.Adapter, Model: in.Model, Local: in.Local, Available: in.Available, Detail: in.Detail}, nil
 		},
 		note:    c.Note,
-		publish: func(st State) { states.Mutate(func(cur *State) { *cur = st }) },
+		publish: func(st State) { states.Mutate(func(cur *State) { *cur = org.publish(st) }) },
 		logf:    log.Printf,
 	}, settings)
 	schedMu.Lock()
@@ -112,6 +124,26 @@ func onReady(c *sdk.Conn, instanceID string, _ uint32) {
 			return nil
 		}
 		cur := s.state().Settings
+		if from.AppID == "com.wash.settings" {
+			if req.TurnThreshold != nil {
+				cur.TurnThreshold = *req.TurnThreshold
+			}
+			if req.Catalog != nil {
+				cur.Catalog = *req.Catalog
+			}
+			if req.Model != nil {
+				cur.Model = *req.Model
+			}
+			if req.InputKiB != nil {
+				cur.InputKiB = *req.InputKiB
+			}
+			if req.Disabled != nil {
+				cur.Disabled = *req.Disabled
+			}
+		}
+		if req.OriginalTitles != nil {
+			cur.OriginalTitles = *req.OriginalTitles
+		}
 		if req.Automatic != nil {
 			cur.Automatic = *req.Automatic
 		}
@@ -130,9 +162,19 @@ func onReady(c *sdk.Conn, instanceID string, _ uint32) {
 		cur = cur.normalised()
 		if err := saveSettings(cur); err != nil {
 			log.Printf("wash-commander: save: %v", err)
+			return bus.EmitTo(wire.Recipient{InstanceID: from.InstanceID}, "commander.error", map[string]string{"msg": err.Error()})
 		}
 		log.Printf("wash-commander: set automatic=%v hosted=%v interval=%ds budget=%d/h batch=%d by=%s", cur.Automatic, cur.Hosted, cur.IntervalSec, cur.BudgetPerHour, cur.BatchMax, from.AppID)
 		s.setSettings(cur)
+		return nil
+	})
+	// The shell forwards only a journal sequence, never message bodies.
+	sdk.HandleFromVoid(bus, "commander.turn", func(_ *sdk.Conn, _ string, r struct {
+		Seq uint64 `json:"seq"`
+	}, from wire.Sender) error {
+		if from.AppID == "com.wash.session" {
+			s.turn(r.Seq)
+		}
 		return nil
 	})
 	// A tick now, dedup and budget still applying — the "Brief now"
@@ -145,6 +187,67 @@ func onReady(c *sdk.Conn, instanceID string, _ uint32) {
 		return nil
 	})
 
+	sdk.HandleFromVoid(bus, "commander.view", func(_ *sdk.Conn, _ string, _ struct{}, from wire.Sender) error {
+		if from.AppID == viewerID {
+			org.Lock()
+			org.viewer = from.InstanceID
+			org.Unlock()
+			org.publish(s.state())
+		}
+		return nil
+	})
+	sdk.HandleFromVoid(bus, "commander.edit", func(_ *sdk.Conn, _ string, e edit, from wire.Sender) error {
+		if from.AppID == "com.wash.session" && e.Pin != nil {
+			e = edit{Instance: e.Instance, Pin: e.Pin}
+		} else if from.AppID != viewerID {
+			return nil
+		}
+		if err := org.apply(e); err != nil {
+			return bus.EmitTo(wire.Recipient{InstanceID: from.InstanceID}, "commander.error", map[string]string{"msg": err.Error()})
+		}
+		if e.Excluded != nil || e.Project != nil {
+			s.interrupt()
+		}
+		s.d.publish(s.state())
+		return nil
+	})
+	sdk.HandleFromVoid(bus, "commander.refresh", func(_ *sdk.Conn, _ string, _ struct{}, from wire.Sender) error {
+		if from.AppID == viewerID {
+			s.manual()
+		}
+		return nil
+	})
+	sdk.HandleFromVoid(bus, "commander.titles", func(_ *sdk.Conn, _ string, req setReq, from wire.Sender) error {
+		if from.AppID != viewerID || req.OriginalTitles == nil {
+			return nil
+		}
+		cur := s.state().Settings
+		cur.OriginalTitles = *req.OriginalTitles
+		if err := saveSettings(cur); err != nil {
+			return bus.EmitTo(wire.Recipient{InstanceID: from.InstanceID}, "commander.error", map[string]string{"msg": err.Error()})
+		}
+		s.setSettings(cur)
+		return nil
+	})
+	var inspecting sync.Mutex
+	sdk.HandleFromVoid(bus, "commander.inspect", func(_ *sdk.Conn, _ string, _ struct{}, from wire.Sender) error {
+		if from.AppID != viewerID || !inspecting.TryLock() {
+			return nil
+		}
+		go func() {
+			defer inspecting.Unlock()
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			inputs, err := s.preview(ctx)
+			to := wire.Recipient{InstanceID: from.InstanceID}
+			if err != nil {
+				_ = bus.EmitTo(to, "commander.error", map[string]string{"msg": err.Error()})
+				return
+			}
+			_ = bus.EmitToBulk(to, "commander.preview", map[string]any{"inputs": inputs})
+		}()
+		return nil
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { <-c.Done(); cancel() }()
 	go s.run(ctx)

@@ -1,3 +1,4 @@
+import { Intelligence } from './intelligence';
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { Input, Row, Section, SmallBtn, ServiceBadge, defineSettingsPanel, tokens, washCopyText } from '@wash/ui';
@@ -6,7 +7,7 @@ import type { SettingsPanelProps } from '@wash/ui';
 type Connection = { id:string; name:string; adapter:string; base_url?:string; model?:string; has_credential?:boolean; available:boolean; detail?:string };
 type State = { default?:string; connections?:Connection[] };
 
-const Panel = (props: SettingsPanelProps) => {
+const Legacy = (props: SettingsPanelProps) => {
   const [state,setState]=createSignal<State>({connections:[]});
   const [selected,setSelected]=createSignal('');
   const [baseURL,setBaseURL]=createSignal('');
@@ -76,4 +77,4 @@ const selectStyle:JSX.CSSProperties={background:tokens.bgMenu,color:tokens.fg,bo
 const promptStyle:JSX.CSSProperties={width:'100%','box-sizing':'border-box','min-height':'100px',resize:'vertical',background:tokens.bgInset,color:tokens.fg,border:`1px solid ${tokens.borderMenu}`,'border-radius':tokens.radiusMd,padding:'10px',font:tokens.type.monoMd,outline:'none','margin-bottom':'8px'};
 const responseStyle:JSX.CSSProperties={margin:'8px 0',padding:'10px',background:tokens.bgInset,border:`1px solid ${tokens.borderMenu}`,'border-radius':tokens.radiusMd,'white-space':'pre-wrap','word-break':'break-word','user-select':'text',font:tokens.type.textMd,'line-height':1.5,'max-height':'260px',overflow:'auto'};
 const errorStyle:JSX.CSSProperties={color:tokens.fgDanger,font:tokens.type.textMd,'white-space':'pre-wrap','margin-top':'8px'};
-defineSettingsPanel('wash-settings-panel-inference',Panel);
+defineSettingsPanel('wash-settings-panel-inference',props=><Intelligence {...props} legacy={()=> <Legacy {...props}/>}/>);

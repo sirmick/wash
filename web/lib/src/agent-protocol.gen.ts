@@ -547,6 +547,15 @@ export interface Attach {
   key: string;
 }
 
+export interface BackgroundRequest {
+  kind: 'intelligence.generate';
+  req_id?: string;
+  catalog: string;
+  model?: string;
+  request: Request;
+  job: string;
+}
+
 /** CatalogSaved answers AgentSetCatalog and AgentDeleteCatalog. */
 export interface CatalogSaved {
   kind: 'catalog_saved';
@@ -803,6 +812,25 @@ export interface Identity {
    */
   unavailable?: string;
   read_at: number;
+}
+
+export interface IntelligenceCancel {
+  kind: 'intelligence.cancel';
+  job: string;
+}
+
+export interface IntelligenceDefaults {
+  kind: 'intelligence.defaults';
+  save?: boolean;
+  catalog?: string;
+  model?: string;
+}
+
+export interface IntelligenceExcerpt {
+  kind: 'intelligence.excerpt';
+  instance: string;
+  epoch?: string;
+  since?: number;
 }
 
 /** KeySaved answers AgentSetKey. */
@@ -1105,6 +1133,11 @@ export interface Option {
   description?: string;
 }
 
+export interface Part {
+  type: string;
+  text: string;
+}
+
 /** PendingPrompt is a prompt waiting for the current turn to end. */
 export interface PendingPrompt {
   id: string;
@@ -1303,6 +1336,16 @@ export interface QuestionSet {
 export interface Raise {
   kind: 'wash.focus';
   key: string;
+}
+
+/** Request is one tool call the host policy decides. */
+export interface Request {
+  allow_hosted?: boolean;
+  purpose?: string;
+  input: Part[] | null;
+  instructions?: string;
+  max_output_tokens?: number;
+  temperature?: number;
 }
 
 /**
@@ -2145,6 +2188,10 @@ export type AgentdRequest =
   | AgentPrune
   | AgentSetKey
   | AgentTestKey
+  | IntelligenceDefaults
+  | BackgroundRequest
+  | IntelligenceCancel
+  | IntelligenceExcerpt
   | AgentSetPolicy
   | Subscribe
   | Unsubscribe
