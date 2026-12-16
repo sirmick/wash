@@ -199,3 +199,19 @@ test('a remote image subscribes on its own router before the channel closes', as
   assert.equal(urlOf.get(await result)?.size, 3);
   fc.dispose();
 });
+
+test('download reads are uncached and never create HTML blob URLs', async () => {
+  blobs = [];
+  const w = installWash();
+  const host = new EventTarget();
+  const fc = createFileClient({ origin: 'local', instance: 'i-report', host });
+  for (const i of [0, 1]) {
+    const pending = fc.read('sandbox:/tmp/report.html');
+    await tick();
+    assert.equal(w.reqs[i].dim, 0);
+    await serve(host, w, i, [65 + i], 'text/html');
+    assert.deepEqual(await pending, [new Uint8Array([65 + i])]);
+  }
+  assert.equal(blobs.length, 0);
+  fc.dispose();
+});

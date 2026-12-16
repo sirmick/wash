@@ -161,3 +161,68 @@ func TestMarkdownHeading(t *testing.T) {
 		t.Fatal(h)
 	}
 }
+
+func TestSandboxLinks(t *testing.T) {
+	top := t.TempDir()
+	root := filepath.Join(top, "project")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	fs := wfs.New(root)
+	for _, file := range []string{"notes.txt", "plot 1.PNG", "page.html", "plot%20.png"} {
+		if err := os.WriteFile(filepath.Join(root, file), []byte("ok"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name, path, artifact string
+		line                 int
+	}{
+		{"plot%201.PNG", "plot 1.PNG", "image", 0},
+		{"plot 1.PNG", "plot 1.PNG", "image", 0},
+		{"plot%2520.png", "plot%20.png", "image", 0},
+		{"page.html", "page.html", "html", 0},
+		{"notes.txt#L5", "notes.txt", "", 5},
+	} {
+		token := "sandbox:" + root + "/" + tc.name
+		want := Hit{Token: token, Path: filepath.Join(root, tc.path), Artifact: tc.artifact, Line: tc.line}
+		if hit, ok := Resolve(fs, "", token); !ok || hit != want {
+			t.Errorf("Resolve(%q) = %+v, want %+v", token, hit, want)
+		}
+		if got := Probe(fs, root, []string{token}); len(got) != 1 || got[0] != want {
+			t.Errorf("Probe(%q) = %+v", token, got)
+		}
+	}
+	if h, ok := Resolve(fs, root, "page.html"); !ok || h.Artifact != "" {
+		t.Fatal("ordinary HTML link changed")
+	}
+	outside := filepath.Join(top, "outside.png")
+	if err := os.WriteFile(outside, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tok := range []string{"sandbox:page.html", "sandbox://remote" + root + "/page.html", "sandbox://localhost" + root + "/page.html", "sandbox:" + root + "/page.html?query", "sandbox:" + root + "/plot%2.PNG", "sandbox:" + root + "/missing", "sandbox:" + outside, "sandbox:" + root + "/%2e%2e/outside.png"} {
+		if h, ok := Resolve(fs, root, tok); ok {
+			t.Errorf("unexpected hit %q: %+v", tok, h)
+		}
+	}
+	read := ArtifactPath(fs)
+	for _, token := range []string{root + "/page.html", "sandbox:" + root, "sandbox:" + root + "/notes.txt"} {
+		if _, err := read(token); err == nil {
+			t.Errorf("unexpected file read: %s", token)
+		}
+	}
+	path := root + "/plot 1.PNG"
+	token := "sandbox:" + path
+	if got, err := read(token); err != nil || got != path {
+		t.Fatal(got, err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := read(token); err == nil {
+		t.Fatal("read followed a changed symlink outside the root")
+	}
+}

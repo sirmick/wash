@@ -83,3 +83,16 @@ test('a timeout offers retry without claiming a local file is missing', async ()
   await v.findByText('notes.md');
   expect(v.queryByText('Retry interrupted lookups')).toBeNull();
 });
+
+test('sandbox links appear as local references and open with their original token', async () => {
+  const token = 'sandbox:/tmp/report%20one.html';
+  const open = vi.fn();
+  const resolver = pathResolver({
+    probe: async () => [{ token, path: '/tmp/report one.html', artifact: 'html' }],
+    open,
+  });
+  const v = render(() => <References events={[{ seq: 1, kind: 'message', at_ms: 0, text: '[Download](' + token + ')' }]}
+    cwd="/repo" resolver={resolver} onJump={vi.fn()} onClose={vi.fn()} onInsert={vi.fn()} onReveal={vi.fn()} />);
+  fireEvent.click(await v.findByText('/tmp/report one.html'));
+  expect(open.mock.calls[0][0].token).toBe(token);
+});

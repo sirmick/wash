@@ -10,6 +10,7 @@
 package pathlink
 
 import (
+	"errors"
 	"io"
 	"net/url"
 	"os"
@@ -36,6 +37,8 @@ type Hit struct {
 	Col   int    `json:"col,omitempty"`
 	// Dir marks a folder: it opens in the file manager, not the editor.
 	Dir bool `json:"dir,omitempty"`
+	// Artifact selects special handling only for sandbox: links in agent output.
+	Artifact string `json:"artifact,omitempty"`
 }
 
 // The positions a token may end with besides :line and :line:col: a
@@ -112,9 +115,15 @@ func resolve(fs *wfs.FS, base, tok string, follow bool) (Hit, bool) {
 
 func resolveFile(fs *wfs.FS, base, tok string) (Hit, bool) {
 	p, line, col := Split(tok)
-	if len(p) >= 5 && strings.EqualFold(p[:5], "file:") {
+	sandbox := len(p) >= 8 && strings.EqualFold(p[:8], "sandbox:")
+	if sandbox || len(p) >= 5 && strings.EqualFold(p[:5], "file:") {
 		u, err := url.Parse(p)
 		if err != nil || (u.Host != "" && !strings.EqualFold(u.Host, "localhost")) || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !filepath.IsAbs(u.Path) {
+			return Hit{}, false
+		}
+		// A sandbox link always names an absolute path on this host.
+		// Reject authorities, opaque references and queries, even empty ones.
+		if sandbox && (u.Host != "" || u.ForceQuery || !strings.HasPrefix(p[8:], "/") || strings.HasPrefix(u.Path, "//")) {
 			return Hit{}, false
 		}
 		p = u.Path
@@ -150,7 +159,28 @@ func resolveFile(fs *wfs.FS, base, tok string) (Hit, bool) {
 	if err != nil || !(info.Mode().IsRegular() || info.IsDir()) {
 		return Hit{}, false
 	}
-	return Hit{Token: tok, Path: p, Line: line, Col: col, Dir: info.IsDir()}, true
+	hit := Hit{Token: tok, Path: p, Line: line, Col: col, Dir: info.IsDir()}
+	if sandbox && !hit.Dir {
+		switch strings.ToLower(filepath.Ext(p)) {
+		case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".ico", ".svg", ".tiff", ".tif":
+			hit.Artifact = "image"
+		case ".html", ".htm":
+			hit.Artifact = "html"
+		}
+	}
+	return hit, true
+}
+
+// ArtifactPath rechecks the original token at read time, including symlink
+// confinement. Never turn a transcript probe into a general file server.
+func ArtifactPath(fs *wfs.FS) func(string) (string, error) {
+	return func(token string) (string, error) {
+		h, ok := resolve(fs, "", token, false)
+		if !ok || h.Artifact == "" {
+			return "", errors.New("missing or inaccessible agent artifact")
+		}
+		return h.Path, nil
+	}
 }
 
 // UseFiles samples only on click. A probe over a long transcript should

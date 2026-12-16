@@ -48,6 +48,8 @@ export interface FileUrlOptions {
 export interface FileClient {
   /** resolve a blob URL for path (cached). Reject on BE error/timeout. */
   url(path: string, opts?: FileUrlOptions): Promise<string>;
+  /** Read a fresh copy for a download, without caching a navigable URL. */
+  read(path: string): Promise<Uint8Array[]>;
   /** revoke every blob URL and detach the listener. */
   dispose(): void;
 }
@@ -113,7 +115,7 @@ export function createFileClient(opts: FileClientOptions): FileClient {
   };
   opts.host.addEventListener('wash:msg', onMsg);
 
-  const fetchOne = async (path: string, dim: number): Promise<string> => {
+  const fetchOne = async (path: string, dim: number) => {
     await acquire();
     const reqID = `${opts.instance}-fc-${++seq}`;
     const chunks: Uint8Array[] = [];
@@ -156,8 +158,7 @@ export function createFileClient(opts: FileClientOptions): FileClient {
       if (done.status !== 'done') {
         throw new Error(done.error || 'file fetch failed');
       }
-      if (!chunks.length) throw new Error('No image data received');
-      return URL.createObjectURL(new Blob(chunks as BlobPart[], { type: first.info.mime }));
+      return { chunks, mime: first.info.mime };
     } finally {
       if (timer !== undefined) clearTimeout(timer);
       unsubscribe();
@@ -175,7 +176,9 @@ export function createFileClient(opts: FileClientOptions): FileClient {
     const hit = cache.get(k);
     if (hit) return hit;
     const p = fetchOne(path, dim)
-      .then((u) => {
+      .then(({ chunks, mime }) => {
+        if (!chunks.length) throw new Error('No image data received');
+        const u = URL.createObjectURL(new Blob(chunks as BlobPart[], { type: mime }));
         resolvedUrl.set(k, u);
         // Evict only within this bucket — never let thumbnails revoke a full
         // image (or vice versa).
@@ -210,5 +213,5 @@ export function createFileClient(opts: FileClientOptions): FileClient {
     onDone.clear();
   };
 
-  return { url, dispose };
+  return { url, dispose, read: async (path) => (await fetchOne(path, 0)).chunks };
 }

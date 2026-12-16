@@ -24,6 +24,8 @@
 
 import { For, Show, createContext, createEffect, createMemo, createSignal, onCleanup, untrack, useContext } from 'solid-js';
 import type { Accessor, Component, JSX } from 'solid-js';
+import type { FileClient } from './file-client';
+import { saveDownload } from './save-download';
 import { tokens } from './tokens';
 import { highlightSpans, syntaxLang } from './syntax';
 import type { SyntaxSpan } from './syntax';
@@ -36,10 +38,12 @@ export interface PathHit {
   col?: number;
   /** A folder: it opens in the file manager, not the editor. */
   dir?: boolean;
+  artifact?: 'image' | 'html';
 }
 
 /** What a transcript's host supplies to make file references links. */
 export interface PathLinks {
+  files?: FileClient;
   /** Which of these tokens are files. Unknown ones are simply absent. */
   probe: (tokens: string[]) => Promise<PathHit[]>;
   /** Show the file a link names. */
@@ -106,6 +110,7 @@ export function trimURL(url: string): string {
 export function looksLikePath(tok: string, bare = false): boolean {
   if (tok.length < 2 || tok.length > 512) return false;
   if (/^file:\/\/(?:localhost)?\//i.test(tok)) return true;
+  if (/^sandbox:\/(?!\/)/i.test(tok)) return true;
   if (SCHEME_RE.test(tok) || tok.startsWith('www.')) return false;
   const path = tok.replace(POSITION_RE, '').replace(/(\.(?:md|markdown|mdx))#[^#]+$/i, '$1');
   if (!path || /\s/.test(path)) return false;
@@ -172,6 +177,7 @@ export function linkTokens(text: string, opts: { code?: boolean; paths?: boolean
 
 /** A PathLinks with the cache and batching every render needs. */
 export interface PathResolver {
+  files?: FileClient;
   resolve: (tokens: string[]) => Promise<Map<string, PathHit>>;
   /** True for positive and negative answers, false for transport failures. */
   answered: (token: string) => boolean;
@@ -237,7 +243,17 @@ export function pathResolver(links: PathLinks): PathResolver {
       }
       return out;
     },
-    open: (hit) => links.open(hit),
+    files: links.files,
+    open(hit) {
+      if (hit.artifact === 'html' && links.files) {
+        // Never navigate the desktop to generated HTML. On failure the
+        // ordinary open path rechecks the file and can show it as source.
+        const name = hit.path.slice(hit.path.lastIndexOf('/') + 1);
+        void links.files.read(hit.token)
+          .then(chunks => saveDownload(name, chunks, 'agent-download-anchor'))
+          .catch(() => links.open(hit));
+      } else links.open(hit);
+    },
     forget() {
       batch = undefined;
       inflight.clear();
@@ -290,6 +306,7 @@ export const useHits = (found: () => PathToken[]) => useProbe(found).hits;
 
 /** The title a link carries: where it goes, with the line when it has one. */
 export const hitTitle = (h: PathHit) =>
+  h.artifact === 'html' ? `Download ${h.path}` :
   h.dir ? `Open ${h.path} in the file manager` : `Open ${h.path}${h.line ? `:${h.line}${h.col ? `:${h.col}` : ''}` : ''}`;
 
 const linkStyle: JSX.CSSProperties = {
