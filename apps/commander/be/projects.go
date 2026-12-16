@@ -379,9 +379,23 @@ func category(app string) string {
 // Select metadata from saved state rather than forwarding arbitrary blobs
 // (which can contain search queries, document text, etc.).
 func compact(e wire.ObserveRosterEntry, o wire.Observation, limit int) wire.Observation {
+	// Files exports one directory. A saved path can instead point at a
+	// selected file, so never fall back to that blob or pass through extra
+	// export fields. Recompute the revision from the projected input.
+	if e.App == places.AppFiles {
+		var data struct {
+			Directory string `json:"directory"`
+		}
+		if o.Source != wire.ObserveSourceExport || o.Truncated || json.Unmarshal([]byte(o.Content), &data) != nil || data.Directory == "" {
+			return wire.Observation{Source: wire.ObserveSourceNone}
+		}
+		o.Content = observe.Redact(data.Directory)
+		o.ContentType = "text/plain"
+		o.Revision = contentHash(o.Content)
+	}
 	// A terminal embedded in an editor can be its most recent PTY.
 	// Selecting file metadata must never opt that terminal into observation.
-	if category(e.App) == "files" && o.Source != wire.ObserveSourceAppState {
+	if e.App == places.AppEditor && o.Source != wire.ObserveSourceAppState {
 		return wire.Observation{Source: wire.ObserveSourceNone}
 	}
 	if o.Source == wire.ObserveSourceAppState {

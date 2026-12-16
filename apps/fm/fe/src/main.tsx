@@ -1202,6 +1202,17 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     return parentPath(p);
   };
 
+  // Report only confirmed directories. A path may be a file, or an
+  // optimistic navigation that the first list reply will roll back.
+  let reportedDir = '';
+  createEffect(() => {
+    if (!rootInitialized()) return;
+    const dir = viewDir();
+    if (!dir || dir === reportedDir || !listings[dir]) return;
+    reportedDir = dir;
+    send({ kind: 'view_directory', path: dir });
+  });
+
   // reloadView re-lists the viewed directory plus every listed +
   // expanded descendant of it, so a Reload refreshes the whole subtree
   // the user can see, not just one level.

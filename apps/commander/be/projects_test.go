@@ -183,3 +183,26 @@ func TestPlacesInheritance(t *testing.T) {
 		t.Fatal("accepted unrelated app")
 	}
 }
+
+func TestFilesBriefProjectsOnlyExportedDirectory(t *testing.T) {
+	e := wire.ObserveRosterEntry{App: "com.wash.fm"}
+	first := wire.Observation{Source: wire.ObserveSourceExport, Content: `{"directory":"/src/wash","selection":["private"],"listing":"hidden"}`}
+	got := compact(e, first, 1024)
+	if got.Content != "/src/wash" || got.ContentType != "text/plain" || got.Revision == "" {
+		t.Fatalf("unexpected directory observation: %+v", got)
+	}
+	first.Content = `{"directory":"/src/wash","selection":[]}`
+	if compact(e, first, 1024).Revision != got.Revision {
+		t.Fatal("selection changed revision")
+	}
+	for _, bad := range []wire.Observation{
+		{Source: wire.ObserveSourceAppState, Content: `{"path":"selected.txt"}`},
+		{Source: wire.ObserveSourceExport, Content: `{"path":"selected.txt"}`},
+		{Source: wire.ObserveSourceExport, Content: first.Content, Truncated: true},
+		{Source: wire.ObserveSourcePtyTail, Content: "private"},
+	} {
+		if x := compact(e, bad, 1024); x.Source != wire.ObserveSourceNone || x.Content != "" {
+			t.Fatalf("unexpected fallback: %+v", x)
+		}
+	}
+}

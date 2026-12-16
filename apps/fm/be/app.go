@@ -15,6 +15,7 @@ package fm
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -87,6 +88,7 @@ func init() {
 			Icon:            fmIcon,
 			Accent:          "#6090e0",
 			Instancing:      sdk.InstancingMulti,
+			Observation:     sdk.ObservationExport,
 			// CapOpen: routing double-click/Enter to the registered app.
 			// CapSpawn: the "Open with…" chooser and "Open terminal here"
 			// name the target app themselves (openwith.go).
@@ -285,7 +287,30 @@ type placesClickReq struct {
 	Cwd    string `json:"cwd"`
 }
 
+// Observations describe the displayed folder, independently of selection,
+// saved UI state, and background lists for expanded nodes. The callback
+// runs off the SDK goroutine, so it reads only the synchronized snapshot.
+func observeDirectory(b *sdk.Bus) {
+	var current lastDir
+	current.set(initialPath())
+	sdk.HandleVoid(b, "view_directory", func(_ *sdk.Conn, _ string, r wfs.PathReq) error {
+		dir, err := fmFS.Confine(r.Path)
+		if err != nil {
+			return fsErr(err, r.Path)
+		}
+		current.set(dir)
+		return nil
+	})
+	sdk.HandleObserve(b, func() sdk.Observation {
+		data, _ := json.Marshal(struct {
+			Directory string `json:"directory"`
+		}{current.get()})
+		return sdk.Observation{ContentType: "application/json", Content: string(data), Revision: fmt.Sprintf("%x", sha256.Sum256(data))}
+	})
+}
+
 func registerHandlers(b *sdk.Bus) {
+	observeDirectory(b)
 	sdk.HandleVoid(b, "places_click", func(c *sdk.Conn, _ string, req placesClickReq) error {
 		// Confined like every other FE-supplied path here: the frontend
 		// names the folder, the BE decides whether it may be opened.

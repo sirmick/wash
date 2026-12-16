@@ -63,7 +63,10 @@ that supply them. ACP usage is not billed or estimated by Wash.
 
 Commander reads bounded excerpts. Agent windows contribute up to eight recent
 user and assistant messages within 8 KiB, using transcript epoch and revision
-to catch edits to an existing row. Editor and Files supply path metadata.
+to catch edits to an existing row. Files exports only the displayed directory, including on first open and
+in empty folders. Selecting a file in that directory does not change its
+observation. Commander discards Files saved-state fallbacks because their
+path can name a selection. Editor contributes path metadata.
 A terminal contributes a redacted output tail. Other eligible apps contribute
 their export, PTY tail or selected state metadata. The router still determines
 eligibility. Redaction is best effort. A prior brief and project label can
