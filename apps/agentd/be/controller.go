@@ -113,6 +113,9 @@ func sessionView(state agentproto.State, key string) agentproto.State {
 	for _, r := range state.Rows {
 		if r.Key == key {
 			out.Rows = []agentproto.Row{r}
+			if r.SessionID != "" {
+				out.Schedules = schedules.views(r.SessionID)
+			}
 			if r.Agent == "codex" {
 				out.Launch.CodexContextLength = state.Launch.CodexContextLength
 			}
@@ -134,6 +137,7 @@ func sessionView(state agentproto.State, key string) agentproto.State {
 
 func managerView(state agentproto.State) agentproto.State {
 	out := state
+	out.Schedules = schedules.views("")
 	out.Rows = make([]agentproto.Row, len(state.Rows))
 	teams := rowWorkspaces()
 	for i, row := range state.Rows {
@@ -143,6 +147,12 @@ func managerView(state agentproto.State) agentproto.State {
 		row.Preview = liveTranscriptPreview(row.Key, 2)
 		if row.SessionID != "" {
 			row.Workspace = teams[row.SessionID]
+			for _, task := range out.Schedules {
+				if task.SessionID == row.SessionID {
+					row.Title = "◷ " + task.Name
+					break
+				}
+			}
 		}
 		out.Rows[i] = row
 	}
@@ -361,6 +371,7 @@ func registerControllerHandlers(bus *sdk.Bus) {
 			return agentproto.Send(conn, wire.Recipient{InstanceID: from.InstanceID}, agentproto.ClaimDenied{Key: req.Key})
 		}
 		if h := lookupHosted(req.Key); h != nil {
+			schedules.read(h.sessionID)
 			h.setDetached(false)
 		}
 		_ = agentproto.Send(conn, wire.Recipient{InstanceID: from.InstanceID}, agentproto.SessionClaimed{Key: req.Key})

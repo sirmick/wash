@@ -557,6 +557,18 @@ func promptHosted(h *hosted, t turn) (next turn) {
 		}
 		defer workspaces.signal()
 	}
+	if t.finished != nil {
+		result := "Completed"
+		switch {
+		case abandoned || res.StopReason == acp.StopCancelled:
+			result = "Cancelled"
+		case err != nil:
+			result = "Failed"
+		case t.follow != nil:
+			return *t.follow
+		}
+		defer t.finished(result)
+	}
 	switch {
 	case abandoned:
 		h.note("Wash stopped waiting for this turn: the agent did not end it within " + cancelDeadline.String() + " of the cancel. What this turn was sent may not have reached it.")

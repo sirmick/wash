@@ -114,6 +114,7 @@ edit by hand.
 | `agent_set_policy` | [`AgentSetPolicy`](#agentsetpolicy) | a manager (manager_subscribe) | policy_saved | Store the approval policy (enabled, default, ask_desktop, rules) in agents.json, leaving the rest of the file alone. |
 | `subscribe` | [`Subscribe`](#subscribe) | any app (the session gateway, hostgw) | state, now and on every change | Subscribe to the whole roster. |
 | `unsubscribe` | [`Unsubscribe`](#unsubscribe) | a subscriber |  | Stop receiving state. |
+| `agent_schedule` | [`AgentSchedule`](#agentschedule) | Agent or Agents window | schedule_result | Save, pause, resume, run or remove a recurring prompt. |
 | `agent_start` | [`AgentStart`](#agentstart) | a launcher (the Agents manager, an Agent window, wash-edit, wash ai --agent) | agent_started | Start a session from a catalog and model, or an adapter on its defaults. |
 | `agent_prompt` | [`AgentPrompt`](#agentprompt) | a frontend showing the session |  | Send a prompt, with attachments; queued while a turn runs. |
 | `agent_cancel` | [`AgentCancel`](#agentcancel) | a frontend showing the session |  | Stop the running turn. |
@@ -157,6 +158,7 @@ edit by hand.
 | `state` | [`RosterState`](#rosterstate) | every subscriber | interactive | The whole roster. Sent by the SDK StateService, which owns this message's encoding. |
 | `manager_state` | [`ManagerState`](#managerstate) | every manager (manager_subscribe) | interactive | The manager's roster view, sent on subscribe and whenever it changes. |
 | `session_state` | [`SessionState`](#sessionstate) | a session's controller | interactive, keyed | One session's row and questions, sent on claim and whenever they change. |
+| `schedule_result` | [`ScheduleResult`](#scheduleresult) | agentd | interactive | Result of a schedule edit. |
 | `agent_started` | [`AgentStarted`](#agentstarted) | the starter | interactive | A started session's key, or the error that stopped it. |
 | `detach` | [`Detach`](#detach) | the session's controller | interactive, keyed | The session was detached elsewhere; its window closes. |
 | `default_prompt` | [`DefaultPrompt`](#defaultprompt) | the asker | interactive | The stored default prompt. |
@@ -368,6 +370,13 @@ AgentResume reopens a stored session: session/load replays it, and an Agent wind
 | Field | Type | |
 |---|---|---|
 | `session_id` | `string` |  |
+
+#### AgentSchedule
+
+| Field | Type | |
+|---|---|---|
+| `action` | `string` |  |
+| `schedule` | `Schedule` |  |
 
 #### AgentSetCatalog
 
@@ -1180,6 +1189,34 @@ Rule is one line of the table.
 | `decision` | `string` | Decision is allow \| deny \| ask. |
 | `cwd?` | `string` | Cwd scopes the rule to requests at or under this directory. |
 
+#### Schedule
+
+Schedule is the editable task and its latest occurrence.
+
+| Field | Type | |
+|---|---|---|
+| `id` | `string` |  |
+| `session_id` | `string` |  |
+| `name` | `string` |  |
+| `prompt` | `string` |  |
+| `every?` | `string` |  |
+| `cron?` | `string` |  |
+| `timezone?` | `string` |  |
+| `mode` | `string` |  |
+| `paused?` | `boolean` |  |
+| `notify?` | `boolean` |  |
+| `next` | `number` |  |
+| `last?` | `number` |  |
+| `result?` | `string` |  |
+| `pending?` | `boolean` |  |
+| `unread?` | `boolean` |  |
+
+#### ScheduleResult
+
+| Field | Type | |
+|---|---|---|
+| `error?` | `string` |  |
+
 #### Session
 
 Session is one remembered agent session.
@@ -1286,6 +1323,7 @@ SlotView is one slot of a curated catalog: a model on an adapter, with its effor
 
 | Field | Type | |
 |---|---|---|
+| `schedules?` | `Schedule[]` | Schedules appear only in controller and manager views. |
 | `version` | `number` |  |
 | `rows` | `Row[] \| null` |  |
 | `asks?` | `Ask[]` | Asks are permission questions waiting for a human (§12). They ride the roster's own push so the sidebar needs no second subscription. |

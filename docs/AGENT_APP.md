@@ -22,6 +22,41 @@ a wash terminal is an ordinary command; nothing watches it (§12).
 |---|---|
 | ![Agents manager](screenshots/agents.png) | ![Agent window](screenshots/agent.png) |
 
+### Scheduled reports
+
+In an Agent window, click **Schedule**, or ask the agent “Every weekday at
+08:00 Europe/London, review yesterday’s builds and write a short report.”
+The internal `wash_workspace` MCP bridge exposes `schedule` to ordinary
+sessions without creating a workspace. Each conversation has one schedule.
+The editor accepts intervals in whole minutes (such as `90m` or `2h`) or
+five-field cron (`0 8 * * 1-5`). A blank time zone uses the Wash host's clock.
+
+Close the window to detach. In **Agents → Scheduled**, click the task name
+to reopen its conversation or the timing to edit it. **Run now** queues one
+run, even when paused. Pausing stops future runs and clears a queued run.
+Removing a schedule keeps the conversation and History. A dot marks a result
+that arrived with the window closed. Desktop notifications are optional for
+completed turns. “Completed” means the agent finished answering. Read the
+report for the outcome of the work.
+
+| Mode | Before each scheduled prompt |
+|---|---|
+| Continue | Reuse the conversation, loading the saved provider session after restart. |
+| Fresh | Switch the window to a new session. Find past reports in History by task name and timestamp. |
+| Reset | Use the adapter's advertised `/clear` or `/reset`, falling back to a fresh session. |
+| Compact | Send the adapter's advertised `/compact`. A missing command, cancellation or adapter error stops that run. |
+
+Interactive turns and approvals take priority. Overdue runs coalesce into
+one, preserving interval cadence. The normal approval UI still applies.
+A new process never inherits Wash's per-session auto-approve switch.
+
+The first agentd to lock `$XDG_STATE_HOME/wash/agent-schedules.json.lock`
+owns scheduling for the user. Enabled tasks keep that desktop from idle
+expiry. After shutdown, log in again to restart scheduling. A missed deadline
+runs once on return. Wash advances the deadline on disk before sending the
+prompt and marks an interrupted run on restart. It cannot verify external
+side effects of interrupted work.
+
 ### The processes
 
 | Piece | Where | Role |

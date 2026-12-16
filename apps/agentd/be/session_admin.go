@@ -115,6 +115,9 @@ func deleteStoredSession(sessionID string) error {
 	if sessionID == "" {
 		return fmt.Errorf("no session id")
 	}
+	if len(schedules.views(sessionID)) > 0 {
+		return fmt.Errorf("remove the schedule before deleting its conversation")
+	}
 	if h := hostedBySession(sessionID); h != nil {
 		return fmt.Errorf("that session is still running — end it first")
 	}

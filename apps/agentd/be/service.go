@@ -110,6 +110,7 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	// close; the SDK fires this hook on both.
 	sdk.OnTerminate(stopAllHosted)
 
+	startSchedules(c, bus)
 	go sweepLoop(c)
 }
 
@@ -328,6 +329,11 @@ func holdReason(now time.Time) string {
 		return fmt.Sprintf("%d agent(s) working", working)
 	case waiting > 0:
 		return fmt.Sprintf("%d agent(s) waiting on you", waiting)
+	}
+	for _, t := range schedules.views("") {
+		if !t.Paused {
+			return "scheduled agents"
+		}
 	}
 	return ""
 }
