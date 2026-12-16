@@ -23,9 +23,7 @@ import (
 // schedule an existing session, never supply a different launch or privileges.
 type scheduledTask struct {
 	agentproto.Schedule
-	Start      agentproto.AgentStart
-	Selection  *agentproto.LaunchSelection
-	Connection string
+	restartSettings
 }
 
 type scheduleStore struct {
@@ -252,22 +250,6 @@ func (s *scheduleStore) edit(action string, in agentproto.Schedule, h *hosted, n
 		return t.Schedule, errors.New("unknown schedule action")
 	}
 	return t.Schedule, s.putLocked(t, action == "remove")
-}
-
-func (t *scheduledTask) capture(h *hosted) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	t.Start = agentproto.AgentStart{Agent: h.agent, Cwd: h.cwd, Catalog: h.catalog, Model: h.model, Mode: h.mode, Configs: map[string]string{}}
-	if h.selection != nil {
-		t.Start.LaunchOptions = maps.Clone(h.selection.Values)
-	}
-	for _, c := range h.configs {
-		if c.CurrentValue != "" && (c.Category == "thought_level" || (c.Category == "model" && h.model == "")) {
-			t.Start.Configs[c.ID] = c.CurrentValue
-		}
-	}
-	t.Selection = h.selection
-	t.Connection = h.connection
 }
 
 func (s *scheduleStore) read(sid string) {

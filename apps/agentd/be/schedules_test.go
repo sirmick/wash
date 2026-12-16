@@ -214,7 +214,7 @@ func TestScheduleDefersAndCoalesces(t *testing.T) {
 
 func TestSchedulePreparation(t *testing.T) {
 	for _, tc := range []struct{ mode, command, stop string }{
-		{"compact", "compact", "end_turn"}, {"compact", "compact", "cancelled"}, {"reset", "clear", "end_turn"}, {"reset", "reset", "end_turn"},
+		{"compact", "compact", "end_turn"}, {"compact", "compact", "cancelled"},
 	} {
 		t.Run(tc.command+tc.stop, func(t *testing.T) {
 			s, h, a := scheduledAdapter(t)
@@ -289,6 +289,7 @@ func TestScheduleFreshAndResume(t *testing.T) {
 			adapters = append(adapters, adapterDef{ID: "schedule-test", Command: bin, Args: []string{"-test.run=^TestScheduleACPHelper$"}})
 			defer func() { adapters = orig }()
 			h.agent = "schedule-test"
+			h.commands = []acp.AvailableCommand{{Name: "clear"}, {Name: "reset"}}
 			v := addSchedule(t, s, h, mode)
 			if mode == "continue" {
 				h.retire()

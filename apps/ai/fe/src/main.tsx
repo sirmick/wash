@@ -251,6 +251,11 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         if (!m.error) setEditing(undefined);
         break;
       case 'started':
+        if (sessionKey() && sessionKey() !== m.key) {
+          setDraftIn(undefined);
+          setEditing(undefined);
+          setRoster({});
+        }
         setSessionKey(m.key);
         setEvents([]);
         held.clear();

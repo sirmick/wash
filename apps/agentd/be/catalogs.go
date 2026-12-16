@@ -506,6 +506,10 @@ func registerCatalogHandlers(bus *sdk.Bus) {
 // check workspace members get, so a model the adapter does not offer fails
 // here, naming the ones it does, rather than running on its default.
 func startSession(req agentproto.AgentStart, svcConn *sdk.Conn) (*hosted, error) {
+	return startConfiguredSession(req, svcConn, "", "")
+}
+
+func startConfiguredSession(req agentproto.AgentStart, svcConn *sdk.Conn, previousID, expectedConnection string) (*hosted, error) {
 	pol := hostedPolicy()
 	namedNothing := req.Agent == "" && req.Catalog == ""
 	if namedNothing {
@@ -544,6 +548,12 @@ func startSession(req agentproto.AgentStart, svcConn *sdk.Conn) (*hosted, error)
 	// ever switched on by a launch that asked for it.
 	if req.Mode == "" && namedNothing && pol.Launch != nil {
 		req.Mode = pol.Launch.Mode[p.Provider]
+	}
+	if previousID != "" {
+		if p.Provider != req.Agent || p.Connection != expectedConnection {
+			return nil, errors.New("agent connection changed")
+		}
+		launch.previousID = previousID
 	}
 	h, err := startHostedCapability(p.Provider, req.Cwd, svcConn, launch)
 	if err != nil {

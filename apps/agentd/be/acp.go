@@ -1546,6 +1546,14 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 			desktop(conn, agentproto.Notify{Title: "Session still opening", Body: "Your message was not sent. Please retry when the session is ready.", Level: wire.NotifyLevelWarn})
 			return nil
 		}
+		if strings.TrimSpace(req.Text) == "/reset" {
+			if len(req.Blocks) > 0 {
+				h.note("Send /reset without attachments.")
+			} else {
+				h.requestReset()
+			}
+			return nil
+		}
 		// Queued inside a turn, run otherwise — never a second concurrent
 		// session/prompt, which the protocol does not allow and which
 		// flipped beginTurn/endTurn out of order.
@@ -1788,11 +1796,11 @@ func publicConfigs(in []acp.ConfigOption) []agentproto.Config {
 }
 
 func publicCommands(in []acp.AvailableCommand) []agentproto.Command {
-	if len(in) == 0 {
-		return nil
-	}
-	out := make([]agentproto.Command, 0, len(in))
+	out := []agentproto.Command{{Name: "reset", Description: "Start a clean conversation here and keep this one in History"}}
 	for _, c := range in {
+		if c.Name == "reset" {
+			continue
+		}
 		out = append(out, agentproto.Command{Name: c.Name, Description: c.Description})
 	}
 	return out

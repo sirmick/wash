@@ -162,7 +162,7 @@ export function ScheduleEditor(props: { task: Task; act: Controls['act']; close:
           </select>
         </label>
         <Show when={draft().mode === 'reset'}>
-          <span style={{ color: tokens.fgMuted }}>Uses /clear or /reset when available. Otherwise opens a clean session in this window.</span>
+          <span style={{ color: tokens.fgMuted }}>Uses Wash /reset to start a clean conversation here. Previous reports stay in History.</span>
         </Show>
         <label>
           <input

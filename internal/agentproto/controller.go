@@ -54,7 +54,14 @@ type Attach struct {
 	Key string `json:"key"`
 }
 
+// SessionReplaced tells transcript watchers to follow the new conversation.
+type SessionReplaced struct {
+	Key    string `json:"key"`
+	NewKey string `json:"new_key"`
+}
+
 func init() {
+	register(Spec{Kind: "session_replaced", Dir: Push, Payload: SessionReplaced{}, From: "transcript watchers", Keyed: true, Doc: "Follow a reset in the same tab."})
 	register(Spec{Kind: "manager_subscribe", Dir: Request, Payload: ManagerSubscribe{}, From: "any frontend, which becomes a manager", Reply: "manager_state, now and on every change",
 		Doc: "Subscribe to the manager's roster view."})
 	register(Spec{Kind: "session_claim", Dir: Request, Payload: SessionClaim{}, From: "any frontend", Reply: "session_claimed then session_state, or claim_denied",

@@ -1638,6 +1638,13 @@ export interface SessionMeta {
   row_key?: string;
 }
 
+/** SessionReplaced tells transcript watchers to follow the new conversation. */
+export interface SessionReplaced {
+  kind: 'session_replaced';
+  key: string;
+  new_key: string;
+}
+
 /**
  * SessionState is one Agent window's view: its own row and the questions
  * waiting on it.
@@ -2169,6 +2176,7 @@ export type AgentdRequestKind = AgentdRequest['kind'];
 export type AgentdPush =
   | CodexContextSaved
   | CatalogSaved
+  | SessionReplaced
   | SessionClaimed
   | ClaimDenied
   | Raise

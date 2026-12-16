@@ -143,6 +143,7 @@ edit by hand.
 |---|---|---|---|---|
 | `codex_context_saved` | [`CodexContextSaved`](#codexcontextsaved) | the requesting controller | interactive, keyed | The outcome of saving the Codex context length. |
 | `catalog_saved` | [`CatalogSaved`](#catalogsaved) | the asker | interactive | The outcome of storing or removing a catalog. |
+| `session_replaced` | [`SessionReplaced`](#sessionreplaced) | transcript watchers | interactive, keyed | Follow a reset in the same tab. |
 | `session_claimed` | [`SessionClaimed`](#sessionclaimed) | the claimant | interactive, keyed | The lease is yours. |
 | `claim_denied` | [`ClaimDenied`](#claimdenied) | the claimant | interactive, keyed | Another window holds the lease. |
 | `wash.focus` | [`Raise`](#raise) | the session's controller | interactive, keyed | Come to the front. |
@@ -1282,6 +1283,15 @@ SessionMeta is what the history panel lists.
 | `live?` | `boolean` | Live / Detached / RowKey are stamped on the way out from the roster, not read from the file — the transcript index knows what a session WAS, and only the roster knows what it is doing now. The panel did not have these at all, so it would happily offer to resume a session that was already running: the precise duplication the menu's filter exists to prevent, in the view that had no filter. Same predicate, both views (see rosterIndex). |
 | `detached?` | `boolean` |  |
 | `row_key?` | `string` |  |
+
+#### SessionReplaced
+
+SessionReplaced tells transcript watchers to follow the new conversation.
+
+| Field | Type | |
+|---|---|---|
+| `key` | `string` |  |
+| `new_key` | `string` |  |
 
 #### SessionState
 

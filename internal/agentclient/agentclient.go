@@ -63,6 +63,8 @@ type Handlers struct {
 	// returned. err is non-empty when the adapter refused to launch, in
 	// which case key is empty — which is exactly why the id exists.
 	Started func(reqID, key, sessionID, err string)
+	// Replaced keeps an existing tab attached across a Wash reset.
+	Replaced func(oldKey, newKey string)
 	// Snapshot is the whole transcript for a session, sent on subscribe.
 	Snapshot func(key string, events []agentproto.Event)
 	// Event is one transcript event appended to a session.
@@ -289,6 +291,13 @@ func (cl *Client) Handle(data any) bool {
 		var p agentproto.Attach
 		if agentproto.Decode(data, &p) == nil && cl.h.Started != nil {
 			cl.h.Started("", p.Key, "", "")
+		}
+	case "session_replaced":
+		var p agentproto.SessionReplaced
+		if agentproto.Decode(data, &p) == nil && p.NewKey != "" && cl.Watching(p.Key) && cl.h.Replaced != nil {
+			cl.Forget(p.Key)
+			cl.h.Replaced(p.Key, p.NewKey)
+			_ = cl.Watch(p.NewKey)
 		}
 	case "transcript_snapshot":
 		var p agentproto.TranscriptSnapshot

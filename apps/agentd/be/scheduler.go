@@ -144,21 +144,7 @@ func (s *scheduleStore) dispatch(view agentproto.Schedule, now time.Time, c *sdk
 
 func (s *scheduleStore) execute(t scheduledTask, h *hosted, c *sdk.Conn) {
 	var err error
-	fresh := t.Mode == "fresh"
-	command := ""
-	if t.Mode == "compact" {
-		command = "compact"
-	}
-	if t.Mode == "reset" {
-		switch {
-		case h != nil && h.supportsCommand("clear"):
-			command = "clear"
-		case h != nil && h.supportsCommand("reset"):
-			command = "reset"
-		default:
-			fresh = true
-		}
-	}
+	fresh := t.Mode == "fresh" || t.Mode == "reset"
 	if h == nil && !fresh {
 		if !beginResume(t.SessionID) {
 			s.finish(t, c, "", "Session is reopening")
@@ -180,14 +166,14 @@ func (s *scheduleStore) execute(t scheduledTask, h *hosted, c *sdk.Conn) {
 			return
 		}
 	}
-	if command == "compact" && !h.supportsCommand(command) {
+	if t.Mode == "compact" && !h.supportsCommand("compact") {
 		h.release()
 		s.finish(t, c, h.key, "Adapter does not advertise /compact")
 		return
 	}
 	if fresh {
 		old := h
-		h, err = s.replace(t, old, c)
+		h, err = s.resetSession(t.restartSettings, t.SessionID, t.ID, old, c)
 		if err != nil {
 			if old != nil {
 				old.release()
@@ -205,8 +191,8 @@ func (s *scheduleStore) execute(t scheduledTask, h *hosted, c *sdk.Conn) {
 		task.text = withDefaultPrompt(loadDefaultPrompt(), task.text)
 	}
 	task.finished = func(result string) { s.finish(t, c, h.key, result) }
-	if command != "" {
-		h.run(turn{text: "/" + command, follow: &task, finished: task.finished})
+	if t.Mode == "compact" {
+		h.run(turn{text: "/compact", follow: &task, finished: task.finished})
 	} else {
 		h.run(task)
 	}
@@ -221,60 +207,6 @@ func (h *hosted) supportsCommand(name string) bool {
 		}
 	}
 	return false
-}
-
-func (s *scheduleStore) replace(t scheduledTask, old *hosted, c *sdk.Conn) (*hosted, error) {
-	// Refuse catalog changes that would route this prompt to another provider.
-	p, _, err := startProfile(hostedPolicy(), t.Start)
-	if err != nil {
-		return nil, err
-	}
-	if p.Provider != t.Start.Agent || p.Connection != t.Connection {
-		return nil, errors.New("scheduled agent connection changed")
-	}
-	h, err := startSession(t.Start, c)
-	if err != nil {
-		return nil, err
-	}
-	if !h.claim() {
-		h.retire()
-		return nil, errors.New("new session busy")
-	}
-	s.mu.Lock()
-	current, ok := s.tasks[t.ID]
-	if !ok {
-		err = errors.New("schedule removed")
-	} else {
-		current.SessionID = h.sessionID
-		err = s.putLocked(current, false)
-	}
-	s.mu.Unlock()
-	if err != nil {
-		h.retire()
-		return nil, err
-	}
-	h.setDetached(true)
-	if old != nil {
-		old.mu.Lock()
-		old.replacement = h
-		pending := old.pending
-		old.pending = nil
-		old.mu.Unlock()
-		for _, message := range pending {
-			h.submitPrompt(message)
-		}
-		if instance := controllerFor(old.key); instance != "" {
-			if _, ok := claimController(h.key, instance); ok {
-				if err := agentproto.Send(c, wire.Recipient{InstanceID: instance}, agentproto.Attach{Key: h.key}); err != nil {
-					releaseController(instance)
-					log.Printf("schedule attach: %v", err)
-				}
-			}
-		}
-		old.retire()
-	}
-	publishControllerViews()
-	return h, nil
 }
 
 func (s *scheduleStore) finish(t scheduledTask, c *sdk.Conn, key, result string) {
