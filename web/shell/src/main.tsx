@@ -1440,6 +1440,7 @@ createEffect(() => {
       appID: clientForOrigin(w.origin)?.appIDs.get(parseInstanceId(w.instanceID).bare) ?? '',
       element: w.element,
       icon: w.icon,
+      isRoot: w.isRoot,
       title: w.title,
       // isFocused() reads the focused signal, so this effect re-runs on
       // focus change.

@@ -52,6 +52,7 @@ interface WashPanelDesc {
 }
 
 interface WashWindowInfo {
+  isRoot?: boolean;
   // Origin (router) the window belongs to; '' / 'local' for this machine,
   // a remote host's origin for a tunnelled window. Pair (origin, windowID)
   // is the only unique window identity — ids are per-router.

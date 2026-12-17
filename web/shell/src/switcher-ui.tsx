@@ -77,7 +77,7 @@ export const SwitcherOverlay: Component<{ wins: ReadonlyArray<Win>; index: numbe
                   style={{ 'flex-shrink': 0, opacity: 0.9 }}
                   aria-hidden="true"
                 >
-                  <use href={washAssetUrl(`icons.svg#${icon()}`)} />
+                  <use href={washAssetUrl(`icons.svg#${w.isRoot ? '' : 'app-'}${icon()}`)} />
                 </svg>
               )}
             </Show>
