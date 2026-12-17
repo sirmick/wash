@@ -229,7 +229,7 @@ type Span =
 // An `_` inside a word is not emphasis (CommonMark agrees): fat_cfm.py and
 // merge_gate.sh are names, and italicising between them split the path.
 // Leave single dollars alone: prices and shell variables are common here.
-const INLINE_RE = /(?<!\\)(?:\\\(.+?\\\)|\\\[.+?\\\]|\$\$.+?\$\$)|(`[^`]+`)|(\[[^\]]+\]\((?:[^()\n]|\([^()\n]*\))+\))|(https?:\/\/[^\s<>"'`]+)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|((?<!\w)_[^_]+_(?!\w))/;
+const INLINE_RE = /(?<!\\)(?:\\\(.+?\\\)|\\\[.+?\\\]|\$\$.+?\$\$)|(`[^`]+`)|(\[[^\]]*\]\((?:[^()\n]|\([^()\n]*\))+\))|(https?:\/\/[^\s<>"'`]+)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|((?<!\w)_[^_]+_(?!\w))/;
 
 export function parseInline(src: string): Span[] {
   const out: Span[] = [];
@@ -237,7 +237,10 @@ export function parseInline(src: string): Span[] {
   for (;;) {
     const m = INLINE_RE.exec(rest);
     if (!m || m.index === undefined) break;
-    if (m.index > 0) out.push({ t: 'text', s: rest.slice(0, m.index) });
+    // Consume the Markdown image marker only for local sandbox links.
+    const image = rest[m.index - 1] === '!' && /^\[[^\]]*\]\(sandbox:\//i.test(m[0]);
+    const end = image ? m.index - 1 : m.index;
+    if (end > 0) out.push({ t: 'text', s: rest.slice(0, end) });
     let tok = m[0];
     if (tok.startsWith('`')) {
       out.push({ t: 'code', s: tok.slice(1, -1) });
@@ -361,6 +364,24 @@ const codeStyle: JSX.CSSProperties = {
   padding: '1px 4px',
 };
 
+// Only backend-confirmed sandbox images can trigger a read. Keep the
+// ordinary link available while loading and when decoding fails.
+const ArtifactImage: Component<{ token: string; path: string; label: string }> = (p) => {
+  const files = usePathLinks()?.files;
+  const [src, setSrc] = createSignal('');
+  onMount(() => {
+    if (!files || /\.(svg|tiff?)$/i.test(p.path)) return;
+    const dim = /\.(png|jpe?g|gif)$/i.test(p.path) ? 960 : 0;
+    void files.url(p.token, { dim }).then(setSrc).catch(() => {});
+  });
+  return (
+    <Show when={src()} fallback={p.label || p.path}>
+      <img src={src()} alt={p.label || p.path} onError={() => setSrc('')}
+        style={{ display: 'block', 'max-width': '100%', 'max-height': '60vh', 'object-fit': 'contain' }} />
+    </Show>
+  );
+};
+
 // A Markdown link. A web target is an anchor; a file the host vouches for
 // (path-links.tsx) opens that file; anything else — a relative path the
 // host cannot resolve, an unknown scheme — is text plus its target, so
@@ -389,7 +410,11 @@ const LinkSpan: Component<{ label: string; href: string }> = (p) => {
         </Show>
       }
     >
-      <PathLink hit={hit()!}>{p.label}</PathLink>
+      <PathLink hit={hit()!}>
+        <Show when={hit()!.artifact === 'image'} fallback={p.label || p.href}>
+          <ArtifactImage token={hit()!.token} path={hit()!.path} label={p.label} />
+        </Show>
+      </PathLink>
     </Show>
   );
 };

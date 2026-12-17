@@ -17,7 +17,7 @@ import type { Component, JSX } from 'solid-js';
 import { AgentSession, TextDialog, Button, ConfirmDialog, FilePicker, FileTree, Input, isDirLike, Menu, MenuItem, MenuSeparator, Overlay, PASTE_SELECTION_EVENT, ShortcutHint, Splitter, StatusBar, Tab, Terminal, defineWashApp, saveDownload, saveDownloadURL, tokens, washCopyText, washPasteText, washSelectionText, washAppearance, onAppearanceChange, type PasteSelectionEvent } from '@wash/ui';
 import type { InsertedDraft } from '@wash/ui';
 import type { AgentStatus, PathHit, PathLinks, TerminalAPI, agentproto } from '@wash/ui';
-import { applyAgentEvent } from '@wash/ui';
+import { applyAgentEvent, createFileClient } from '@wash/ui';
 import { PLACES_AGENT, PLACES_EDITOR, PlacesBar } from '@wash/ui';
 import type { PlacesView } from '@wash/ui';
 
@@ -2040,7 +2040,10 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
 
   // agentLinks makes an agent tab's file references links: the BE says
   // which files exist and rechecks each click before routing it.
+  const agentFiles = createFileClient(props);
+  onCleanup(agentFiles.dispose);
   const agentLinks = (cwd: string): PathLinks => ({
+    files: agentFiles,
     probe: async (paths) => {
       const reply = await sendWithReply({ kind: 'agent.path_probe', base: cwd, paths });
       return reply.kind === 'agent.path_probe_ok' ? (reply.hits ?? []) as PathHit[] : [];

@@ -58,6 +58,12 @@ func showEditor(c *sdk.Conn, token string, reveal bool) {
 			_ = c.Fail("Could not open link", fmt.Errorf("%s is missing or inaccessible", token))
 			return
 		}
+		if !reveal && hit.Artifact == "image" {
+			if err := c.SpawnRequestOpen("com.wash.imageview", hit.Path); err != nil {
+				_ = c.Fail("Could not open Image Viewer", err)
+			}
+			return
+		}
 		if reveal || hit.UseFiles() {
 			// The first Files window also replays its launch target on mount.
 			target, launch = places.AppFiles, hit.Path

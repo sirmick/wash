@@ -189,6 +189,13 @@ One tab for the machine's agent configuration
   thinking collapsed with a live count, file paths as links that open in
   **this window's own editor** at the line. Local Markdown links such as
   `README.md#first-live-psk31` open at the matching heading when available.
+- A link such as `sandbox:/tmp/report.html` names an absolute path on the
+  Wash host. Both the Agent window and editor agent tabs check it against
+  the configured filesystem root. Click HTML links to download the file.
+  Markdown images such as `![Chart](sandbox:/tmp/chart.png)` show a
+  clickable preview when supported and open in Image Viewer. Other files
+  follow the usual editor or Files route. The transcript stores a reference,
+  so temporary files must still exist when you reopen the conversation.
 - Agent replies can contain fenced `mermaid`, `plantuml` and `vega-lite`
   blocks. Source stays visible until the fence closes and on render errors.
   Use **Expand**, zoom and drag to inspect diagrams, **Source** to copy or

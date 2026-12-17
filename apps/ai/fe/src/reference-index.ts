@@ -50,7 +50,7 @@ export function referenceScanner() {
         if (span.t === 'link') {
           const token = span.href.trim();
           const scheme = /^[a-z][\w+.-]*:(?!\d)/i.test(token);
-          if (token && !token.startsWith('#') && (!scheme || isWebURL(token) || /^file:\/\//i.test(token))) {
+          if (token && !token.startsWith('#') && (!scheme || isWebURL(token) || /^(?:file:\/\/|sandbox:\/(?!\/))/i.test(token))) {
             found.push({ seq, token, label: span.s, explicit: true });
           }
         } else {

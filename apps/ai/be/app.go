@@ -45,7 +45,9 @@ import (
 	"github.com/sirmick/wash/internal/agentpolicy"
 	"github.com/sirmick/wash/internal/agentproto"
 	wfs "github.com/sirmick/wash/internal/fs"
+	"github.com/sirmick/wash/internal/pathlink"
 	"github.com/sirmick/wash/internal/places"
+	"github.com/sirmick/wash/internal/thumbs"
 	"github.com/sirmick/wash/internal/version"
 	"github.com/sirmick/wash/pkg/apps/registry"
 	"github.com/sirmick/wash/pkg/sdk"
@@ -376,6 +378,9 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	// Empty root = unconfined, matching fm/edit/imageview. NOT "/", which
 	// is a degenerate sandbox that rejects every real path.
 	aiFS = wfs.New(c.Session().Root)
+	if !managerMode {
+		thumbs.RegisterServer(sdk.NewBus(c), pathlink.ArtifactPath(aiFS))
+	}
 	// The manager's roster view feeds the launcher and the sessions pane.
 	if managerMode {
 		_ = agentproto.SendAgentd(c, agentproto.ManagerSubscribe{})

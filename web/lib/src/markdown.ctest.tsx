@@ -1,6 +1,6 @@
 import { createSignal } from 'solid-js';
-import { test, expect, afterEach } from 'vitest';
-import { render, cleanup, waitFor } from '@solidjs/testing-library';
+import { test, expect, afterEach, vi } from 'vitest';
+import { render, cleanup, waitFor, fireEvent } from '@solidjs/testing-library';
 import { PathLinksProvider, pathResolver } from './path-links';
 import { Markdown } from './markdown.tsx';
 
@@ -224,4 +224,46 @@ test('a streamed display becomes math only when closed', async () => {
   expect(container.textContent).toBe(text());
   setText(text() + '\n\\]');
   await waitFor(() => expect(container.querySelector('math msup')).toBeTruthy());
+});
+
+test('sandbox images require a confirmed hit, use the file transport and stay clickable on failure', async () => {
+  const url = vi.fn(async () => 'blob:chart');
+  const open = vi.fn();
+  const resolver = pathResolver({
+    probe: async tokens => tokens.filter(t => t === 'sandbox:/tmp/chart.png').map(token =>
+      ({ token, path: '/tmp/chart.png', artifact: 'image' as const })),
+    files: { url, read: vi.fn(), dispose: vi.fn() },
+    open,
+  });
+  const v = render(() => (
+    <PathLinksProvider resolver={resolver}>
+      <Markdown text={'![chart](sandbox:/tmp/chart.png) ![absent](sandbox:/tmp/missing.png) ![offline](https://example.org/no.png)'} />
+    </PathLinksProvider>
+  ));
+  const image = await v.findByAltText('chart');
+  expect(image.getAttribute('src')).toBe('blob:chart');
+  expect(v.container.querySelectorAll('img')).toHaveLength(1);
+  expect(url).toHaveBeenCalledTimes(1);
+  expect(url).toHaveBeenCalledWith('sandbox:/tmp/chart.png', { dim: 960 });
+  expect(v.container.textContent).not.toContain('!chart');
+  fireEvent.error(image);
+  fireEvent.click(await v.findByText('chart'));
+  expect(open.mock.calls[0][0].path).toBe('/tmp/chart.png');
+});
+
+test('sandbox URLs in prose and inline code use the ordinary path handler', async () => {
+  const open = vi.fn();
+  const resolver = pathResolver({
+    probe: async tokens => tokens.map(token => ({ token, path: '/tmp/notes.txt' })),
+    open,
+  });
+  const v = render(() => (
+    <PathLinksProvider resolver={resolver}>
+      <Markdown text={'See sandbox:/tmp/notes.txt or `sandbox:/tmp/notes.txt`.'} />
+    </PathLinksProvider>
+  ));
+  const links = await v.findAllByRole('link');
+  expect(links).toHaveLength(2);
+  fireEvent.click(links[1]);
+  expect(open.mock.calls[0][0].token).toBe('sandbox:/tmp/notes.txt');
 });

@@ -22,7 +22,7 @@ import { isManagerElement } from './role.ts';
 import { reconnectRequests } from './reconnect.ts';
 import type { Component } from 'solid-js';
 import {
-  pathResolver, AgentRoster, AgentSession, Button, ConfirmDialog, FilePicker, Input, Menu, MenuBar, CascadeMenu, Submenu, MenuItem, MenuPicker, MenuSeparator,
+  createFileClient, pathResolver, AgentRoster, AgentSession, Button, ConfirmDialog, FilePicker, Input, Menu, MenuBar, CascadeMenu, Submenu, MenuItem, MenuPicker, MenuSeparator,
   Overlay, PLACES_AGENT, PlacesBar, Select, Splitter, Tab,
   agentproto, applyAgentEvent, createAppBus, defineWashApp, kbdStyle, mergeAgentEvents, tokens, TranscriptHeld, washCopyText,
 } from '@wash/ui';
@@ -462,7 +462,10 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // and shows it in this window's editor — opened the first time, brought
   // forward after.
   const probes = pathProbes((id, paths) => sendLocal({ kind: 'path_probe', id, paths }));
+  const files = createFileClient(props);
+  onCleanup(files.dispose);
   const links: PathLinks = {
+    files,
     probe: probes.probe,
     open: (hit) => sendLocal({ kind: 'editor_show', token: hit.token }),
   };

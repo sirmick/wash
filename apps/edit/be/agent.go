@@ -22,6 +22,7 @@ import (
 	wfs "github.com/sirmick/wash/internal/fs"
 	"github.com/sirmick/wash/internal/pathlink"
 	"github.com/sirmick/wash/internal/places"
+	"github.com/sirmick/wash/internal/thumbs"
 	"github.com/sirmick/wash/pkg/sdk"
 	"github.com/sirmick/wash/pkg/wire"
 )
@@ -229,6 +230,7 @@ type agentKeyReq struct {
 // registerAgentHandlers installs the FE-facing verbs. Each mirrors one
 // agentclient call; the mapping is deliberately boring.
 func registerAgentHandlers(b *sdk.Bus) {
+	thumbs.RegisterServer(b, pathlink.ArtifactPath(editFS))
 	sdk.HandleVoid(b, "agent.start", func(_ *sdk.Conn, _ string, req agentStartReq) error {
 		cl := agentClient()
 		if cl == nil {
@@ -347,6 +349,9 @@ func registerAgentHandlers(b *sdk.Bus) {
 		hit, ok := pathlink.Resolve(editFS, base, req.Token)
 		if !ok {
 			return struct{}{}, sdk.Errf(sdk.ErrBadRequest, "%s is missing or inaccessible", req.Token)
+		}
+		if hit.Artifact == "image" {
+			return struct{}{}, c.SpawnRequestOpen("com.wash.imageview", hit.Path)
 		}
 		if hit.UseFiles() {
 			return struct{}{}, group.Click(c, places.AppFiles, hit.Path, hit.Path, 0, 0)
