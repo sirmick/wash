@@ -152,3 +152,6 @@ export {
 } from './screensaver';
 export type { SaverOption, SaverModule, SaverHandle, SaverDesc, ScreensaverConfig, ScreensaverHost, ScreensaverView } from './screensaver';
 export { CascadeMenu, Submenu } from './submenu';
+
+export { PaneTabs } from './pane-tabs';
+export { TextDialog } from './text-dialog';

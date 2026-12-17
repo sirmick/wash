@@ -50,6 +50,27 @@ test.describe('wash-edit wysiwyg', () => {
     await expect(editor.locator('[data-testid="edit-cm"]')).toBeHidden();
   });
 
+  test('link and image actions use themed dialogs and preserve the selection', async ({page,router})=>{
+    const editor=await openEditor(page,router);
+    await editor.getByTestId('edit-entry-notes.md').dblclick();
+    const body=editor.getByTestId('edit-wf-body');
+    await body.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('website');
+    for(let i=0;i<7;i++) await page.keyboard.press('Shift+ArrowLeft');
+    await editor.getByTestId('edit-wf-link').click();
+    const link=page.getByRole('dialog',{name:'Link URL'});
+    await link.getByRole('textbox').fill('https://example.org');
+    await link.getByRole('textbox').press('Enter');
+    await expect(body.locator('a[href="https://example.org"]')).toHaveText('website');
+    await editor.getByTestId('edit-wf-image').click();
+    const image=page.getByRole('dialog',{name:'Image URL or path'});
+    await expect(image.getByRole('textbox')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(image).toHaveCount(0);
+    await expect(body.locator('img')).toHaveCount(0);
+  });
+
   test('toolbar bold roundtrips to ** on save', async ({ page, router }) => {
     const editor = await openEditor(page, router);
     await editor.locator('[data-testid="edit-entry-notes.md"]').dblclick();

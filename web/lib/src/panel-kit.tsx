@@ -77,6 +77,7 @@ const selectStyle: JSX.CSSProperties = {
  *  value first left the browser on the first option: the form held one
  *  stack and showed another, and Start launched the one it did not show. */
 export const Select: Component<{
+  'aria-label'?: string;
   value: string;
   options: [string, string, boolean?][];
   onChange: (v: string) => void;
@@ -91,6 +92,7 @@ export const Select: Component<{
   return (
     <select
       ref={el}
+      aria-label={props['aria-label']}
       data-testid={props['data-testid']}
       disabled={props.disabled}
       onInput={(e) => props.onChange(e.currentTarget.value)}

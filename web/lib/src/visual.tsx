@@ -1,4 +1,5 @@
 import { createSignal, onCleanup, onMount, Show, type Component, type JSX } from 'solid-js';
+import { Check, CodeXml, Copy, Download, Eye, Maximize2, Minimize2, Minus, Plus, Scan } from 'lucide-solid';
 import { Button } from './button';
 import { washCopyText } from './clipboard';
 import { saveDownload } from './save-download';
@@ -99,9 +100,9 @@ export const Visual: Component<{ lang: string; code: string; children: JSX.Eleme
       })
       .catch(fail);
   });
-  const action = (label: string, fn: () => void) => (
-    <Button size="sm" onClick={fn}>
-      {label}
+  const action = (label: string, icon: JSX.Element, fn: () => void) => (
+    <Button size="sm" variant="icon" title={label} aria-label={label} onClick={fn}>
+      {icon}
     </Button>
   );
   return (
@@ -136,16 +137,16 @@ export const Visual: Component<{ lang: string; code: string; children: JSX.Eleme
       >
         {p.lang}
         <Show when={!error()}>
-          {action(source() ? 'Preview' : 'Source', () => setSource(!source()))}
+          {action(source() ? 'Preview' : 'Source', source() ? <Eye size={15}/> : <CodeXml size={15}/>, () => setSource(!source()))}
           <Show when={size().w && !source()}>
-            {action(copied() ? 'Copied' : 'Copy source', copy)}
-            {action('PNG', exportPNG)}
-            {action('−', () => setZoom(Math.max(0.25, zoom() / 1.4)))}
-            {action('Fit', () => setZoom(1))}
-            {action('+', () => setZoom(Math.min(32, zoom() * 1.4)))}
+            {action(copied() ? 'Copied' : 'Copy source', copied() ? <Check size={15}/> : <Copy size={15}/>, copy)}
+            {action('Download PNG', <Download size={15}/>, exportPNG)}
+            {action('Zoom out', <Minus size={15}/>, () => setZoom(Math.max(0.25, zoom() / 1.4)))}
+            {action('Fit', <Scan size={15}/>, () => setZoom(1))}
+            {action('Zoom in', <Plus size={15}/>, () => setZoom(Math.min(32, zoom() * 1.4)))}
           </Show>
         </Show>
-        {action(large() ? 'Close' : 'Expand', expand)}
+        {action(large() ? 'Close' : 'Expand', large() ? <Minimize2 size={15}/> : <Maximize2 size={15}/>, expand)}
       </div>
       <Show when={error()}>Couldn’t render this block. Check syntax and size.</Show>
       <Show when={source() || error()}>{p.children}</Show>

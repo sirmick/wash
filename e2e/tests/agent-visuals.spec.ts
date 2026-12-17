@@ -56,8 +56,8 @@ test('completed agent visuals render locally, survive streaming and export', asy
     await png.nth(i).click();
     expect((await saved).suggestedFilename()).toMatch(/\.png$/);
   }
-  await page.getByText('Expand', { exact: true }).first().click();
-  await page.getByText('Source', { exact: true }).first().click();
+  await page.getByRole('button', {name:'Expand', exact:true}).first().click();
+  await page.getByRole('button', {name:'Source',exact:true}).first().click();
   await update.evaluate((fn) => fn('\nMore prose'));
   await expect(page.locator(':popover-open pre')).toContainText('flowchart');
   await page.keyboard.press('Escape');

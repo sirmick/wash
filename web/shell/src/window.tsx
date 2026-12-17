@@ -8,7 +8,7 @@
 // and broadcasts a session.patch back, which lands in the store.
 
 import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
-import { accentColor, tokens, Menu, MenuItem, MenuSeparator } from '@wash/ui';
+import { TextDialog, accentColor, tokens, Menu, MenuItem, MenuSeparator } from '@wash/ui';
 import { registerMountedElement, unregisterMountedElement } from './api';
 import { tagFor, compoundInstanceId, LOCAL_ORIGIN, type Origin } from './clients';
 import { hostColor } from './host-colors';
@@ -77,6 +77,7 @@ export function FloatingWindow(props: WindowProps) {
   // The titlebar's own context menu, at viewport coords (what Menu wants).
   // taskbar: opened from the window's taskbar pill (openWindowMenu), which
   // adds Move to 0,0 and Quit and must sit above the taskbar's layer.
+  const [rename, setRename] = createSignal<{ session: string; instance: string; title: string }>();
   const [titleMenu, setTitleMenu] = createSignal<{ x: number; y: number; taskbar?: boolean } | null>(null);
   const tiling = () => windowTiling(props.win);
   createEffect(() => {
@@ -659,6 +660,15 @@ export function FloatingWindow(props: WindowProps) {
         </button>
       </div>
       </Show>
+      <Show when={rename()} keyed>{r =>
+        <TextDialog label="Taskbar title" value={r.title} maxLength={48}
+          hint="Clear the title to restore automatic naming."
+          cancel={() => setRename(undefined)}
+          submit={pin => {
+            window.wash.sendAppMsg(r.session, { kind: 'commander_pin', instance: r.instance, pin });
+            setRename(undefined);
+          }} />
+      }</Show>
       <Show when={titleMenu()}>
         {(m) => (
           <Menu
@@ -762,8 +772,7 @@ export function FloatingWindow(props: WindowProps) {
                   if (!d) return;
                   const instance = props.win.instanceID;
                   const current = window.wash.windows().find(w => w.instanceID === instance);
-                  const pin = window.prompt('Taskbar title (clear to use the automatic title)', current?.taskTitle || props.win.title);
-                  if (pin !== null) window.wash.sendAppMsg(d.instanceID, { kind: 'commander_pin', instance, pin });
+                  setRename({session:d.instanceID, instance, title:current?.taskTitle || props.win.title});
                 }}
               />
             </Show>

@@ -23,6 +23,7 @@
 // files they name are links, as in prose (path-links.tsx).
 
 import { Button } from './button';
+import { Copy, FileDown } from 'lucide-solid';
 import { Visual, formats } from './visual';
 import { saveDownload } from './save-download';
 import { createMemo, For, Show, createSignal, onCleanup, onMount } from 'solid-js';
@@ -513,15 +514,15 @@ export const Markdown: Component<MarkdownProps> = (props) => {
 
           <Show when={b.t === 'table'}>
             {b.t === 'table' && <div style={{display:'flex', gap:'6px'}}>
-              <Button size="sm" onClick={() => washCopyText(
-                [b.head,...b.rows].map(row => row.join('\t')).join('\n'))}>Copy table</Button>
-              <Button size="sm" onClick={() => {
+              <Button variant="icon" size="sm" title="Copy table" aria-label="Copy table" onClick={() => washCopyText(
+                [b.head,...b.rows].map(row => row.join('\t')).join('\n'))}><Copy size={15}/></Button>
+              <Button variant="icon" size="sm" title="Download CSV" aria-label="Download CSV" onClick={() => {
                 const csv = [b.head,...b.rows].map(row => row.map(cell => {
                   const safe = /^[=+@-]/.test(cell) && !Number.isFinite(Number(cell)) ? "'" + cell : cell;
                   return '"' + safe.replaceAll('"','""') + '"';
                 }).join(',')).join('\r\n');
                 saveDownload('table.csv', [new TextEncoder().encode(csv)], 'table-download');
-              }}>CSV</Button>
+              }}><FileDown size={15}/></Button>
             </div>}
             {/* Its own scroll container. A wide table must not make the
                 whole transcript scroll sideways — the same rule the code

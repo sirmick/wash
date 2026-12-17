@@ -14,7 +14,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { createStore, produce } from 'solid-js/store';
 import type { Component, JSX } from 'solid-js';
-import { AgentSession, Button, ConfirmDialog, FilePicker, FileTree, Input, isDirLike, Menu, MenuItem, MenuSeparator, Overlay, PASTE_SELECTION_EVENT, ShortcutHint, Splitter, StatusBar, Tab, Terminal, defineWashApp, saveDownload, saveDownloadURL, tokens, washCopyText, washPasteText, washSelectionText, washAppearance, onAppearanceChange, type PasteSelectionEvent } from '@wash/ui';
+import { AgentSession, TextDialog, Button, ConfirmDialog, FilePicker, FileTree, Input, isDirLike, Menu, MenuItem, MenuSeparator, Overlay, PASTE_SELECTION_EVENT, ShortcutHint, Splitter, StatusBar, Tab, Terminal, defineWashApp, saveDownload, saveDownloadURL, tokens, washCopyText, washPasteText, washSelectionText, washAppearance, onAppearanceChange, type PasteSelectionEvent } from '@wash/ui';
 import type { InsertedDraft } from '@wash/ui';
 import type { AgentStatus, PathHit, PathLinks, TerminalAPI, agentproto } from '@wash/ui';
 import { applyAgentEvent } from '@wash/ui';
@@ -4600,24 +4600,12 @@ const WysiwygToolbar: Component<{ tab: () => Tab; handle: () => WysiwygHandle | 
     const h = props.handle();
     if (h) fn(h);
   };
-  const insertLink = () => {
+  const [prompt, setPrompt] = createSignal<{ editor: WysiwygHandle['editor']; link: boolean; value: string }>();
+  const ask = (link: boolean) => {
     const h = props.handle();
     if (!h) return;
-    const prev = h.editor.getAttributes('link').href as string | undefined;
-    const url = window.prompt('Link URL', prev || 'https://');
-    if (url === null) return;
-    if (url === '') {
-      h.editor.chain().focus().unsetLink().run();
-      return;
-    }
-    h.editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
-  };
-  const insertImage = () => {
-    const h = props.handle();
-    if (!h) return;
-    const src = window.prompt('Image URL or path', '');
-    if (!src) return;
-    h.editor.chain().focus().setImage({ src }).run();
+    const value = link ? h.editor.getAttributes('link').href || 'https://' : '';
+    setPrompt({ editor: h.editor, link, value });
   };
   const insertTable = () => {
     const h = props.handle();
@@ -4638,6 +4626,18 @@ const WysiwygToolbar: Component<{ tab: () => Tab; handle: () => WysiwygHandle | 
   );
   return (
     <div data-testid="edit-wf-toolbar" style={toolbarStyle}>
+      <Show when={prompt()} keyed>{({editor,link,value}) =>
+        <TextDialog label={link ? 'Link URL' : 'Image URL or path'} value={value}
+          action={link?'Apply':'Insert'} hint={link?'Clear the URL to remove the link.':undefined}
+          cancel={() => setPrompt(undefined)} submit={text=>{
+            setPrompt(undefined);
+            if(editor.isDestroyed || editor!==props.handle()?.editor) return;
+            if (!link) {
+              if(text) editor.chain().focus().setImage({src:text}).run();
+            } else if (!text) editor.chain().focus().unsetLink().run();
+            else editor.chain().focus().extendMarkRange('link').setLink({href:text}).run();
+          }}/>
+      }</Show>
       {btn('bold', 'Bold (Ctrl+B)', () => <Bold size={14} />, cmd((h) => { h.editor.chain().focus().toggleBold().run(); }))}
       {btn('italic', 'Italic (Ctrl+I)', () => <Italic size={14} />, cmd((h) => { h.editor.chain().focus().toggleItalic().run(); }))}
       {btn('strike', 'Strikethrough', () => <Strikethrough size={14} />, cmd((h) => { h.editor.chain().focus().toggleStrike().run(); }))}
@@ -4655,8 +4655,8 @@ const WysiwygToolbar: Component<{ tab: () => Tab; handle: () => WysiwygHandle | 
       {btn('codeblock', 'Code block', () => <CodeIcon size={14} />, cmd((h) => { h.editor.chain().focus().toggleCodeBlock().run(); }))}
       {btn('hr', 'Horizontal rule', () => <Minus size={14} />, cmd((h) => { h.editor.chain().focus().setHorizontalRule().run(); }))}
       <div style={toolbarSepStyle} />
-      {btn('link', 'Insert / edit link', () => <LinkIcon size={14} />, insertLink)}
-      {btn('image', 'Insert image', () => <ImageIcon size={14} />, insertImage)}
+      {btn('link', 'Insert / edit link', () => <LinkIcon size={14} />, () => ask(true))}
+      {btn('image', 'Insert image', () => <ImageIcon size={14} />, () => ask(false))}
       {btn('table', 'Insert 3×3 table', () => <TableIcon size={14} />, insertTable)}
     </div>
   );
