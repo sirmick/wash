@@ -83,6 +83,7 @@ import {
   startTiling,
   swapNeighbourPanel,
 } from './tiling-runtime';
+import { TITLEBAR_H, FRAME_BORDER } from './tiling';
 import { TilingOverlay } from './tiling-overlay';
 import type { FocusDir } from '@wash/ui/split-tree';
 import {
@@ -1677,6 +1678,12 @@ function handlePatch(client: RouterClient, msg: ShellSessionPatch): void {
           s,
           VIEWPORTS_PER_AXIS,
         ));
+      }
+      // A normal app that fits in this cell should expose its bottom
+      // controls even late in the cascade. Leave guest geometry alone.
+      const frameH = p.window.h + TITLEBAR_H + 2 * FRAME_BORDER;
+      if (p.window.state === 'normal' && !p.window.chromeless && frameH <= area.h) {
+        y = Math.max(area.y, Math.min(y, area.y + area.h - frameH));
       }
       // A new window opens clear of the right sidebar: the router
       // cascades without knowing the sidebar is there, and a window whose

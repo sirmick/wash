@@ -17,7 +17,8 @@ test('Wash reset keeps the controller and its schedule, even with a provider res
   const win = await startAgentSession(page, 'previous context');
   await expect(win.getByText('Hello from the fake agent.')).toBeVisible();
   const composer = win.getByTestId('agent-composer');
-  await win.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await win.getByTestId('ai-menubar-file').click();
+  await page.getByTestId('ai-menu-schedule').click();
   await page.getByLabel('Task', { exact: true }).fill('Check the build');
   await page.getByLabel('Between runs').selectOption('reset');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -33,7 +34,9 @@ test('Wash reset keeps the controller and its schedule, even with a provider res
   await composer.fill('after manual reset');
   await composer.press('Enter');
   await expect(win.getByText('Hello from the fake agent.')).toBeVisible();
-  await win.getByText('Run now').click();
+  await win.getByTestId('ai-menubar-file').click();
+  await page.getByTestId('ai-menu-schedule').click();
+  await page.getByText('Run now', {exact:true}).click();
   await expect(win.getByText(/Scheduled run ·/)).toBeVisible();
   await expect(win.getByText('after manual reset')).toHaveCount(0);
   await expect(win.getByText('Check the build', { exact: true })).toBeVisible();

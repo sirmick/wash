@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { ScheduleEditor, ScheduledPane, ScheduleStrip } from './Schedules';
+import { ScheduleEditor, ScheduledPane, ScheduleStatus } from './Schedules';
 
 afterEach(cleanup);
 const task = {
@@ -16,10 +16,10 @@ const task = {
 test('switch to a calendar task without sending a second trigger', () => {
   const act = vi.fn();
   render(() => <ScheduleEditor task={task} act={act} close={vi.fn()} error="" />);
-  fireEvent.change(screen.getByLabelText(/When/), { target: { value: 'calendar' } });
+  fireEvent.input(screen.getByLabelText(/When/), { target: { value: 'calendar' } });
   fireEvent.input(screen.getByPlaceholderText('0 8 * * 1-5'), { target: { value: '30 9 * * 1-5' } });
   fireEvent.input(screen.getByLabelText(/Time zone/), { target: { value: 'Europe/London' } });
-  fireEvent.change(screen.getByLabelText(/Between runs/), { target: { value: 'fresh' } });
+  fireEvent.input(screen.getByLabelText(/Between runs/), { target: { value: 'fresh' } });
   fireEvent.click(screen.getByLabelText(/Notify me/));
   expect(act).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Save'));
@@ -41,9 +41,13 @@ test('open a report, edit timing, resume or run independently', () => {
   render(() => <ScheduledPane tasks={[paused]} open={open} edit={edit} act={act} />);
   fireEvent.click(screen.getByText('● Briefing'));
   expect(open).toHaveBeenCalledWith(paused);
-  fireEvent.click(screen.getByText('Every 15m'));
+  const menu = () => fireEvent.click(screen.getByLabelText('Actions for Briefing'));
+  menu();
+  fireEvent.click(screen.getByText('Edit schedule…'));
   expect(edit).toHaveBeenCalledWith(paused);
+  menu();
   fireEvent.click(screen.getByText('Resume'));
+  menu();
   fireEvent.click(screen.getByText('Run now'));
   expect(act.mock.calls).toEqual([
     ['resume', paused],
@@ -51,15 +55,17 @@ test('open a report, edit timing, resume or run independently', () => {
   ]);
 });
 
-test('no run controls before creation and errors keep the task editable', () => {
+test('status opens the editor and errors keep the task editable', () => {
   const act = vi.fn(),
     edit = vi.fn();
-  render(() => <ScheduleStrip task={{ ...task, id: '' }} edit={edit} act={act} />);
-  fireEvent.click(screen.getByText('Schedule'));
+  render(() => <ScheduleStatus task={task} edit={edit} />);
+  fireEvent.click(screen.getByText('Every 15m'));
   expect(edit).toHaveBeenCalled();
   expect(screen.queryByText('Run now')).toBeNull();
   render(() => <ScheduleEditor task={task} act={act} close={vi.fn()} error="Bad time zone" />);
   expect(screen.getByRole('alert').textContent).toBe('Bad time zone');
+  fireEvent.click(screen.getByText('Remove schedule…'));
+  expect(act).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Remove schedule'));
   expect(act).toHaveBeenCalledWith('remove', task);
 });

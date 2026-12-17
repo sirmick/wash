@@ -36,7 +36,7 @@ retire a member or end a team. A failed launch leaves the old session open.
 
 ### Scheduled reports
 
-In an Agent window, click **Schedule**, or ask the agent “Every weekday at
+In an Agent window, choose **File → Schedule…**, or ask the agent “Every weekday at
 08:00 Europe/London, review yesterday’s builds and write a short report.”
 The internal `wash_workspace` MCP bridge exposes `schedule` to ordinary
 sessions without creating a workspace. Each conversation has one schedule.
@@ -44,7 +44,10 @@ The editor accepts intervals in whole minutes (such as `90m` or `2h`) or
 five-field cron (`0 8 * * 1-5`). A blank time zone uses the Wash host's clock.
 
 Close the window to detach. In **Agents → Scheduled**, click the task name
-to reopen its conversation or the timing to edit it. **Run now** queues one
+to reopen its conversation. Right-click the row or use its ellipsis for
+**Edit schedule…**, **Pause** or **Resume**, **Run now**, and **Remove schedule…**.
+The Agent window offers the same actions in **File → Schedule**. Click the
+timing in its status bar to edit the schedule. **Run now** queues one
 run, even when paused. Pausing stops future runs and clears a queued run.
 Removing a schedule keeps the conversation and History. A dot marks a result
 that arrived with the window closed. Desktop notifications are optional for

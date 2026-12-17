@@ -6,7 +6,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { applyWorkspacePatch } from './workspace-patch';
 import { pathProbes } from './path-probes';
-import { ScheduleEditor, ScheduledPane, ScheduleStrip } from './Schedules';
+import { ScheduleEditor, ScheduledPane, ScheduleActions, ScheduleStatus, RemoveSchedule } from './Schedules';
 import { References } from './References';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { HistoryPanel, historyAction, historySignature } from './HistoryPanel.tsx';
@@ -708,6 +708,12 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // not pick one of the destructive options for you. That is why this is
   // an Overlay rather than a ConfirmDialog — the latter maps dismiss onto
   // its cancel action, which here would mean "terminate".
+  const schedule = () => roster().schedules?.find(t => t.session_id === row()?.session_id);
+  const [removing, setRemoving] = createSignal<agentproto.Schedule>();
+  const newSchedule = () => {
+    const sid = row()?.session_id;
+    if (sid) editSchedule({ id: '', session_id: sid, name: row()?.title ?? '', prompt: '', every: '15m', mode: 'continue', next: 0 });
+  };
   const menubar = (
     <MenuBar
       testidPrefix="ai-menubar"
@@ -730,19 +736,29 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           id: 'file',
           label: 'File',
           render: (at, close) => (
-            <Menu x={at.x} y={at.y} onDismiss={close} data-testid="ai-menu-file">
+            <CascadeMenu x={at.x} y={at.y} onDismiss={close} data-testid="ai-menu-file">
               <MenuItem label="Save transcript…" trailing={<kbd style={kbdStyle}>Ctrl+S</kbd>}
                 disabled={events().length === 0}
                 onClick={() => { close(); setSaving(true); }} data-testid="ai-menu-save" />
               <MenuItem label={showRefs() ? 'Hide references' : 'Show references'} disabled={!sessionKey()}
                 onClick={() => { close(); toggleRefs(); }} data-testid="ai-menu-references" />
+              <Show when={schedule()} fallback={
+                <MenuItem label="Schedule…" data-testid="ai-menu-schedule" disabled={!row()?.session_id}
+                  onClick={() => { close(); newSchedule(); }} />
+              }>{task =>
+                <Submenu label="Schedule" data-testid="ai-menu-schedule">
+                  {pos => <Menu {...pos} onDismiss={close}>
+                    <ScheduleActions task={task()} act={scheduleAction} edit={editSchedule} close={close} remove={setRemoving} />
+                  </Menu>}
+                </Submenu>
+              }</Show>
               <MenuSeparator />
               <MenuItem label="Detach" disabled={!sessionKey()}
                 onClick={() => { close(); sendLocal({ kind: 'detach' }); }} data-testid="ai-menu-detach" />
               <MenuItem label="Terminate" disabled={!sessionKey()}
                 onClick={() => { close(); sendLocal({ kind: 'terminate' }); }} data-testid="ai-menu-terminate" />
 
-            </Menu>
+            </CascadeMenu>
           ),
         },
         {
@@ -1265,7 +1281,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               'flex-direction': 'column',
             }}
           >
-            <div role="tablist" data-testid="agents-tabs" style={{ display: 'flex', 'align-items': 'flex-end', padding: `${tokens.spaceSm}px ${tokens.spaceMd}px 0`, 'border-bottom': `1px solid ${tokens.borderMenu}`, 'flex-shrink': 0 }}>
+            <div role="tablist" data-testid="agents-tabs" style={{ 'overflow-x': 'auto', display: 'flex', 'align-items': 'flex-end', padding: `${tokens.spaceSm}px ${tokens.spaceMd}px 0`, 'border-bottom': `1px solid ${tokens.borderMenu}`, 'flex-shrink': 0 }}>
               <Tab role="tab" active={managerTab() === 'new'} aria-selected={managerTab() === 'new'} data-testid="agents-tab-new" onClick={() => setManagerTab('new')}>New session</Tab>
               <Tab role="tab" active={managerTab() === 'scheduled'} aria-selected={managerTab() === 'scheduled'} onClick={() => setManagerTab('scheduled')}>Scheduled {roster().schedules?.some(t=>t.unread) ? '●' : ''}</Tab>
               <Tab role="tab" active={managerTab() === 'setup'} aria-selected={managerTab() === 'setup'} data-testid="agents-tab-setup" onClick={() => setManagerTab('setup')}>Setup</Tab>
@@ -1337,10 +1353,6 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     {savePicker}
     <div style={{ height: '100%', display: 'flex', 'flex-direction': 'column' }}>
       {menubar}
-      <Show when={row()?.session_id}>
-        {sid => <ScheduleStrip edit={editSchedule} act={scheduleAction} task={roster().schedules?.find(t => t.session_id === sid()) ??
-          { id: '', session_id: sid(), name: row()?.title ?? '', prompt: '', every: '15m', mode: 'continue', next: 0 }} />}
-      </Show>
       <div
         data-testid="ai-body"
         style={{
@@ -1392,6 +1404,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               questions={questions}
               onQuestionAnswer={answerQuestion}
               status={status}
+              statusExtra={<Show when={schedule()}>{task => <ScheduleStatus edit={editSchedule} task={task()} />}</Show>}
               onSend={(text, blocks) => sendAgentd({ kind: 'agent_prompt', key: sessionKey(), text, blocks })}
               onRemoveRoot={(path) => sendAgentd({ kind: 'agent_remove_root', key: sessionKey(), path })}
               insertDraft={draftIn}
@@ -1423,6 +1436,10 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       when={!protocolError()}
       fallback={<div data-testid="ai-protocol-error" style={{ padding: `${tokens.spaceXl}px`, color: tokens.fgDanger, font: tokens.type.textMd }}>{protocolError()}</div>}
     >
+      <Show when={removing()} keyed>{task =>
+        <RemoveSchedule task={task} cancel={() => setRemoving(undefined)}
+          remove={() => { setRemoving(undefined); scheduleAction('remove', task); }} />
+      }</Show>
       <Show when={editing()} keyed>
         {task => <ScheduleEditor task={task} act={scheduleAction} error={scheduleError()}
           close={() => { setEditing(undefined); setScheduleError(''); }} />}

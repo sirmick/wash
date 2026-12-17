@@ -11,6 +11,7 @@
 // agentd's queue, but a change to a file is the one thing a person must
 // be able to read WITHOUT leaving the conversation to go and find it.
 
+import { StatusBar } from './status-bar';
 import { QuestionPanel, type QuestionPanelProps } from './question-panel';
 import type * as agentproto from './agent-protocol.gen';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js';
@@ -122,6 +123,7 @@ export interface AgentSessionProps {
   /** Answer or decline a question set. */
   onQuestionAnswer?: QuestionPanelProps['onAnswer'];
   status?: () => AgentStatus;
+  statusExtra?: JSX.Element;
   /** Send a prompt, with whatever the composer had attached to it.
    *  Absent while the session is not ready. */
   onSend?: (text: string, blocks?: PromptBlock[]) => void;
@@ -1812,26 +1814,10 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
 
       </Show>
 
-      <div
-        data-testid="agent-status-bar"
-        style={{
-          flex: 'none',
-          height: '22px',
-          'min-width': 0,
-          'white-space': 'nowrap',
-          'overflow-x': 'auto',
-          'scrollbar-width': 'none',
-          display: 'flex',
-          'align-items': 'center',
-          gap: `${tokens.spaceMd}px`,
-          padding: `0 ${tokens.spaceMd}px`,
-          background: tokens.bgMenu,
-          'border-top': `1px solid ${tokens.borderMenu}`,
-          font: tokens.type.monoSm,
-          color: tokens.fgMuted,
-          'font-variant-numeric': 'tabular-nums',
-        }}
-      >
+      <StatusBar data-testid="agent-status-bar" style={{
+        'min-width': 0, 'overflow-x': 'auto', 'scrollbar-width': 'none',
+        gap: `${tokens.spaceMd}px`, 'font-variant-numeric': 'tabular-nums',
+      }}>
         {/* The spinner IS the working state here — motion says "in a
             turn" better than a colour does at this size — but it now
             carries the vocabulary's blue rather than being the one
@@ -1863,6 +1849,7 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
             {st().queued}
           </span>
         </Show>
+        {props.statusExtra}
         <Show when={st().agent}>
           <span title={`Provider: ${st().agent}`}>{st().agent}</span>
         </Show>
@@ -2031,7 +2018,7 @@ export const AgentSession: Component<AgentSessionProps> = (props) => {
             {st().dirty ? ' *' : ''}
           </span>
         </Show>
-      </div>
+      </StatusBar>
     </div>
     </PathLinksProvider>
   );

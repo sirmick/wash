@@ -12,7 +12,12 @@ test('scheduled reports survive closing the controller and remain interactive', 
   await page.goto(router.url);
   await expect(page.locator('wash-app-session')).toBeVisible();
   const win = await startAgentSession(page);
-  await win.getByRole('button', { name: 'Schedule', exact: true }).click();
+  const scheduleMenu = async () => {
+    await win.getByTestId('ai-menubar-file').click();
+    await page.getByTestId('ai-menu-schedule').click();
+  };
+  await expect(win.getByTestId('schedule-status')).toHaveCount(0);
+  await scheduleMenu();
   await page.getByLabel('Name', { exact: true }).fill('Daily digest');
   await page.getByLabel('Task', { exact: true }).fill('Summarize build status');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -22,7 +27,8 @@ test('scheduled reports survive closing the controller and remain interactive', 
 
   const manager = page.locator('wash-app-agents');
   await manager.getByRole('tab', { name: /Scheduled/ }).click();
-  await manager.getByText('Run now').click();
+  await manager.getByLabel('Actions for Daily digest').click();
+  await page.getByText('Run now', { exact: true }).click();
   await expect(manager.getByText(/Completed ·/)).toBeVisible();
   await manager.getByText(/● Daily digest/).click();
   await expect(win.getByText(/Scheduled run · Daily digest/)).toBeVisible();
@@ -33,15 +39,18 @@ test('scheduled reports survive closing the controller and remain interactive', 
   await win.getByText('Every 15m').click();
   await page.getByLabel('Between runs').selectOption('fresh');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await win.getByText('Run now').click();
+  await scheduleMenu();
+  await page.getByText('Run now', { exact: true }).click();
   await expect(win.getByText('Any failures?')).toHaveCount(0);
   await expect(win.getByText(/Scheduled run · Daily digest/)).toBeVisible();
   await expect(win.getByText('Summarize build status')).toBeVisible();
-  await win.getByText('Pause', { exact: true }).click();
+  await scheduleMenu();
+  await page.getByText('Pause', { exact: true }).click();
   await expect(win.getByText('Paused', { exact: true })).toBeVisible();
   await win.getByText('Every 15m').click();
-  await page.getByText('Remove schedule').click();
-  await expect(win.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
+  await page.getByText('Remove schedule…').click();
+  await page.getByText('Remove schedule', { exact: true }).click();
+  await expect(win.getByTestId('schedule-status')).toHaveCount(0);
 });
 
 test('internal MCP schedules this conversation without a workspace', async ({ page, router }) => {
