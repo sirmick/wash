@@ -61,6 +61,7 @@ type state struct {
 	Connections []publicConnection `json:"connections"`
 }
 type saveReq struct {
+	Select  bool    `json:"select,omitempty"`
 	ID      string  `json:"connection_id"`
 	BaseURL string  `json:"base_url,omitempty"`
 	Model   string  `json:"model,omitempty"`
@@ -334,11 +335,15 @@ func (s *server) save(id string, req saveReq, from wire.Sender) error {
 		return nil
 	}
 	s.mu.Lock()
+	// Publish the new connection and default together, only after the file
+	// is durable. A failed save must not reroute the next background job.
+	next := s.cfg
+	next.Connections = append([]connection(nil), next.Connections...)
 	found := false
-	for i := range s.cfg.Connections {
-		if s.cfg.Connections[i].ID == req.ID {
+	for i := range next.Connections {
+		if next.Connections[i].ID == req.ID {
 			found = true
-			c := &s.cfg.Connections[i]
+			c := &next.Connections[i]
 			c.BaseURL = strings.TrimSpace(req.BaseURL)
 			c.Model = strings.TrimSpace(req.Model)
 			if req.APIKey != nil {
@@ -351,7 +356,13 @@ func (s *server) save(id string, req saveReq, from wire.Sender) error {
 		s.emit(from, "config.error", id, map[string]any{"msg": "unknown connection"}, false)
 		return nil
 	}
-	err := saveConfig(s.cfg)
+	if req.Select {
+		next.Default = req.ID
+	}
+	err := saveConfig(next)
+	if err == nil {
+		s.cfg = next
+	}
 	s.mu.Unlock()
 	if err != nil {
 		s.emit(from, "config.error", id, map[string]any{"msg": err.Error()}, false)
@@ -378,8 +389,12 @@ func (s *server) selectDefault(id string, req selectReq, from wire.Sender) error
 			return nil
 		}
 	}
-	s.cfg.Default = req.ID
-	err := saveConfig(s.cfg)
+	next := s.cfg
+	next.Default = req.ID
+	err := saveConfig(next)
+	if err == nil {
+		s.cfg = next
+	}
 	s.mu.Unlock()
 	if err != nil {
 		s.emit(from, "config.error", id, map[string]any{"msg": err.Error()}, false)

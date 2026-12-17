@@ -1,5 +1,18 @@
 import { createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js';
-import { Button, Input, Row, Section, SmallBtn, tokens, type SettingsPanelProps, type agentproto } from '@wash/ui';
+import {
+  Button,
+  ServiceBadge,
+  Input,
+  Row,
+  Select,
+  PaneTabs,
+  Checkbox,
+  Section,
+  SmallBtn,
+  tokens,
+  type SettingsPanelProps,
+  type agentproto,
+} from '@wash/ui';
 
 const agentd = 'com.wash.agentd';
 const commander = 'com.wash.commander';
@@ -32,15 +45,6 @@ type Status = {
     last_error?: string;
     last_tick_at?: number;
   };
-};
-const style = {
-  background: tokens.bgInset,
-  color: tokens.fg,
-  border: `1px solid ${tokens.borderMenu}`,
-  'border-radius': tokens.radiusSm,
-  padding: '5px 8px',
-  font: tokens.type.textMd,
-  'max-width': '100%',
 };
 const hint = { color: tokens.fgMuted, font: tokens.type.textSm, 'line-height': 1.5 };
 const sources = [
@@ -109,10 +113,7 @@ export const Intelligence: Component<SettingsPanelProps & { legacy: () => import
     });
   });
   const toggle = (text: string, value: boolean, fn: (on: boolean) => void) => (
-    <label data-wash-hit style={{ display: 'flex', gap: '8px', 'align-items': 'center', cursor: 'pointer' }}>
-      <input type="checkbox" checked={value} onChange={(e) => fn(e.currentTarget.checked)} />
-      {text}
-    </label>
+    <Checkbox checked={value} label={text} onChange={fn} />
   );
   const picker = (isBrief: boolean) => {
     const id = isBrief ? background : interactive,
@@ -123,27 +124,36 @@ export const Intelligence: Component<SettingsPanelProps & { legacy: () => import
     return (
       <Section title={isBrief ? 'Background briefs' : 'Interactive agents'}>
         <Row label="Catalog">
-          <select
+          <Select
             aria-label={isBrief ? 'Background catalog' : 'Interactive catalog'}
-            style={style}
             value={id()}
-            onChange={(e) => {
+            options={[
+              ['', isBrief ? 'Use one-shot provider below' : 'Most recently used'],
+              ...catalogs().map((c): [string, string, boolean] => [
+                c.id,
+                c.name + (!c.available && c.note ? ' · ' + c.note : ''),
+                !c.available,
+              ]),
+            ]}
+            onChange={(value) => {
               setSaved('');
-              setID(e.currentTarget.value);
+              setID(value);
               setChoice('');
             }}
-          >
-            <option value="">{isBrief ? 'Use one-shot provider below' : 'Most recently used'}</option>
-            <For each={catalogs()}>
-              {(c) => (
-                <option value={c.id} disabled={!c.available} selected={c.id === id()}>
-                  {c.name}
-                  {!c.available ? ' · ' + c.note : ''}
-                </option>
-              )}
-            </For>
-          </select>
+          />
         </Row>
+        <Show when={catalog()}>
+          {(c) => (
+            <Row label="Adapter">
+              <span>
+                <ServiceBadge
+                  tone={c().available ? 'on' : 'off'}
+                  label={c().available ? 'Available' : c().note || 'Unavailable'}
+                />
+              </span>
+            </Row>
+          )}
+        </Show>
         <Show when={id()}>
           <Row label="Model">
             <Show
@@ -152,27 +162,32 @@ export const Intelligence: Component<SettingsPanelProps & { legacy: () => import
                 <Input
                   value={choice()}
                   placeholder="Adapter default"
-                  onInput={(e) => setChoice((e.currentTarget as HTMLInputElement).value)}
+                  onInput={(e) => {
+                    setSaved('');
+                    setChoice(e.currentTarget.value);
+                  }}
                 />
               }
             >
-              <select style={style} value={choice()} onChange={(e) => setChoice(e.currentTarget.value)}>
-                <option value="">Catalog default</option>
-                <For each={catalog()?.slots}>
-                  {(s) => (
-                    <option value={s.slot} selected={choice() === s.slot}>
-                      {s.slot} · {s.model}
-                    </option>
-                  )}
-                </For>
-              </select>
+              <Select
+                value={choice()}
+                aria-label={isBrief ? 'Background model' : 'Interactive model'}
+                options={[
+                  ['', 'Catalog default'],
+                  ...(catalog()?.slots ?? []).map((s): [string, string] => [s.slot, s.slot + ' · ' + s.model]),
+                ]}
+                onChange={(v) => {
+                  setSaved('');
+                  setChoice(v);
+                }}
+              />
             </Show>
           </Row>
         </Show>
-        <div style={hint}>
+        <div style={{ ...hint, margin: '6px 0' }}>
           {isBrief
-            ? 'Each ACP request starts a fresh adapter in a temporary folder. Wash offers no tools or approvals. Use only trusted adapters, which may have their own tools and remote services.'
-            : 'Uses the same default as Agents → Setup. Existing sessions and their permissions stay unchanged.'}
+            ? 'Fresh sessions use no Wash tools. Trusted adapters can still use their own tools and remote services.'
+            : 'Shared with Agents → Setup. Applies to new sessions.'}
         </div>
         <Button
           disabled={isBrief ? !settings() : !catalogs().length}
@@ -200,37 +215,17 @@ export const Intelligence: Component<SettingsPanelProps & { legacy: () => import
   ) => {
     const value = () => settings()?.[key] ?? 0;
     return (
-      <select style={style} value={value()} onChange={(e) => patch({ [key]: Number(e.currentTarget.value) })}>
-        <For each={[...new Set([...values, value()])].sort((a, b) => a - b)}>
-          {(n) => (
-            <option value={n} selected={n === value()}>
-              {n} {unit}
-            </option>
-          )}
-        </For>
-      </select>
+      <Select
+        value={String(value())}
+        aria-label={key}
+        options={[...new Set([...values, value()])].sort((a, b) => a - b).map((n) => [String(n), n + ' ' + unit])}
+        onChange={(v) => patch({ [key]: Number(v) })}
+      />
     );
   };
   return (
-    <div style={{ display: 'grid', gap: '16px', 'min-width': 0 }}>
-      <div style={{ display: 'flex', gap: '4px', 'flex-wrap': 'wrap' }}>
-        <For each={pages}>
-          {(p) => (
-            <button
-              data-wash-hit
-              style={{
-                ...style,
-                cursor: 'pointer',
-                background: p === page() ? tokens.bgRowSelected : tokens.bgInset,
-              }}
-              aria-pressed={p === page()}
-              onClick={() => setPage(p)}
-            >
-              {p}
-            </button>
-          )}
-        </For>
-      </div>
+    <div style={{ display: 'grid', gap: '16px', 'grid-template-columns': 'minmax(0,1fr)', 'min-width': 0 }}>
+      <PaneTabs pages={pages} label="Intelligence" current={page()} select={setPage} />
       <Show when={saved() && !notice() && page() === 'Providers'}>
         <small role="status" style={{ color: tokens.fgMuted }}>
           {saved()}

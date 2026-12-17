@@ -39,7 +39,8 @@ test('Commander sees each Files directory before navigation and never the select
   await expect(files.last().getByTestId('fm-entry-private.txt')).toBeVisible();
   await launch('com.wash.session-summary');
   const app = page.locator('wash-app-session-summary');
-  await app.getByRole('button', { name: 'Inspect inputs' }).click();
+  await app.getByTestId('commander-menu-file').click();
+  await page.getByTestId('commander-inspect').click();
   const preview = app.getByTestId('commander-preview');
   await expect(preview).toContainText(empty);
   const inputs = JSON.parse(await preview.innerText()) as Array<{ content: string }>;

@@ -1,5 +1,21 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component, type JSX } from 'solid-js';
-import { Button, Input, tokens, createAppBus, type WashAppProps } from '@wash/ui';
+import {
+  Button,
+  Input,
+  Checkbox,
+  Chip,
+  Menu,
+  MenuBar,
+  MenuItem,
+  MenuSeparator,
+  PaneTabs,
+  StatusBar,
+  TextDialog,
+  ConfirmDialog,
+  tokens,
+  createAppBus,
+  type WashAppProps,
+} from '@wash/ui';
 
 interface Member {
   group?: string;
@@ -78,8 +94,26 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
   const [editing, setEditing] = createSignal('');
   const [pin, setPin] = createSignal('');
   const [group, setGroup] = createSignal('');
-  const [rename, setRename] = createSignal('');
-  const [name, setName] = createSignal('');
+  const [rename, setRename] = createSignal<{ id: string; name: string }>();
+  const [remove, setRemove] = createSignal<{ id: string; name: string }>();
+  const [context, setContext] = createSignal<{ id: string; x: number; y: number }>();
+  const [chosen, setChosen] = createSignal('');
+  const view = (p: string) => {
+    setPreview('');
+    setEditing('');
+    setPage(p);
+  };
+  const inspect = () => {
+    view('Summary');
+    setPreview('Reading abbreviated inputs…');
+    bus.send({ kind: 'commander.inspect' });
+  };
+  const refresh = () => {
+    view('Summary');
+    setError('');
+    bus.send({ kind: 'commander.refresh' });
+  };
+
   const origin = props.origin || 'local';
   const id = (w: WashWindowInfo) => w.instanceID.split('␟').at(-1)!;
   const windows = createMemo(() => wins().filter((w) => w.origin === origin && w.instanceID !== props.instance));
@@ -196,20 +230,81 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
     <For each={list} fallback={<span style={subtle}>No open windows.</span>}>
       {(w) => (
         <div style={{ ...column, 'border-bottom': `1px solid ${tokens.borderMenu}`, padding: '6px 0' }}>
-          <div style={row}>
-            <span style={{ flex: 1, 'overflow-wrap': 'anywhere' }}>
-              <b>{stamp(w)}</b>
-              {w.attention ? ' · Needs attention' : ''}
-              <div style={subtle}>
+          <div
+            style={{ ...row, 'flex-wrap': 'nowrap', gap: '4px' }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setChosen(id(w));
+              setContext({ id: id(w), x: e.clientX, y: e.clientY });
+            }}
+          >
+            <button
+              type="button"
+              data-wash-hit="subtle"
+              title="Double-click to show · Right-click for actions"
+              style={{
+                flex: 1,
+                'min-width': 0,
+                'text-align': 'left',
+                background: chosen() === id(w) ? tokens.bgRowSelected : 'transparent',
+                color: tokens.fg,
+                border: 'none',
+                padding: '4px',
+                font: 'inherit',
+                'overflow-wrap': 'anywhere',
+              }}
+              onClick={() => setChosen(id(w))}
+              onDblClick={() => focus(w)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  focus(w);
+                } else if (e.key === 'F2') {
+                  e.preventDefault();
+                  edit(w);
+                }
+              }}
+            >
+              <b>{stamp(w)}</b>{' '}
+              <Show when={w.attention}>
+                <Chip tone="warning">Needs attention</Chip>
+              </Show>
+              <span style={{ ...subtle, display: 'block' }}>
                 {w.appID.replace('com.wash.', '')} · {w.title} {member(w).pin ? ' · Pinned' : ''}
-              </div>
-            </span>
-            <Button variant="ghost" onClick={() => focus(w)}>
-              Show
+              </span>
+            </button>
+            <Button
+              variant="icon"
+              aria-haspopup="menu"
+              aria-label={'Actions for ' + stamp(w)}
+              title="Window actions"
+              data-testid={`commander-actions-${id(w)}`}
+              onClick={(e) => {
+                const b = e.currentTarget.getBoundingClientRect();
+                setContext({ id: id(w), x: b.left, y: b.bottom });
+              }}
+            >
+              •••
             </Button>
-            <Button data-testid={`commander-edit-${id(w)}`} onClick={() => edit(w)}>
-              Edit
-            </Button>
+            <Show when={context()?.id === id(w)}>
+              <Menu x={context()!.x} y={context()!.y} onDismiss={() => setContext(undefined)}>
+                <MenuItem
+                  label="Show window"
+                  onClick={() => {
+                    setContext(undefined);
+                    focus(w);
+                  }}
+                />
+                <MenuItem
+                  label="Edit title and project…"
+                  data-testid={`commander-edit-${id(w)}`}
+                  onClick={() => {
+                    setContext(undefined);
+                    edit(w);
+                  }}
+                />
+              </Menu>
+            </Show>
           </div>
           <Show when={editing() === id(w)}>
             <div style={box}>
@@ -245,6 +340,7 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
               </span>
               <div style={row}>
                 <Button
+                  variant="primary"
                   data-testid="commander-save"
                   onClick={() => {
                     const old = project(member(w).project ?? '')?.name ?? '';
@@ -273,7 +369,7 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
       style={{
         ...column,
         height: '100%',
-        gap: 0,
+        gap: '0px',
         color: tokens.fg,
         background: tokens.bgWindow,
         font: tokens.type.textMd,
@@ -292,25 +388,75 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
       >
         {(r) => (
           <>
-            <div style={{ ...row, padding: '8px 12px', background: tokens.bgMenu }}>
-              <For each={tabs}>
-                {(t) => (
-                  <Button
-                    onClick={() => {
-                      setPreview('');
-                      setPage(t);
-                    }}
-                    variant={page() === t ? 'primary' : 'ghost'}
-                  >
-                    {t}
-                  </Button>
-                )}
-              </For>
-              <div style={{ flex: 1 }} />
-              <Button variant="ghost" onClick={() => window.wash.focusOrLaunch(origin, 'com.wash.settings')}>
-                Settings
-              </Button>
-            </div>
+            <MenuBar
+              testidPrefix="commander-menu"
+              menus={[
+                {
+                  id: 'file',
+                  label: 'File',
+                  render: (at, close) => (
+                    <Menu {...at} onDismiss={close}>
+                      <MenuItem
+                        label="Refresh briefs"
+                        disabled={r().stats.busy}
+                        data-testid="commander-refresh"
+                        onClick={() => {
+                          close();
+                          refresh();
+                        }}
+                      />
+                      <MenuItem
+                        label="Inspect inputs…"
+                        data-testid="commander-inspect"
+                        onClick={() => {
+                          close();
+                          inspect();
+                        }}
+                      />
+                      <MenuSeparator />
+                      <MenuItem
+                        label="Settings…"
+                        onClick={() => {
+                          close();
+                          window.wash.focusOrLaunch(origin, 'com.wash.settings');
+                        }}
+                      />
+                    </Menu>
+                  ),
+                },
+              ]}
+            />
+            <PaneTabs label="Commander" pages={tabs} current={page()} select={view} />
+            <Show when={rename()} keyed>
+              {(item) => (
+                <TextDialog
+                  label="Project name"
+                  value={item.name}
+                  maxLength={60}
+                  cancel={() => setRename(undefined)}
+                  submit={(name) => {
+                    change({ project_id: item.id, name });
+                    setRename(undefined);
+                  }}
+                />
+              )}
+            </Show>
+            <Show when={remove()} keyed>
+              {(item) => (
+                <ConfirmDialog
+                  title="Remove empty project?"
+                  confirmLabel="Remove"
+                  danger
+                  onCancel={() => setRemove(undefined)}
+                  onConfirm={() => {
+                    change({ project_id: item.id, remove: true });
+                    setRemove(undefined);
+                  }}
+                >
+                  Remove “{item.name}” from Commander?
+                </ConfirmDialog>
+              )}
+            </Show>
             <div style={{ flex: 1, overflow: 'auto', padding: '14px 18px', 'user-select': 'text' }}>
               <Show when={error()}>
                 <p role="alert" style={{ color: tokens.fgDanger }}>
@@ -319,36 +465,19 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
               </Show>
               <Show when={page() === 'Summary'}>
                 <div style={column}>
-                  <div style={spread}>
-                    <b>Desktop summary</b>
-                    <div style={row}>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          setPreview('Reading abbreviated inputs…');
-                          bus.send({ kind: 'commander.inspect' });
-                        }}
-                      >
-                        Inspect inputs
-                      </Button>
-                      <Button
-                        variant="primary"
-                        data-testid="commander-refresh"
-                        disabled={r().stats.busy}
-                        onClick={() => {
-                          setPreview('');
-                          setError('');
-                          bus.send({ kind: 'commander.refresh' });
-                        }}
-                      >
-                        {r().stats.busy ? 'Updating…' : 'Refresh briefs'}
-                      </Button>
+                  <Show
+                    when={
+                      r().stats.last_error ||
+                      r().stats.reason?.startsWith('hosted provider') ||
+                      r().stats.reason?.startsWith('provider unavailable')
+                    }
+                  >
+                    <div role="alert" style={{ color: tokens.fgWarning }}>
+                      {r().stats.reason?.startsWith('hosted provider')
+                        ? 'Remote processing is off. Check Settings → Intelligence → Privacy & data.'
+                        : r().stats.last_error || r().stats.reason}
                     </div>
-                  </div>
-                  <span style={subtle}>
-                    Refresh sends abbreviated observations of eligible windows on this host to the selected
-                    provider. Raw activity is listed separately.
-                  </span>
+                  </Show>
                   <Show when={preview()}>
                     <div style={box}>
                       <div style={spread}>
@@ -371,7 +500,7 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
                       </pre>
                     </div>
                   </Show>
-                  <div style={{ ...box, padding: 0, gap: 0 }}>
+                  <div style={{ ...column, gap: '0px', border: `1px solid ${tokens.borderMenu}` }}>
                     <div style={{ ...cell, ...subtle }}>
                       <span>Project</span>
                       <span>Windows</span>
@@ -391,7 +520,7 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
                           }}
                           onClick={() => {
                             setSelected(g.key);
-                            setRename('');
+                            setRename(undefined);
                           }}
                         >
                           <b>
@@ -410,8 +539,8 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
                         <div style={spread}>
                           <b>{g().name}</b>
                           <Show when={g().key && !g().list.length}>
-                            <Button variant="ghost" onClick={() => change({ project_id: g().key, remove: true })}>
-                              Remove empty project
+                            <Button variant="ghost" onClick={() => setRemove({ id: g().key, name: g().name })}>
+                              Remove empty project…
                             </Button>
                           </Show>
                           <Show when={project(g().key)}>
@@ -419,49 +548,27 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
                               <Button
                                 variant="ghost"
                                 onClick={() => {
-                                  setName(g().name);
-                                  setRename(g().key);
+                                  setRename({ id: g().key, name: g().name });
                                 }}
                               >
-                                Rename
+                                Rename…
                               </Button>
-                              <label>
-                                <input
-                                  type="checkbox"
-                                  checked={!project(g().key)?.excluded}
-                                  onChange={(e) =>
-                                    change({ project_id: g().key, excluded: !e.currentTarget.checked })
-                                  }
-                                />{' '}
-                                Include in briefs
-                              </label>
+                              <Checkbox
+                                label="Include in briefs"
+                                checked={!project(g().key)?.excluded}
+                                onChange={(v) => change({ project_id: g().key, excluded: !v })}
+                              />
                             </div>
                           </Show>
                         </div>
-                        <Show when={rename() && rename() === g().key}>
-                          <div style={row}>
-                            <Input
-                              value={name()}
-                              onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)}
-                            />
-                            <Button
-                              onClick={() => {
-                                change({ project_id: rename(), name: name() });
-                                setRename('');
-                              }}
-                            >
-                              Save
-                            </Button>
-                          </div>
-                        </Show>
-                        <div style={box}>
+                        <div style={column}>
                           <b>Generated briefs</b>
                           <For
                             each={g().list.filter((w) => member(w).brief)}
                             fallback={
                               <span style={subtle}>
-                                No brief yet. Assign windows manually under Window titles or refresh after
-                                configuring Intelligence.
+                                Use File → Inspect inputs before sending window excerpts with File → Refresh
+                                briefs.
                               </span>
                             }
                           >
@@ -498,22 +605,17 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
               </Show>
               <Show when={page() === 'Activity'}>{activity(events())}</Show>
               <Show when={page() === 'Window titles'}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={!r().settings.original_titles}
-                    onChange={(e) =>
-                      bus.send({ kind: 'commander.titles', original_titles: !e.currentTarget.checked })
-                    }
-                  />{' '}
-                  Contextual taskbar titles
-                </label>
+                <Checkbox
+                  label="Contextual taskbar titles"
+                  checked={!r().settings.original_titles}
+                  onChange={(v) => bus.send({ kind: 'commander.titles', original_titles: !v })}
+                />
                 <p style={subtle}>Pinned names take precedence. Application captions stay unchanged.</p>
                 {titles(windows())}
               </Show>
             </div>
-            <div style={{ ...spread, ...subtle, background: tokens.bgMenu, padding: '7px 12px' }}>
-              <span>
+            <StatusBar style={{ 'justify-content': 'space-between', gap: '12px' }}>
+              <span style={{ overflow: 'hidden', 'text-overflow': 'ellipsis' }}>
                 {r().settings.automatic ? 'Automatic' : 'Manual'} ·{' '}
                 {r().settings.catalog || r().stats.provider || 'One-shot provider'} ·{' '}
                 {r().stats.busy ? 'Checking…' : r().stats.last_error || r().stats.reason || 'Ready'}
@@ -521,7 +623,7 @@ export const Commander: Component<WashAppProps & { legacy: () => JSX.Element }> 
               <span>
                 {r().stats.used} / {r().settings.budget_per_hour} requests this hour
               </span>
-            </div>
+            </StatusBar>
           </>
         )}
       </Show>

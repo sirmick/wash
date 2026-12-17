@@ -17,11 +17,12 @@ test('Places companions join the Agent project immediately without inference', a
   const winID = Number(await agent.getAttribute('data-wash-window'));
   const commander = page.locator('wash-app-session-summary');
   await router.controlRequest({ t: 'launch', app_id: 'com.wash.session-summary' });
-  await commander.getByRole('button', { name: 'Window titles' }).click();
-  await commander.getByTestId('commander-edit-' + agentID).click();
+  await commander.getByRole('tab', { name: 'Window titles' }).click();
+  await commander.getByTestId('commander-actions-' + agentID).click();
+  await page.getByTestId('commander-edit-' + agentID).click();
   await commander.getByTestId('commander-group').fill('Device bring-up');
   await commander.getByTestId('commander-save').click();
-  await commander.getByRole('button', { name: 'Summary', exact: true }).click();
+  await commander.getByRole('tab', { name: 'Summary', exact: true }).click();
   const project = commander.getByRole('button', { name: /Device bring-up/ });
   await expect(project).toContainText('1');
 

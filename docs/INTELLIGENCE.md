@@ -4,7 +4,7 @@
 
 1. Launch **Commander** from Apps. Its Summary, Activity and Window titles
    tabs work in a normal floating window. An empty report needs no provider.
-2. Under **Window titles**, edit a window. Enter an existing project name
+2. Under **Window titles**, right-click a window or use its ellipsis and choose **Edit title and project…**. Enter an existing project name
    to join it or type a new one. A pinned label wins over future inference.
    Clearing the title returns to automatic naming. A local taskbar button
    also has **Rename taskbar entry** in its context menu.
@@ -14,8 +14,8 @@
    defaults to Off. Agents → Setup continues to own catalogs, keys and
    advanced launch options. Both apps use the same interactive launch default.
 4. Review **Privacy & data** before sending anything. On a fresh install,
-   remote processing and automatic work are both off. **Inspect inputs**
-   shows the first batch locally. **Refresh briefs** reads current eligible
+   remote processing and automatic work are both off. **File → Inspect inputs…**
+   shows the first batch locally. **File → Refresh briefs** reads current eligible
    windows again, including later batches, even in manual mode. Both use
    the same source filters. An individual project can be excluded.
 5. Enable automatic briefs under **Commander** if desired. Check the

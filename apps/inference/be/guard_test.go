@@ -1,6 +1,8 @@
 package inferenceapp
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -122,5 +124,24 @@ func TestPromptCarriesTheServiceGuardAndFencesTheSource(t *testing.T) {
 	}
 	if strings.Index(p, "caller says hi") > strings.Index(p, "BEGIN SOURCE") {
 		t.Fatal("caller instructions must precede the source fence")
+	}
+}
+
+func TestFailedSaveKeepsActiveProviderAndModel(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", root)
+	if err := os.WriteFile(filepath.Join(root, "wash"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, sent := testServer(t)
+	s.cfg.Connections = append(s.cfg.Connections, connection{ID: "other", Model: "before"})
+	from := wire.Sender{AppID: settingsAppID}
+	_ = s.save("save", saveReq{ID: "other", Model: "after", Select: true}, from)
+	_ = s.selectDefault("off", selectReq{}, from)
+	if len(*sent) != 2 || (*sent)[0].kind != "config.error" || (*sent)[1].kind != "config.error" {
+		t.Fatal("missing failure notifications")
+	}
+	if s.cfg.Default != "p" || s.cfg.Connections[1].Model != "before" {
+		t.Fatal("failed save changed the active provider or model")
 	}
 }
