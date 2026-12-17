@@ -1471,7 +1471,7 @@ createEffect(() => {
     viewport: viewportFor(w),
   }));
   const labels = taskTitles(current, titleStates(), (id) => fileLabel(savedStateFor(id)));
-  windowsSub.set(current.map(({ isRoot: _root, ...w }, i) => ({ ...w, taskTitle: labels[i] })));
+  windowsSub.set(current.map((w, i) => ({ ...w, taskTitle: labels[i] })));
   // screenSub also updates here because window list rendering for
   // the pager depends on cell dimensions; cheaper than its own effect.
   if (screenSub.value.w !== s.w || screenSub.value.h !== s.h) {

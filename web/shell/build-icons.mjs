@@ -6,6 +6,7 @@
 // To add an icon: append its lucide name to ICONS below. To rebuild
 // without rebuilding the shell, just `node build-icons.mjs`.
 
+import { appIcon } from './app-icons.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,7 +82,8 @@ const symbols = ICONS.map((name) => {
   }
   // Strip the lucide HTML comment + collapse whitespace inside.
   const inner = m[2].replace(/<!--[\s\S]*?-->/g, '').trim();
-  return `<symbol id="${name}" viewBox="${m[1]}">${inner}</symbol>`;
+  return `<symbol id="${name}" viewBox="${m[1]}">${inner}</symbol>` +
+    `<symbol id="app-${name}" viewBox="${m[1]}">${appIcon(name, inner)}</symbol>`;
 });
 
 const sprite =
@@ -93,4 +95,4 @@ const sprite =
 const outPath = resolve(__dirname, 'dist', 'icons.svg');
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, sprite);
-console.log(`build-icons: wrote ${ICONS.length} symbols to ${outPath}`);
+console.log(`build-icons: wrote ${ICONS.length} symbol pairs to ${outPath}`);

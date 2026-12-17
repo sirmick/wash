@@ -488,11 +488,8 @@ export function FloatingWindow(props: WindowProps) {
       : `var(--wash-titlebar-inactive, ${tokens.bgMenu})`;
   };
 
-  // Icon color matches the source app's manifest accent. Apps that
-  // didn't declare one are hashed onto the pack's accent ring by their
-  // element tag — same resolver as the start menu so the launcher row and
-  // the titlebar icon agree, and both re-skin with the pack. Root windows
-  // keep a muted off-white so the accent doesn't clash with the red
+  // Outlines without dedicated color art inherit the pack's accent.
+  // Root windows keep a neutral outline alongside the red
   // privilege stripe (which already carries the identity signal).
   // A pack with a colored caption (Lisbon's cobalt) sets
   // --wash-titlebar-icon, since an accent hue can vanish into it.
@@ -606,7 +603,7 @@ export function FloatingWindow(props: WindowProps) {
             }}
             aria-hidden="true"
           >
-            <use href={washAssetUrl(`icons.svg#${props.win.icon}`)} />
+            <use href={washAssetUrl(`icons.svg#${props.win.isRoot ? '' : 'app-'}${props.win.icon}`)} />
           </svg>
         )}
         <span style={{ flex: 1, overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>

@@ -233,7 +233,7 @@ function rootEntryFor(src: CatalogApp): CatalogApp | null {
   };
 }
 
-// accentFor returns the brand color for a catalog row, resolved onto the
+// accentFor supplies the fallback outline color for a catalog row on the
 // pack's themeable accent palette so launcher icons re-skin with the pack:
 // a manifest `accent` (hue name or hex) snaps to the nearest accent token;
 // apps without one are hashed deterministically onto the ring by id.
@@ -2014,10 +2014,10 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
 
 // ---- sub-components ----
 
-// SpriteIcon renders a Lucide icon from the router-served sprite at
+// SpriteIcon selects app artwork or a theme-colored outline from
 // /icons.svg (built by web/shell/build-icons.mjs). The manifest icon
 // field is just the lucide name, e.g. "folder".
-const SpriteIcon: Component<{ name: string; size: number }> = (props) => (
+const SpriteIcon: Component<{ name: string; size: number; app?: boolean }> = (props) => (
   <svg
     width={props.size}
     height={props.size}
@@ -2028,7 +2028,7 @@ const SpriteIcon: Component<{ name: string; size: number }> = (props) => (
     stroke-linejoin="round"
     style={{ display: 'block' }}
   >
-    <use href={washAssetUrl(`icons.svg#${props.name}`)} />
+    <use href={washAssetUrl(`icons.svg#${props.app ? 'app-' : ''}${props.name}`)} />
   </svg>
 );
 
@@ -2554,7 +2554,7 @@ const WindowPill: Component<{
       }}
     >
       <Show when={props.win.icon}>
-        <SpriteIcon name={props.win.icon!} size={14} />
+        <SpriteIcon app={!props.win.isRoot} name={props.win.icon!} size={14} />
       </Show>
       <span style={{ overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>{props.win.taskTitle || props.win.title}</span>
       {/* Amber dot = this window said something urgent you haven't read.
@@ -2959,7 +2959,7 @@ const StartMenu: Component<{
                 icon={
                   app.icon ? (
                     <span style={{ color: accentFor(app), display: 'inline-flex' }}>
-                      <SpriteIcon name={app.icon} size={16} />
+                      <SpriteIcon app name={app.icon} size={16} />
                     </span>
                   ) : undefined
                 }
@@ -3004,7 +3004,7 @@ const StartMenu: Component<{
                   title={app() ? `Open ${label()} — its recent items are in the submenu` : undefined}
                   icon={
                     <span style={{ color: app() ? accentFor(app()!) : tokens.fgMuted, display: 'inline-flex' }}>
-                      <SpriteIcon name={app()?.icon ?? groupIcon(id)} size={16} />
+                      <SpriteIcon app name={app()?.icon ?? groupIcon(id)} size={16} />
                     </span>
                   }
                   // Both a launcher and a submenu trigger. "Files" was
@@ -3095,7 +3095,7 @@ const StartMenu: Component<{
               : `start-menu-${app.id}`;
             const iconNode = app.icon ? (
               <span style={{ color: root ? ROOT_ICON_COLOR : accentFor(app), display: 'inline-flex' }}>
-                <SpriteIcon name={app.icon} size={16} />
+                <SpriteIcon app={!root} name={app.icon} size={16} />
               </span>
             ) : undefined;
             return (
@@ -3402,7 +3402,7 @@ const PaletteRow: Component<{
         }}
       >
         <Show when={props.app.icon}>
-          <SpriteIcon name={props.app.icon!} size={18} />
+          <SpriteIcon app={!props.isRoot} name={props.app.icon!} size={18} />
         </Show>
       </span>
       <span style={{ flex: 1 }}>{props.app.name}</span>

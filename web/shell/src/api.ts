@@ -36,6 +36,7 @@ export interface PanelDesc {
 }
 
 export interface WindowInfo {
+  isRoot?: boolean;
   /** Origin (router) the window belongs to; LOCAL for the shell's own. */
   origin: Origin;
   windowID: number;

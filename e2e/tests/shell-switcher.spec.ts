@@ -56,6 +56,10 @@ test.describe('window switcher', () => {
   test('Ctrl+Alt+Tab shows the MRU overlay; releasing focuses the highlighted window', async ({ page, router }) => {
     await openTwo(page, router.url);
 
+    const filesIcon = page.locator('[data-testid="window-icon"][data-icon="folder"] use');
+    await expect(filesIcon).toHaveAttribute('href', /icons\.svg#app-folder$/);
+    await expect.poll(() => filesIcon.evaluate(el => (el as SVGUseElement).getBBox().width)).toBeGreaterThan(0);
+
     const from = router.logCursor();
     await page.keyboard.down('Control');
     await page.keyboard.down('Alt');
