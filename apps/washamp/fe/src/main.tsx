@@ -530,6 +530,9 @@ function WashampApp(props: WashAppProps) {
   onCleanup(() => {
     heal.dispose();
     audio?.dispose();
+    // Webamp's React portal removes its root from document.body on unmount.
+    // Undo the reparenting from renderWhenReady before that cleanup runs.
+    if (webampEl?.parentNode === container) document.body.appendChild(webampEl);
     webamp?.dispose();
   });
 

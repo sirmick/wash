@@ -184,8 +184,12 @@ test.describe('washamp chromeless window chrome', () => {
     // Restore, then Winamp close closes the wash window.
     await page.evaluate((id) => window.wash.restoreWindow(id), winID);
     await expect(page.getByRole('slider', { name: 'Volume Bar' })).toBeVisible();
+    const errors: Error[] = [];
+    page.on('pageerror', error => errors.push(error));
     await page.locator('#close').click();
     await expect(page.locator('wash-app-washamp')).toHaveCount(0);
+    await expect(page.locator('#webamp')).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 });
 
