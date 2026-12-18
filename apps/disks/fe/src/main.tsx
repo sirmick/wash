@@ -158,8 +158,8 @@ const Spark: Component<{ data: number[]; color: string }> = (props) => {
 
 const KV: Component<{ k: string; v: JSX.Element | string }> = (props) => (
   <div style={{ display: 'flex', gap: '10px', padding: '3px 0', 'font-size': tokens.fontSizeBase }}>
-    <span style={{ width: '110px', flex: '0 0 110px', opacity: 0.6 }}>{props.k}</span>
-    <span style={{ 'word-break': 'break-all', font: tokens.type.monoMd }}>{props.v}</span>
+    <span style={{ flex: '0 0 min(110px, 40%)', opacity: 0.6 }}>{props.k}</span>
+    <span style={{ 'overflow-wrap': 'anywhere', 'min-width': 0, font: tokens.type.monoMd }}>{props.v}</span>
   </div>
 );
 
@@ -406,7 +406,7 @@ const Detail: Component<{
 };
 
 const Title: Component<{ t: string }> = (props) => (
-  <div data-testid="disks-detail-title" style={{ font: tokens.type.titleSm, 'padding-bottom': '10px' }}>{props.t}</div>
+  <div data-testid="disks-detail-title" style={{ 'overflow-wrap': 'anywhere', font: tokens.type.titleSm, 'padding-bottom': '10px' }}>{props.t}</div>
 );
 
 const DiskDetail: Component<{
@@ -631,7 +631,7 @@ const rootStyle: JSX.CSSProperties = {
 };
 
 const listStyle: JSX.CSSProperties = {
-  width: '300px',
+  width: 'min(300px, 39%)',
   'flex-shrink': 0,
   height: '100%',
   overflow: 'auto',

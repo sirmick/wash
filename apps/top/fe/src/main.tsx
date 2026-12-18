@@ -15,7 +15,7 @@
 import { For, Index, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { Component, JSX } from 'solid-js';
-import { Button, ConfirmDialog, createAppBus, defineWashApp, fmtBytes, fmtRate, StatusBar as StatusStrip, tokens } from '@wash/ui';
+import { Button, SearchField, ConfirmDialog, createAppBus, defineWashApp, fmtBytes, fmtRate, StatusBar as StatusStrip, tokens } from '@wash/ui';
 import { filterSortProcs, type SortKey } from './procsort.ts';
 import {
   ChevronDown,
@@ -546,15 +546,17 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
           >
             {view() === 'tree' ? <ListTree size={14} /> : <ListIcon size={14} />}
           </IconBtn>
-          <input
+          <SearchField
+            aria-label="Filter processes"
+            wrapperStyle={{ width: '200px' }}
             type="text"
-            placeholder="filter…"
+            placeholder="Filter processes…"
             value={filter()}
             onInput={(e) => setFilter(e.currentTarget.value)}
             data-testid="top-filter"
-            style={filterStyle}
+            style={{ font: tokens.type.monoMd }}
           />
-          <select
+          <select data-wash-field
             value={intervalMS()}
             onInput={(e) => onChangeInterval(parseInt(e.currentTarget.value, 10))}
             style={selectStyle}
@@ -1298,6 +1300,7 @@ const bodyStyle: JSX.CSSProperties = {
 };
 
 const listScrollStyle: JSX.CSSProperties = {
+  'min-width': 0,
   overflow: 'auto',
   font: tokens.type.monoMd,
 };
@@ -1320,6 +1323,9 @@ const detailsDividerStyle: JSX.CSSProperties = {
 
 function rowStyle(header: boolean, selected: boolean): JSX.CSSProperties {
   return {
+    // Scroll the header and rows together instead of compressing each
+    // column according to its contents and losing the command entirely.
+    'min-width': '620px',
     display: 'flex',
     'align-items': 'center',
     gap: '6px',
@@ -1338,6 +1344,9 @@ function rowStyle(header: boolean, selected: boolean): JSX.CSSProperties {
 }
 
 const headerCellStyle: JSX.CSSProperties = {
+  'box-sizing': 'border-box',
+  'white-space': 'nowrap',
+  'flex-shrink': 0,
   display: 'inline-block',
   border: 'none',
   background: 'transparent',
@@ -1348,6 +1357,7 @@ const headerCellStyle: JSX.CSSProperties = {
 };
 
 const cellStyle: JSX.CSSProperties = {
+  'flex-shrink': 0,
   display: 'inline-block',
   overflow: 'hidden',
   'white-space': 'nowrap',
@@ -1362,17 +1372,6 @@ const cpuPctStyle: JSX.CSSProperties = {
   font: tokens.type.monoSm,
   'text-align': 'right',
   opacity: 0.85,
-};
-
-const filterStyle: JSX.CSSProperties = {
-  width: '200px',
-  background: tokens.bgWindow,
-  color: tokens.fg,
-  border: `1px solid ${tokens.borderMenu}`,
-  'border-radius': `${tokens.radiusSm}`,
-  padding: '2px 6px',
-  font: tokens.type.monoMd,
-  outline: 'none',
 };
 
 const selectStyle: JSX.CSSProperties = {

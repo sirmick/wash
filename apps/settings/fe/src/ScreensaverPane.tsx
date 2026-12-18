@@ -64,7 +64,7 @@ export const ScreensaverPane: Component<{
     <div style={{ display: 'flex', 'flex-direction': 'column', gap: '20px', padding: '4px 4px' }}>
       <Section title="Start">
         <Row label="After">
-          <div style={{ display: 'flex', gap: '12px', 'align-items': 'center' }}>
+          <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '6px 12px', 'align-items': 'center' }}>
             <Checkbox
               checked={props.value.enabled}
               onChange={(v) => set({ enabled: v })}
@@ -78,7 +78,7 @@ export const ScreensaverPane: Component<{
               disabled={!props.value.enabled}
               data-testid="screensaver-timeout"
             />
-            <span style={{ color: tokens.fgDim, font: tokens.type.textSm }}>of no input in this tab</span>
+            <span style={{ color: tokens.fgMuted, font: tokens.type.textSm }}>of no input in this tab</span>
           </div>
         </Row>
       </Section>
@@ -148,7 +148,7 @@ const OptionControl: Component<{ spec: SaverOption; value: unknown; onChange: (v
         value={Number(props.value)}
         onInput={(e) => props.onChange(Number(e.currentTarget.value))}
         data-testid={`screensaver-opt-${s.key}`}
-        style={{ width: '180px', 'accent-color': tokens.accentBlue }}
+        style={{ width: '180px', 'min-width': 0, 'accent-color': tokens.accentBlue }}
       />
       <span style={{ color: tokens.fgDim, font: tokens.type.monoSm, 'min-width': '3em' }}>{Number(props.value).toFixed(2)}</span>
     </div>

@@ -8,8 +8,10 @@
 
 import { For, createEffect, splitProps } from 'solid-js';
 import type { Component, JSX } from 'solid-js';
+import { Search } from 'lucide-solid';
 import { tokens } from './tokens';
-import { Button } from './button';
+import { Button, type ButtonProps } from './button';
+import { Chip } from './chip';
 
 const sectionTitleStyle: JSX.CSSProperties = {
   font: tokens.type.titleSm,
@@ -29,7 +31,12 @@ export const Section: Component<{ title: string; children: JSX.Element }> = (pro
 
 /** Row is a label + control grid line. */
 export const Row: Component<{ label: string; children: JSX.Element }> = (props) => (
-  <div style={{ display: 'grid', 'grid-template-columns': '140px 1fr', gap: '12px', 'align-items': 'center' }}>
+  <div style={{
+    display: 'grid',
+    'grid-template-columns': 'var(--wash-row-columns, min(140px, 40%) minmax(0, 1fr))',
+    gap: '4px 12px',
+    'align-items': 'center',
+  }}>
     <div style={{ opacity: 0.7, font: tokens.type.textMd }}>{props.label}</div>
     {props.children}
   </div>
@@ -41,12 +48,16 @@ export const Row: Component<{ label: string; children: JSX.Element }> = (props) 
  *  an icon beside its label. */
 export const SmallBtn: Component<{
   onClick: () => void;
+  variant?: ButtonProps['variant'];
+  disabled?: boolean;
   'data-testid'?: string;
   title?: string;
   children: JSX.Element;
 }> = (props) => (
   <Button
     size="sm"
+    variant={props.variant}
+    disabled={props.disabled}
     data-testid={props['data-testid']}
     title={props.title}
     onClick={props.onClick}
@@ -64,6 +75,7 @@ const selectStyle: JSX.CSSProperties = {
   padding: '4px 8px',
   font: tokens.type.textMd,
   cursor: 'pointer',
+  'min-width': 0,
 };
 
 /** Select is a styled <select> over [value, label] option pairs. A third
@@ -91,6 +103,7 @@ export const Select: Component<{
   });
   return (
     <select
+      data-wash-field
       ref={el}
       aria-label={props['aria-label']}
       data-testid={props['data-testid']}
@@ -110,7 +123,8 @@ const inputStyle: JSX.CSSProperties = {
   'border-radius': `${tokens.radiusSm}`,
   padding: '4px 8px',
   font: tokens.type.textMd,
-  outline: 'none',
+  'min-width': 0,
+  'box-sizing': 'border-box',
 };
 
 /**
@@ -121,7 +135,28 @@ const inputStyle: JSX.CSSProperties = {
  */
 export const Input: Component<JSX.InputHTMLAttributes<HTMLInputElement>> = (props) => {
   const [local, rest] = splitProps(props, ['style']);
-  return <input {...rest} style={{ ...inputStyle, ...((local.style as JSX.CSSProperties | undefined) ?? {}) }} />;
+  return <input data-wash-field {...rest} style={{ ...inputStyle, ...((local.style as JSX.CSSProperties | undefined) ?? {}) }} />;
+};
+
+/** Keep focus, keyboard shortcuts and the accessible name on the native
+ * field. The wrapper owns toolbar sizing so the field can shrink with it. */
+export const SearchField: Component<JSX.InputHTMLAttributes<HTMLInputElement> & {
+  'aria-label': string;
+  wrapperStyle?: JSX.CSSProperties;
+}> = (props) => {
+  const [local, rest] = splitProps(props, ['wrapperStyle', 'style']);
+  return (
+    <label style={{ position: 'relative', display: 'flex', 'min-width': 0, ...local.wrapperStyle }}>
+      <Search size={14} aria-hidden="true" style={{
+        position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)',
+        color: tokens.fgMuted, 'pointer-events': 'none',
+      }} />
+      <Input {...rest} style={{
+        width: '100%', padding: '2px 8px 2px 28px',
+        ...(local.style as JSX.CSSProperties),
+      }} />
+    </label>
+  );
 };
 
 const checkboxLabelStyle: JSX.CSSProperties = {
@@ -130,7 +165,6 @@ const checkboxLabelStyle: JSX.CSSProperties = {
   gap: '6px',
   font: tokens.type.textMd,
   color: tokens.fg,
-  cursor: 'pointer',
   'user-select': 'none',
 };
 
@@ -142,8 +176,9 @@ export const Checkbox: Component<{
   disabled?: boolean;
   'data-testid'?: string;
 }> = (props) => (
-  <label data-wash-hit style={{ ...checkboxLabelStyle, ...(props.disabled ? { opacity: 0.5, cursor: 'default' } : {}) }}>
+  <label data-wash-hit aria-disabled={props.disabled} style={{ ...checkboxLabelStyle, cursor: props.disabled ? 'default' : 'pointer' }}>
     <input
+      data-wash-field
       type="checkbox"
       checked={props.checked}
       disabled={props.disabled}
@@ -155,30 +190,10 @@ export const Checkbox: Component<{
   </label>
 );
 
-/** ServiceBadge is the small status pill shared by service panels. */
-export const ServiceBadge: Component<{ tone: 'on' | 'off' | 'busy' | 'absent'; label: string }> = (props) => {
-  const palette: Record<string, { bg: string; fg: string }> = {
-    on: { bg: tokens.bgSuccess, fg: tokens.fgSuccess },
-    off: { bg: tokens.bgNeutral, fg: tokens.fgDim },
-    busy: { bg: tokens.bgWarning, fg: tokens.fgWarning },
-    absent: { bg: tokens.bgDanger, fg: tokens.fgDanger },
-  };
-  const c = palette[props.tone] ?? palette.off;
-  return (
-    <span
-      data-testid="service-badge"
-      data-tone={props.tone}
-      style={{
-        display: 'inline-flex',
-        'align-items': 'center',
-        padding: '2px 10px',
-        'border-radius': `${tokens.radiusSm}`,
-        font: tokens.type.textSm,
-        background: c.bg,
-        color: c.fg,
-      }}
-    >
-      {props.label}
-    </span>
-  );
-};
+const serviceTones = { on: 'success', off: 'neutral', busy: 'warning', absent: 'danger' } as const;
+
+export const ServiceBadge: Component<{ tone: keyof typeof serviceTones; label: string }> = (props) => (
+  <Chip data-testid="service-badge" data-tone={props.tone} tone={serviceTones[props.tone]}>
+    {props.label}
+  </Chip>
+);

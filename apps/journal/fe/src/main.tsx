@@ -16,8 +16,8 @@
 
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import type { Component } from 'solid-js';
-import { Button, createAppBus, defineWashApp, fmtClockTime, severityColor, tokens } from '@wash/ui';
-import { RefreshCw, ShieldAlert, Search } from 'lucide-solid';
+import { Button, SearchField, createAppBus, defineWashApp, LogRow, tokens } from '@wash/ui';
+import { RefreshCw, ShieldAlert } from 'lucide-solid';
 
 // ----- types (mirror cmd/wash-journal wire structs) -----
 
@@ -276,7 +276,7 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
 
   const layoutStyle = {
     display: 'grid',
-    'grid-template-columns': '240px 1fr',
+    'grid-template-columns': 'min(240px, 36%) minmax(0, 1fr)',
     height: '100%',
     width: '100%',
     background: tokens.bgWindow,
@@ -345,26 +345,6 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
     cursor: 'pointer',
   });
 
-  const filterWrapStyle = {
-    display: 'flex',
-    'align-items': 'center',
-    gap: '4px',
-    'margin-left': 'auto',
-    background: tokens.bgMenu,
-    border: `1px solid ${tokens.borderMenu}`,
-    'border-radius': `${tokens.radiusSm}`,
-    padding: '2px 6px',
-  };
-
-  const filterInputStyle = {
-    background: 'transparent',
-    border: 'none',
-    outline: 'none',
-    color: tokens.fg,
-    font: tokens.type.monoMd,
-    width: '160px',
-  };
-
   const banner = (kind: 'denied' | 'failed') => ({
     display: 'flex',
     'align-items': 'center',
@@ -382,16 +362,6 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
     font: tokens.type.monoMd,
     padding: `${tokens.spaceSm}px 0`,
   };
-
-  const rowStyle = (p: number) => ({
-    display: 'grid',
-    'grid-template-columns': '90px 110px 1fr',
-    gap: `${tokens.spaceMd}px`,
-    padding: `1px ${tokens.spaceMd}px`,
-    'border-left': `2px solid ${severityColor(p)}`,
-    'white-space': 'pre-wrap' as const,
-    'word-break': 'break-word' as const,
-  });
 
   // ----- render -----
 
@@ -506,18 +476,17 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
             {!follow() ? ' · paused (scroll to bottom to resume)' : ''}
           </span>
 
-          <label style={filterWrapStyle}>
-            <Search size={12} />
-            <input
-              ref={filterEl}
-              data-testid="journal-filter"
-              type="text"
-              placeholder="filter (press /)"
-              value={filterText()}
-              onInput={(e) => setFilterText(e.currentTarget.value)}
-              style={filterInputStyle}
-            />
-          </label>
+          <SearchField
+            aria-label="Filter journal"
+            wrapperStyle={{ width: '192px', 'margin-left': 'auto' }}
+            ref={filterEl}
+            data-testid="journal-filter"
+            type="text"
+            placeholder="Filter (press /)"
+            value={filterText()}
+            onInput={(e) => setFilterText(e.currentTarget.value)}
+            style={{ font: tokens.type.monoMd }}
+          />
         </div>
 
         {/* status banners */}
@@ -573,13 +542,13 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
         <div ref={logEl} data-testid="journal-log" style={logPaneStyle} onScroll={onLogScroll}>
           <For each={filteredLines()}>
             {(l) => (
-              <div data-testid="journal-row" style={rowStyle(l.priority)}>
-                <span style={{ color: tokens.fgDim }}>{fmtClockTime(l.ts)}</span>
-                <span style={{ color: severityColor(l.priority), 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' }}>
-                  {shortUnit(l.unit, l.ident)}
-                </span>
-                <span>{l.message}</span>
-              </div>
+              <LogRow
+                data-testid="journal-row"
+                timestamp={l.ts}
+                source={shortUnit(l.unit, l.ident)}
+                priority={l.priority}
+                message={l.message}
+              />
             )}
           </For>
           <Show when={filteredLines().length === 0 && status() === 'running'}>

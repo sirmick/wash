@@ -144,7 +144,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
 };
 
 const Centered: Component<{ children: JSX.Element }> = (props) => (
-  <div style={{ width: '100%', height: '100%', display: 'flex', 'flex-direction': 'column', 'align-items': 'center', 'justify-content': 'center', gap: '12px', padding: '24px', 'box-sizing': 'border-box', 'text-align': 'center' }}>
+  <div style={{ background: tokens.bgWindow, width: '100%', height: '100%', display: 'flex', 'flex-direction': 'column', 'align-items': 'center', 'justify-content': 'center', gap: '12px', padding: '24px', 'box-sizing': 'border-box', 'text-align': 'center' }}>
     {props.children}
   </div>
 );
@@ -152,7 +152,7 @@ const Centered: Component<{ children: JSX.Element }> = (props) => (
 const Spinner: Component = () => (
   // #007acc is the VS Code brand blue — kept literal so the spinner
   // matches the embedded editor rather than wash's theme tokens.
-  <div style={{ width: '28px', height: '28px', border: '3px solid rgba(255,255,255,0.2)', 'border-top-color': '#007acc', 'border-radius': '50%', animation: 'wash-vscode-spin 0.8s linear infinite' }} />
+  <div style={{ width: '28px', height: '28px', border: `3px solid ${tokens.borderMenu}`, 'border-top-color': '#007acc', 'border-radius': '50%', animation: 'wash-vscode-spin 0.8s linear infinite' }} />
 );
 
 const bodyStyle: JSX.CSSProperties = {

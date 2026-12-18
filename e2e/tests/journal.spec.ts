@@ -76,6 +76,16 @@ test.describe('journal app', () => {
     ).toBeGreaterThan(0);
 
     expect(router.log()).toContain('wash-journal stream gen=');
+
+    // Narrow windows should give messages a full line below the metadata.
+    const app = page.locator('wash-app-journal');
+    const id = Number(await app.getAttribute('data-wash-window'));
+    await page.evaluate(id => window.wash.resizeWindow(id, 420, 450), id);
+    await expect.poll(async () => (await app.boundingBox())!.width).toBeLessThanOrEqual(420);
+    const row = app.getByTestId('journal-row').first();
+    await expect.poll(() => row.evaluate(el =>
+      el.lastElementChild!.getBoundingClientRect().width / el.clientWidth,
+    )).toBeGreaterThan(0.85);
   });
 
   test('selecting a unit re-spawns journalctl with -u', async ({ page, router }) => {

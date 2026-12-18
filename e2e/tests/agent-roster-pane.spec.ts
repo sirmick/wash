@@ -331,6 +331,22 @@ test('a new session gets its own controller rather than hijacking an existing on
   await expect(second.getByText('keep me')).toHaveCount(0);
 });
 
+test('a narrow manager stacks Running below the launcher and restores the split on expansion', async ({ page, router }) => {
+  await page.goto(router.url);
+  await expect(page.locator('wash-app-session')).toBeVisible();
+  const manager = await openAgents(page);
+  const id = Number(await manager.getAttribute('data-wash-window'));
+  const splitter = manager.getByTestId('agents-manager-splitter');
+  const running = manager.getByTestId('agents-running-pane');
+  await expect(splitter).toBeVisible();
+  await page.evaluate(id => window.wash.resizeWindow(id, 420, 450), id);
+  await expect(splitter).toBeHidden();
+  await expect(running).toBeVisible();
+  expect((await running.boundingBox())!.width).toBeGreaterThan(400);
+  await page.evaluate(id => window.wash.resizeWindow(id, 760, 600), id);
+  await expect(splitter).toBeVisible();
+});
+
 test('the manager split is dragged, not toggled', async ({ page, router }) => {
   // The running list is always there and resized by a divider — the same
   // split every other two-pane wash app uses. (The old per-window sessions

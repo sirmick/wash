@@ -2963,6 +2963,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           <ArrowUp size={14} />
         </Button>
         <input
+          data-wash-field
           ref={pathInputEl!}
           type="text"
           data-testid="fm-path"
@@ -4264,15 +4265,17 @@ const AutocompleteDropdown: Component<{
 
 const toolbarStyle: JSX.CSSProperties = {
   display: 'flex',
+  'flex-wrap': 'wrap',
   'align-items': 'center',
   gap: '4px',
-  padding: '0 8px',
+  padding: '4px 8px',
   background: tokens.bgWindow,
 };
 
 const pathInputStyle: JSX.CSSProperties = {
-  flex: 1,
-  background: tokens.bgMenu,
+  flex: '1 1 140px',
+  'min-width': 0,
+  background: tokens.bgInset,
   color: tokens.fg,
   border: `1px solid ${tokens.borderMenu}`,
   'border-radius': `${tokens.radiusSm}`,
@@ -4778,5 +4781,5 @@ const tileNameStyle: JSX.CSSProperties = {
 // ---- custom element wrapper ----
 
 defineWashApp('wash-app-fm', (props) => <App {...props} />, {
-  style: `display:grid;grid-template-rows:36px 1fr 22px;width:100%;height:100%;background:${tokens.bgMenu};color:${tokens.fg};font:${tokens.type.textMd};box-sizing:border-box;position:relative`,
+  style: `display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 22px;width:100%;height:100%;background:${tokens.bgMenu};color:${tokens.fg};font:${tokens.type.textMd};box-sizing:border-box;position:relative`,
 });

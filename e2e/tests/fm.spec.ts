@@ -32,6 +32,25 @@ test.describe('file manager', () => {
   // describe block a wider window.
   test.setTimeout(20_000);
 
+  test('the Files toolbar wraps without pushing actions outside a narrow window', async ({ page, router }) => {
+    await page.goto(router.url);
+    await router.controlRequest({ t: 'launch', app_id: 'com.wash.fm' });
+    const app = page.locator('wash-app-fm');
+    await expect(app).toBeVisible();
+    const id = Number(await app.getAttribute('data-wash-window'));
+    await page.evaluate(id => window.wash.resizeWindow(id, 420, 450), id);
+    await expect.poll(async () => (await app.boundingBox())!.width).toBeLessThanOrEqual(420);
+    const frame = (await app.boundingBox())!;
+    const list = (await app.getByTestId('fm-list').boundingBox())!;
+    for (const action of ['fm-path', 'fm-upload', 'fm-toggle-preview', 'places-ai']) {
+      const control = app.getByTestId(action);
+      await expect(control).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(list.y);
+    }
+  });
+
   test('launches and lists the home directory', async ({ page, router }) => {
     await page.goto(router.url);
     await page.locator('button[title="Apps"]').click();

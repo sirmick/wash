@@ -1,3 +1,5 @@
+import { tokens } from './tokens';
+
 // The interaction layer — hover / press / focus feedback for everything
 // clickable in wash. Full write-up: docs/INTERACTION.md.
 //
@@ -128,12 +130,16 @@ const CSS = `
 [${HIT_ATTR}="strong"]:active::after {
   opacity: var(--wash-hit-press-opacity-strong, 0.30);
 }
-/* Keyboard focus. !important because 26 call sites set outline:none
-   inline (mostly on inputs) and a keyboard user losing the focus ring is
-   not a style preference. :focus-visible, so a mouse click never draws it. */
-[${HIT_ATTR}]:focus-visible {
-  outline: 2px solid var(--wash-border-focus, #3a3a6a) !important;
+/* Fields share the ring without the pointer cursor or press overlay.
+   Keep it distinct from the lower-contrast active window border. */
+[${HIT_ATTR}]:focus-visible,
+[data-wash-field]:focus-visible,
+[data-wash-fields] :is(input, select, textarea):focus-visible {
+  outline: 2px solid ${tokens.accentBlue} !important;
   outline-offset: 1px;
+}
+input[data-wash-field]:disabled:not([type="checkbox"]) {
+  opacity: 0.5;
 }
 /* Disabled reads as inert: no hover, no press, no pointer. */
 [${HIT_ATTR}][disabled],

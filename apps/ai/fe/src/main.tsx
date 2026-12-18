@@ -1255,7 +1255,14 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       {deleteDialog}
       {pruneDialog}
       {rootPicker}
-      <div style={{ height: '100%', display: 'flex', 'flex-direction': 'column' }}>
+      <style>{`
+        .wash-agents-body { grid-template-columns: minmax(320px, min(var(--manager-split), 100% - 225px)) 5px minmax(220px, 1fr); }
+        @container wash-agents (max-width: 544px) {
+          .wash-agents-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30%; }
+          .wash-agents-body > [data-testid="agents-manager-splitter"] { display: none; }
+        }
+      `}</style>
+      <div style={{ height: '100%', display: 'flex', 'flex-direction': 'column', 'container-type': 'inline-size', 'container-name': 'wash-agents' }}>
         <div
           style={{
             padding: `${tokens.spaceSm}px ${tokens.spaceMd}px`,
@@ -1267,12 +1274,13 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
           Agents
         </div>
         <div
+          class="wash-agents-body"
           ref={managerBody}
           style={{
             flex: 1,
             'min-height': 0,
             display: 'grid',
-            'grid-template-columns': `minmax(320px, ${managerSplit()}%) 5px minmax(220px, 1fr)`,
+            '--manager-split': `${managerSplit()}%`,
             overflow: 'hidden',
           }}
         >

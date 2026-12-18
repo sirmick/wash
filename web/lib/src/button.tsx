@@ -9,13 +9,6 @@ import { tokens } from './tokens';
 //   ghost   — transparent / chrome (button with hover background)
 //   icon    — small square icon-only chrome button (toolbar)
 //
-// primary fills with accentBlue and takes its text from bgWindow rather
-// than fg. That inverts correctly per theme for free: every pack already
-// picks an accentBlue that reads against its own window surface, so the
-// reverse holds — light text on the dark blues (Solarized, Seoul), dark
-// text on the light ones (Nord frost, Copland periwinkle). No new token,
-// and nothing for the five packs in packs.ts to override.
-//
 // Every variant carries the interaction layer (hit.ts): hover tint,
 // press well, keyboard focus ring, and the inert treatment when
 // `disabled` is set. That is why the styles below declare no :hover
@@ -62,7 +55,7 @@ function baseStyle(v: ButtonVariant, s: ButtonSize): JSX.CSSProperties {
     case 'primary':
       return {
         background: tokens.accentBlue,
-        color: tokens.bgWindow,
+        color: tokens.fgOnAccent,
         border: `1px solid ${tokens.accentBlue}`,
         'border-radius': `${tokens.radiusSm}`,
         padding: `${padY} ${padX}`,

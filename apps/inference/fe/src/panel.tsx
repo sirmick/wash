@@ -241,7 +241,7 @@ const Legacy = (props: SettingsPanelProps) => {
       </Section>
       <Show when={!!selected() && !dirty()}>
         <Section title="Test inference">
-          <textarea
+          <textarea data-wash-field
             value={promptText()}
             onInput={(e) => setPromptText(e.currentTarget.value)}
             onKeyDown={(e) => {
@@ -300,7 +300,6 @@ const promptStyle: JSX.CSSProperties = {
   'border-radius': tokens.radiusMd,
   padding: '10px',
   font: tokens.type.monoMd,
-  outline: 'none',
   'margin-bottom': '8px',
 };
 const responseStyle: JSX.CSSProperties = {

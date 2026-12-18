@@ -27,9 +27,11 @@ const SIZE_LG = 'var(--wash-text-lg, 15px)';
 const SIZE_TITLE_SM = 'var(--wash-title-sm, 13px)';
 const SIZE_TITLE_LG = 'var(--wash-title-lg, 19px)';
 
+const BG_WINDOW = 'var(--wash-bg-window, #181828)';
+
 export const tokens = {
   // Surfaces.
-  bgWindow: 'var(--wash-bg-window, #181828)',
+  bgWindow: BG_WINDOW,
   bgMenu: 'var(--wash-bg-menu, #15152a)',
   bgInset: 'var(--wash-bg-inset, #10101a)', // sunken surface — inputs, log/code panes; darker than the window
   // Dead-black content canvas — the editor text surface and integrated
@@ -57,6 +59,8 @@ export const tokens = {
   borderDropTarget: 'var(--wash-border-drop-target, #6090e0)', // == accentBlue; the drop-zone ring
 
   // Foreground.
+  // Primary labels invert to the window surface unless a pack needs darker ink.
+  fgOnAccent: `var(--wash-fg-on-accent, ${BG_WINDOW})`,
   fg: 'var(--wash-fg, #eee)',
   fgMuted: 'var(--wash-fg-muted, #888)',
   fgDim: 'var(--wash-fg-dim, #666)',

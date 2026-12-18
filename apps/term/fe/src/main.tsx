@@ -2580,6 +2580,7 @@ function swatchStyle(color: string, hollow = false): JSX.CSSProperties {
 }
 
 const menuBarStyle: JSX.CSSProperties = {
+  'flex-wrap': 'wrap',
   display: 'flex',
   'align-items': 'center',
   background: tokens.bgMenu,
@@ -2594,7 +2595,7 @@ function menuBarBtnStyle(active: boolean): JSX.CSSProperties {
     background: active ? tokens.bgRowSelected : 'transparent',
     color: tokens.fg,
     border: 'none',
-    padding: '2px 10px',
+    padding: '2px min(10px, 1.6%)',
     height: '24px',
     cursor: 'pointer',
     font: tokens.type.textMd,

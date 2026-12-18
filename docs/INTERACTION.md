@@ -1,7 +1,7 @@
 # The interaction layer
 
 How everything clickable in wash shows that it is clickable: hover, press,
-keyboard focus, and disabled. One stylesheet, one attribute.
+keyboard focus, and disabled. One stylesheet handles both clickable controls and fields.
 
 Source: `web/lib/src/hit.ts`. Guard: `scripts/check-interactive.py`
 (`make check-interactive`, wired into `unit-test`).
@@ -128,10 +128,18 @@ thing: `--wash-hit-hover`, `--wash-hit-press`, `--wash-hit-hover-opacity`
 
 ## Keyboard focus
 
-`:focus-visible` draws a 2px `--wash-border-focus` ring. It is `!important`
-because 26 call sites set `outline: none` inline (mostly on inputs), and a
-keyboard user losing the focus ring is not a style preference. It is
-`:focus-visible` rather than `:focus`, so a mouse click never draws it.
+`:focus-visible` draws a 2px ring in the pack’s accent blue, with a 1px
+gap so the ring stays visible around a filled primary action. The active
+window border can be much subtler. The ring overrides inline outlines.
+Browsers may show it for text fields even when focused with a pointer.
+
+Use `Input`, `SearchField`, `Select` and `Checkbox` from `@wash/ui` for
+standard fields. `SearchField` forwards the ref and accessible name to
+the native input. Use `wrapperStyle` for toolbar sizing and `style` for
+the input itself. Give a custom native field `data-wash-field`, or put
+`data-wash-fields` on a form container to cover its inputs, selects and
+textareas. These attributes opt into the focus ring without adding a
+press overlay or changing the text cursor.
 
 ## The guard
 

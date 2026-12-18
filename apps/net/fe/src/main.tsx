@@ -10,7 +10,7 @@
 // netd validate → apply (commit-confirm) → the box.
 
 import { createEffect, createMemo, createSignal, onCleanup, onMount, For, Show, Switch, Match } from "solid-js";
-import { defineWashApp, tokens, washAssetUrl, washCopyText, type WashAppProps } from "@wash/ui";
+import { SmallBtn, defineWashApp, tokens, washAssetUrl, washCopyText, type WashAppProps } from "@wash/ui";
 import { x25519 } from "@noble/curves/ed25519.js";
 
 import { ApplyTerminal, type ApplyEvent } from "./ApplyTerminal.tsx";
@@ -719,7 +719,7 @@ export function NetApp(props: WashAppProps) {
   };
 
   return (
-    <div class="wash-net-app">
+    <div class="wash-net-app" data-wash-fields>
       <style>{STYLE}</style>
       {/* Tab strip — router plane only (NET-ROUTER-UI.md §4b); a workstation has
           no header at all (the add bar below is its top bar). */}
@@ -744,27 +744,27 @@ export function NetApp(props: WashAppProps) {
           {/* Networks tab: the single router add path (+ Network materializes the
               carrier + segment bundle). */}
           <Show when={routerCaps() && tab() === "networks"}>
-            <button data-wash-hit data-testid="add-network" class="wash-net-btn" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => { setEditSeg(null); setAdding("network"); }}><Icon name="git-branch" /> Network</button>
+            <SmallBtn data-testid="add-network" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => { setEditSeg(null); setAdding("network"); }}><Icon name="git-branch" /> Network</SmallBtn>
           </Show>
           {/* + Host belongs to the Hosts & DNS tab, not Networks. */}
           <Show when={routerCaps() && tab() === "hosts"}>
-            <button data-wash-hit data-testid="add-host" class="wash-net-btn" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => { setEditHost(null); setAdding("host"); }}><Icon name="plus" /> Host</button>
+            <SmallBtn data-testid="add-host" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => { setEditHost(null); setAdding("host"); }}><Icon name="plus" /> Host</SmallBtn>
           </Show>
           {/* Interfaces plane: link-level carriers. On a router, VLANs and bridging
               are owned by the box-wide fabric table (§4c), so +VLAN / +Bridge are
               workstation-only; +Ethernet/WireGuard/Wi-Fi stay on both. */}
           <Show when={carrierAdds()}>
-            <button data-wash-hit data-testid="add-ethernet" class="wash-net-btn" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => { setConfigureDevice(""); setAdding("ethernet"); }}><Icon name="ethernet-port" /> Ethernet</button>
+            <SmallBtn data-testid="add-ethernet" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => { setConfigureDevice(""); setAdding("ethernet"); }}><Icon name="ethernet-port" /> Ethernet</SmallBtn>
           </Show>
           <Show when={!routerCaps()}>
-            <button data-wash-hit data-testid="add-vlan" class="wash-net-btn" disabled={adding() !== null || editIface() !== null || busy() || !can("vlan")} onClick={() => setAdding("vlan")}><Icon name="git-branch" /> VLAN</button>
-            <button data-wash-hit data-testid="add-bridge" class="wash-net-btn" disabled={adding() !== null || editIface() !== null || busy() || !can("bridge")} onClick={() => setAdding("bridge")}><Icon name="git-merge" /> Bridge</button>
+            <SmallBtn data-testid="add-vlan" disabled={adding() !== null || editIface() !== null || busy() || !can("vlan")} onClick={() => setAdding("vlan")}><Icon name="git-branch" /> VLAN</SmallBtn>
+            <SmallBtn data-testid="add-bridge" disabled={adding() !== null || editIface() !== null || busy() || !can("bridge")} onClick={() => setAdding("bridge")}><Icon name="git-merge" /> Bridge</SmallBtn>
           </Show>
           <Show when={can("wireguard") && carrierAdds()}>
-            <button data-wash-hit data-testid="add-wireguard" class="wash-net-btn" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => setAdding("wireguard")}><Icon name="shield" /> WireGuard</button>
+            <SmallBtn data-testid="add-wireguard" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => setAdding("wireguard")}><Icon name="shield" /> WireGuard</SmallBtn>
           </Show>
           <Show when={wifiCapable() && carrierAdds()}>
-            <button data-wash-hit data-testid="add-wifi" class="wash-net-btn" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => setAdding("wifi")}><Icon name="wifi" /> Wi-Fi</button>
+            <SmallBtn data-testid="add-wifi" disabled={adding() !== null || editIface() !== null || busy()} onClick={() => setAdding("wifi")}><Icon name="wifi" /> Wi-Fi</SmallBtn>
           </Show>
         </div>
       </Show>
@@ -843,8 +843,8 @@ export function NetApp(props: WashAppProps) {
                   </div>
                   <Show when={s.role !== "vpn"}>
                     <div class="wash-net-conn-actions">
-                      <button data-wash-hit class="wash-net-btn ghost" data-testid={`segment-edit-${s.name}`} title="Edit this network" disabled={busy() || adding() !== null || editIface() !== null} onClick={() => { setEditSeg(s); setAdding("network"); }}><Icon name="git-branch" /> Edit</button>
-                      <button data-wash-hit class="wash-net-btn ghost" data-testid={`segment-del-${s.name}`} title="Remove this network" disabled={busy() || adding() !== null} onClick={() => removeNetwork(s)}><Icon name="trash" /> Remove</button>
+                      <SmallBtn variant="ghost" data-testid={`segment-edit-${s.name}`} title="Edit this network" disabled={busy() || adding() !== null || editIface() !== null} onClick={() => { setEditSeg(s); setAdding("network"); }}><Icon name="git-branch" /> Edit</SmallBtn>
+                      <SmallBtn variant="ghost" data-testid={`segment-del-${s.name}`} title="Remove this network" disabled={busy() || adding() !== null} onClick={() => removeNetwork(s)}><Icon name="trash" /> Remove</SmallBtn>
                     </div>
                   </Show>
                 </div>
@@ -875,8 +875,8 @@ export function NetApp(props: WashAppProps) {
                     <span class="wash-net-conn-dev">{h.ip}{h.mac ? ` · ${h.mac}` : ""}</span>
                   </div>
                   <div class="wash-net-conn-actions">
-                    <button data-wash-hit class="wash-net-btn ghost" data-testid={`host-edit-${h.name}`} title="Edit" disabled={busy() || adding() !== null} onClick={() => { setEditHost(h); setAdding("host"); }}><Icon name="git-branch" /> Edit</button>
-                    <button data-wash-hit class="wash-net-btn ghost" data-testid={`host-del-${h.name}`} title="Remove" disabled={busy() || adding() !== null} onClick={() => delHost(h)}><Icon name="trash" /> Remove</button>
+                    <SmallBtn variant="ghost" data-testid={`host-edit-${h.name}`} title="Edit" disabled={busy() || adding() !== null} onClick={() => { setEditHost(h); setAdding("host"); }}><Icon name="git-branch" /> Edit</SmallBtn>
+                    <SmallBtn variant="ghost" data-testid={`host-del-${h.name}`} title="Remove" disabled={busy() || adding() !== null} onClick={() => delHost(h)}><Icon name="trash" /> Remove</SmallBtn>
                   </div>
                 </div>
               )}
@@ -897,13 +897,13 @@ export function NetApp(props: WashAppProps) {
                     <div class="wash-net-adv-kind">
                       <div class="wash-net-adv-h">
                         <span>{k.title}</span>
-                        <button data-wash-hit class="wash-net-btn ghost" data-testid={`adv-add-${k.field}`} disabled={busy()} onClick={() => advAdd(k.field)}><Icon name="plus" /> Add</button>
+                        <SmallBtn variant="ghost" data-testid={`adv-add-${k.field}`} disabled={busy()} onClick={() => advAdd(k.field)}><Icon name="plus" /> Add</SmallBtn>
                       </div>
                       <For each={items()}>
                         {(item, i) => (
                           <div class="wash-net-adv-item">
                             <ObjectForm object={od} value={item} pathPrefix="" label={label} refOptions={advRefOptions} onChange={(path, v) => advChange(k.field, i(), path, v)} />
-                            <button data-wash-hit class="wash-net-btn ghost" data-testid={`adv-del-${k.field}-${i()}`} disabled={busy()} onClick={() => advRemove(k.field, i())}><Icon name="trash" /> Remove</button>
+                            <SmallBtn variant="ghost" data-testid={`adv-del-${k.field}-${i()}`} disabled={busy()} onClick={() => advRemove(k.field, i())}><Icon name="trash" /> Remove</SmallBtn>
                           </div>
                         )}
                       </For>
@@ -937,14 +937,14 @@ export function NetApp(props: WashAppProps) {
                   </Show>
                   <div class="wash-net-conn-actions">
                     <Show when={c.orphan && c.kind !== "Tunnel"}>
-                      <button data-wash-hit class="wash-net-btn ghost" data-testid={`carrier-configure-${c.name}`} disabled={busy() || adding() !== null} title="Use this carrier for a network" onClick={() => { setEditSeg(null); setAdding("network"); }}><Icon name="plus" /> Configure</button>
+                      <SmallBtn variant="ghost" data-testid={`carrier-configure-${c.name}`} disabled={busy() || adding() !== null} title="Use this carrier for a network" onClick={() => { setEditSeg(null); setAdding("network"); }}><Icon name="plus" /> Configure</SmallBtn>
                     </Show>
                     {/* Remove a constructed carrier (bridge / VLAN / bond / tunnel).
                         Physical adapters are hardware — no remove. */}
                     <Show when={c.kind === "Bridge" || c.kind === "VLAN" || c.kind === "Bond" || c.kind === "Tunnel"}>
-                      <button data-wash-hit class="wash-net-btn ghost" data-testid={`carrier-del-${c.name}`} disabled={busy() || adding() !== null}
+                      <SmallBtn variant="ghost" data-testid={`carrier-del-${c.name}`} disabled={busy() || adding() !== null}
                         title={c.serves ? `Removes this ${c.kind.toLowerCase()} and the ${c.serves.name} network on it` : `Remove this ${c.kind.toLowerCase()}`}
-                        onClick={() => removeCarrierRow(c)}><Icon name="trash" /> Remove</button>
+                        onClick={() => removeCarrierRow(c)}><Icon name="trash" /> Remove</SmallBtn>
                     </Show>
                   </div>
                 </div>
@@ -966,7 +966,7 @@ export function NetApp(props: WashAppProps) {
                   <span class="wash-net-conn-dev">{w.device}</span>
                 </div>
                 <div class="wash-net-conn-actions">
-                  <button data-wash-hit class="wash-net-btn ghost" title="Forget this network" disabled={busy()} onClick={() => forgetWifi(w.name)}><Icon name="trash" /> Forget</button>
+                  <SmallBtn variant="ghost" title="Forget this network" disabled={busy()} onClick={() => forgetWifi(w.name)}><Icon name="trash" /> Forget</SmallBtn>
                 </div>
               </div>
             )}
@@ -989,9 +989,9 @@ export function NetApp(props: WashAppProps) {
                   </div>
                   <div class="wash-net-conn-actions">
                     <Show when={kindOf(iface) === "Ethernet"}>
-                      <button data-wash-hit class="wash-net-btn ghost" title="Edit" disabled={busy() || adding() !== null} onClick={() => setEditIface(iface)}><Icon name="pencil" /> Edit</button>
+                      <SmallBtn variant="ghost" title="Edit" disabled={busy() || adding() !== null} onClick={() => setEditIface(iface)}><Icon name="pencil" /> Edit</SmallBtn>
                     </Show>
-                    <button data-wash-hit class="wash-net-btn ghost" title="Remove" disabled={busy()} onClick={() => removeConnection(iface)}><Icon name="trash" /> Remove</button>
+                    <SmallBtn variant="ghost" title="Remove" disabled={busy()} onClick={() => removeConnection(iface)}><Icon name="trash" /> Remove</SmallBtn>
                   </div>
                 </div>
               );
@@ -1007,7 +1007,7 @@ export function NetApp(props: WashAppProps) {
                   <span class="wash-net-badge" data-badge="unconfigured">unconfigured</span>
                 </div>
                 <div class="wash-net-conn-actions">
-                  <button data-wash-hit class="wash-net-btn ghost" title="Configure this adapter" disabled={busy() || adding() !== null || editIface() !== null} onClick={() => { setConfigureDevice(link); setAdding("ethernet"); }}><Icon name="plus" /> Configure</button>
+                  <SmallBtn variant="ghost" title="Configure this adapter" disabled={busy() || adding() !== null || editIface() !== null} onClick={() => { setConfigureDevice(link); setAdding("ethernet"); }}><Icon name="plus" /> Configure</SmallBtn>
                 </div>
               </div>
             )}
@@ -1020,7 +1020,7 @@ export function NetApp(props: WashAppProps) {
                   <span class="wash-net-badge" data-badge="removed">removed</span>
                 </div>
                 <div class="wash-net-conn-actions">
-                  <button data-wash-hit class="wash-net-btn ghost" disabled={busy()} onClick={() => undoRemove(iface)}><Icon name="undo-2" /> Undo</button>
+                  <SmallBtn variant="ghost" disabled={busy()} onClick={() => undoRemove(iface)}><Icon name="undo-2" /> Undo</SmallBtn>
                 </div>
               </div>
             )}
@@ -1043,8 +1043,8 @@ export function NetApp(props: WashAppProps) {
           <span class="wash-net-pending-msg">
             {dirtyCount()} pending change{dirtyCount() === 1 ? "" : "s"} — not applied yet
           </span>
-          <button data-wash-hit class="wash-net-btn" data-testid="discard-changes" disabled={busy()} onClick={discardDraft}><Icon name="x" /> Discard</button>
-          <button data-wash-hit class="wash-net-btn primary" data-testid="apply-button" disabled={busy() || hasErrors()} title={hasErrors() ? "fix the validation errors above first" : ""} onClick={() => void applyDraft()}><Icon name="check" /> Apply</button>
+          <SmallBtn data-testid="discard-changes" disabled={busy()} onClick={discardDraft}><Icon name="x" /> Discard</SmallBtn>
+          <SmallBtn variant="primary" data-testid="apply-button" disabled={busy() || hasErrors()} title={hasErrors() ? "fix the validation errors above first" : ""} onClick={() => void applyDraft()}><Icon name="check" /> Apply</SmallBtn>
         </div>
       </Show>
 
@@ -1130,8 +1130,8 @@ function EthernetWizard(props: { nics: string[]; defaultDevice?: string; initial
       </label>
       <AddressingFields proto={proto} setProto={setProto} />
       <div class="wash-net-wizard-actions">
-        <button data-wash-hit class="wash-net-btn" onClick={props.onCancel}>Cancel</button>
-        <button data-wash-hit data-testid="eth-create" class="wash-net-btn primary" disabled={!name() || !device()} onClick={() => props.onSave(name(), device(), proto())}>{editing ? "Save" : "Create"}</button>
+        <SmallBtn onClick={props.onCancel}>Cancel</SmallBtn>
+        <SmallBtn data-testid="eth-create" variant="primary" disabled={!name() || !device()} onClick={() => props.onSave(name(), device(), proto())}>{editing ? "Save" : "Create"}</SmallBtn>
       </div>
     </div>
   );
@@ -1157,8 +1157,8 @@ function VLANWizard(props: { parents: string[]; onCancel: () => void; onCreate: 
       <div class="wash-net-field"><span class="wash-net-label">Device</span><span class="wash-net-derived">{parent()}.{vid()}</span></div>
       <AddressingFields proto={proto} setProto={setProto} />
       <div class="wash-net-wizard-actions">
-        <button data-wash-hit class="wash-net-btn" onClick={props.onCancel}>Cancel</button>
-        <button data-wash-hit data-testid="vlan-create" class="wash-net-btn primary" disabled={!parent() || vid() < 1 || vid() > 4094} onClick={() => props.onCreate(parent(), vid(), proto())}>Create</button>
+        <SmallBtn onClick={props.onCancel}>Cancel</SmallBtn>
+        <SmallBtn data-testid="vlan-create" variant="primary" disabled={!parent() || vid() < 1 || vid() > 4094} onClick={() => props.onCreate(parent(), vid(), proto())}>Create</SmallBtn>
       </div>
     </div>
   );
@@ -1186,8 +1186,8 @@ function BridgeWizard(props: { members: string[]; onCancel: () => void; onCreate
       </div>
       <AddressingFields proto={proto} setProto={setProto} />
       <div class="wash-net-wizard-actions">
-        <button data-wash-hit class="wash-net-btn" onClick={props.onCancel}>Cancel</button>
-        <button data-wash-hit data-testid="bridge-create" class="wash-net-btn primary" disabled={!name() || picked().size === 0} onClick={() => props.onCreate(name(), Array.from(picked()), proto())}>Create</button>
+        <SmallBtn onClick={props.onCancel}>Cancel</SmallBtn>
+        <SmallBtn data-testid="bridge-create" variant="primary" disabled={!name() || picked().size === 0} onClick={() => props.onCreate(name(), Array.from(picked()), proto())}>Create</SmallBtn>
       </div>
     </div>
   );
@@ -1359,8 +1359,8 @@ function NetworkWizard(props: { parents: string[]; ports: string[]; fabricVlans:
       </Show>
       </Show>
       <div class="wash-net-wizard-actions">
-        <button data-wash-hit class="wash-net-btn" onClick={props.onCancel}>Cancel</button>
-        <button data-wash-hit data-testid="net-save" class="wash-net-btn primary" disabled={!valid()} onClick={submit}>{editing ? "Save" : "Create"}</button>
+        <SmallBtn onClick={props.onCancel}>Cancel</SmallBtn>
+        <SmallBtn data-testid="net-save" variant="primary" disabled={!valid()} onClick={submit}>{editing ? "Save" : "Create"}</SmallBtn>
       </div>
     </div>
   );
@@ -1392,8 +1392,8 @@ function HostWizard(props: { initial?: HostEntry; onCancel: () => void; onSave: 
         <input data-testid="host-mac" value={mac()} onInput={(e) => setMac(e.currentTarget.value)} placeholder="optional — blank = DNS only" />
       </label>
       <div class="wash-net-wizard-actions">
-        <button data-wash-hit class="wash-net-btn" onClick={props.onCancel}>Cancel</button>
-        <button data-wash-hit data-testid="host-save" class="wash-net-btn primary" disabled={!valid()} onClick={() => props.onSave({ name: name(), ip: ip(), mac: mac().trim() || undefined })}>{editing ? "Save" : "Add"}</button>
+        <SmallBtn onClick={props.onCancel}>Cancel</SmallBtn>
+        <SmallBtn data-testid="host-save" variant="primary" disabled={!valid()} onClick={() => props.onSave({ name: name(), ip: ip(), mac: mac().trim() || undefined })}>{editing ? "Save" : "Add"}</SmallBtn>
       </div>
     </div>
   );
@@ -1471,9 +1471,9 @@ function FabricTable(props: { cfg: Config; links: string[]; busy: boolean; onCha
         <div class="wash-net-l2-addv">
           <input type="number" min="2" max="4094" data-testid="fabric-newvid" value={newVid()}
             onInput={(e) => setNewVid(parseInt(e.currentTarget.value || "0", 10))} />
-          <button data-wash-hit class="wash-net-btn ghost" data-testid="fabric-addvlan"
+          <SmallBtn variant="ghost" data-testid="fabric-addvlan"
             disabled={props.busy || newVid() < 2 || newVid() > 4094 || cols().includes(newVid())}
-            onClick={() => apply(fAddVlan(plan(), newVid()))}><Icon name="plus" /> VLAN</button>
+            onClick={() => apply(fAddVlan(plan(), newVid()))}><Icon name="plus" /> VLAN</SmallBtn>
         </div>
       </div>
       <Show when={rows().length > 0} fallback={<div class="wash-net-empty">No ethernet ports detected.</div>}>
@@ -1574,10 +1574,10 @@ function WireGuardWizard(props: { onCancel: () => void; onCreate: (name: string,
           placeholder="Paste a WireGuard config (a QR code's contents), or load a .conf file — it fills in everything below."
           value={importText()} onInput={(e) => setImportText(e.currentTarget.value)} />
         <div class="wash-net-wg-importbar">
-          <button data-wash-hit type="button" class="wash-net-btn ghost" data-testid="wg-import-file" onClick={() => fileInput?.click()}>Load .conf…</button>
+          <SmallBtn variant="ghost" data-testid="wg-import-file" onClick={() => fileInput?.click()}>Load .conf…</SmallBtn>
           <input ref={fileInput} type="file" accept=".conf,text/plain" style={{ display: "none" }}
             onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void f.text().then(applyImport); e.currentTarget.value = ""; }} />
-          <button data-wash-hit type="button" class="wash-net-btn" data-testid="wg-import-apply" disabled={!importText().trim()} onClick={() => applyImport(importText())}>Import</button>
+          <SmallBtn data-testid="wg-import-apply" disabled={!importText().trim()} onClick={() => applyImport(importText())}>Import</SmallBtn>
           <Show when={importErr()}><span class="wash-net-wg-importerr" data-testid="wg-import-err">{importErr()}</span></Show>
         </div>
       </div>
@@ -1590,14 +1590,14 @@ function WireGuardWizard(props: { onCancel: () => void; onCreate: (name: string,
         <span class="wash-net-label">Private key</span>
         <span class="wash-net-wg-key">
           <input data-testid="wg-privkey" type="password" value={privKey()} onInput={(e) => setPrivKey(e.currentTarget.value)} />
-          <button data-wash-hit type="button" class="wash-net-btn ghost" data-testid="wg-genkey" onClick={() => setPrivKey(genWGPrivateKey())}>Generate</button>
+          <SmallBtn variant="ghost" data-testid="wg-genkey" onClick={() => setPrivKey(genWGPrivateKey())}>Generate</SmallBtn>
         </span>
       </label>
       <label class="wash-net-field">
         <span class="wash-net-label">Public key</span>
         <span class="wash-net-wg-key">
           <input data-testid="wg-pubkey" readOnly value={pubKey()} placeholder="(derived from the private key)" />
-          <button data-wash-hit type="button" class="wash-net-btn ghost" data-testid="wg-copy-pubkey" disabled={!pubKey()} onClick={() => washCopyText(pubKey())}>Copy</button>
+          <SmallBtn variant="ghost" data-testid="wg-copy-pubkey" disabled={!pubKey()} onClick={() => washCopyText(pubKey())}>Copy</SmallBtn>
         </span>
       </label>
       <label class="wash-net-field">
@@ -1627,16 +1627,16 @@ function WireGuardWizard(props: { onCancel: () => void; onCreate: (name: string,
             <label class="wash-net-field"><span class="wash-net-label">Keepalive (s)</span>
               <input data-testid={`wg-peer-keepalive-${i()}`} type="number" placeholder="off" value={p.keepalive} onInput={(e) => setPeer(i(), { keepalive: e.currentTarget.value })} /></label>
             <Show when={peers().length > 1}>
-              <button data-wash-hit type="button" class="wash-net-btn ghost" data-testid={`wg-peer-remove-${i()}`} onClick={() => setPeers((ps) => ps.filter((_, j) => j !== i()))}><Icon name="trash" /> Remove peer</button>
+              <SmallBtn variant="ghost" data-testid={`wg-peer-remove-${i()}`} onClick={() => setPeers((ps) => ps.filter((_, j) => j !== i()))}><Icon name="trash" /> Remove peer</SmallBtn>
             </Show>
           </div>
         )}
       </For>
-      <button data-wash-hit type="button" class="wash-net-btn ghost" data-testid="wg-add-peer" onClick={() => setPeers((ps) => [...ps, blankPeer()])}><Icon name="plus" /> Add peer</button>
+      <SmallBtn variant="ghost" data-testid="wg-add-peer" onClick={() => setPeers((ps) => [...ps, blankPeer()])}><Icon name="plus" /> Add peer</SmallBtn>
 
       <div class="wash-net-wizard-actions">
-        <button data-wash-hit class="wash-net-btn" onClick={props.onCancel}>Cancel</button>
-        <button data-wash-hit data-testid="wg-create" class="wash-net-btn primary" disabled={!canCreate()} onClick={create}>Create</button>
+        <SmallBtn onClick={props.onCancel}>Cancel</SmallBtn>
+        <SmallBtn data-testid="wg-create" variant="primary" disabled={!canCreate()} onClick={create}>Create</SmallBtn>
       </div>
     </div>
   );
@@ -1646,7 +1646,7 @@ const STYLE = `
 .wash-net-app { display:flex; flex-direction:column; height:100%; background:${tokens.bgWindow}; color:${tokens.fg};
   font:${tokens.type.textMd}; position:relative; }
 .wash-net-head { display:flex; align-items:stretch; padding:0 6px; border-bottom:1px solid ${tokens.borderMenu}; }
-.wash-net-head h1 { font-size:14px; font-weight:600; margin:0; }
+.wash-net-head h1 { font-size:${tokens.fontSizeBase}; font-weight:600; margin:0; }
 .wash-net-toolbar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:8px 12px; border-bottom:1px solid ${tokens.borderMenu}; }
 .wash-net-addlabel { font-size:${tokens.fontSizeMd}; font-weight:600; color:${tokens.fgMuted}; align-self:center; margin-right:2px; }
 .wash-net-addlabel::after { content:":"; }
@@ -1659,7 +1659,7 @@ const STYLE = `
 .wash-net-list { display:flex; flex-direction:column; gap:6px; }
 .wash-net-empty { opacity:.6; font-size:${tokens.fontSizeMd}; padding:16px; text-align:center; }
 .wash-net-conn { display:grid; grid-template-columns:1fr auto; grid-template-rows:auto auto; gap:2px 8px;
-                 border:1px solid ${tokens.borderMenu}; border-radius:6px; padding:8px 10px; align-items:center; }
+                 border:1px solid ${tokens.borderMenu}; border-radius:${tokens.radiusLg}; padding:8px 10px; align-items:center; }
 .wash-net-conn-main { display:flex; align-items:baseline; gap:8px; }
 .wash-net-conn-name { font-weight:600; font-size:${tokens.fontSizeBase}; }
 .wash-net-conn-kind { font-size:${tokens.fontSizeSm}; font-weight:400; color:${tokens.fgInfo}; background:${tokens.bgInfo}; border-radius:${tokens.radiusSm}; padding:1px 7px; white-space:nowrap; }
@@ -1687,7 +1687,7 @@ const STYLE = `
 .wash-net-dhcp-row { display:flex; gap:6px; }
 .wash-net-dhcp-row input { width:5.5em; }
 .wash-net-diags { display:flex; flex-direction:column; gap:4px; margin-bottom:12px; }
-.wash-net-diag { display:flex; gap:8px; align-items:baseline; font-size:${tokens.fontSizeMd}; padding:6px 10px; border-radius:6px; border:1px solid; }
+.wash-net-diag[data-sev] { display:flex; gap:8px; align-items:baseline; font-size:${tokens.fontSizeMd}; padding:6px 10px; border-radius:${tokens.radiusLg}; border:1px solid; }
 .wash-net-diag[data-sev="error"] { background:color-mix(in srgb, ${tokens.accentRed} 14%, transparent); border-color:color-mix(in srgb, ${tokens.accentRed} 45%, transparent); color:${tokens.fgDanger}; }
 .wash-net-diag[data-sev="warning"] { background:color-mix(in srgb, ${tokens.accentAmber} 14%, transparent); border-color:color-mix(in srgb, ${tokens.accentAmber} 45%, transparent); color:${tokens.fgWarning}; }
 .wash-net-diag-sev { font-weight:700; }
@@ -1695,10 +1695,10 @@ const STYLE = `
 .wash-net-diag-path { opacity:.6; font-family:${tokens.fontMono}; font-size:${tokens.fontSizeSm}; }
 .wash-net-matrix { margin-bottom:14px; }
 .wash-net-grid { display:grid; gap:2px; font-size:${tokens.fontSizeSm}; }
-.wash-net-grid-corner { opacity:.5; padding:3px 6px; font-size:10px; }
+.wash-net-grid-corner { opacity:.5; padding:3px 6px; font-size:${tokens.fontSizeSm}; }
 .wash-net-grid-h { text-align:center; padding:3px 4px; font-weight:600; color:${tokens.accentBlue}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wash-net-grid-rh { padding:3px 6px; font-weight:600; display:flex; align-items:center; }
-.wash-net-cell { border:1px solid ${tokens.borderMenu}; border-radius:4px; background:${tokens.bgInset}; color:${tokens.fg}; cursor:pointer; padding:4px 0; font-size:${tokens.fontSizeSm}; }
+.wash-net-cell { border:1px solid ${tokens.borderMenu}; border-radius:${tokens.radiusMd}; background:${tokens.bgInset}; color:${tokens.fg}; cursor:pointer; padding:4px 0; font-size:${tokens.fontSizeSm}; }
 .wash-net-cell:hover:not(:disabled) { border-color:${tokens.borderFocus}; }
 .wash-net-cell[data-state="allow"] { background:color-mix(in srgb, ${tokens.accentGreen} 16%, transparent); color:${tokens.fgSuccess}; border-color:color-mix(in srgb, ${tokens.accentGreen} 45%, transparent); }
 .wash-net-cell[data-state="block"] { background:color-mix(in srgb, ${tokens.accentRed} 14%, transparent); color:${tokens.fgDanger}; border-color:color-mix(in srgb, ${tokens.accentRed} 45%, transparent); }
@@ -1709,11 +1709,11 @@ const STYLE = `
 .wash-net-l2 { margin:12px 0 16px; }
 .wash-net-l2-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .wash-net-l2-addv { display:flex; gap:4px; align-items:center; }
-.wash-net-l2-addv input { width:5em; background:${tokens.bgInset}; border:1px solid ${tokens.borderMenu}; border-radius:5px; color:${tokens.fg}; padding:3px 6px; font-size:${tokens.fontSizeMd}; }
+.wash-net-l2-addv input { width:5em; background:${tokens.bgInset}; border:1px solid ${tokens.borderMenu}; border-radius:${tokens.radiusMd}; color:${tokens.fg}; padding:3px 6px; font-size:${tokens.fontSizeMd}; }
 .wash-net-l2-grid { margin-top:6px; }
 .wash-net-l2-grid .wash-net-grid-h { display:flex; flex-direction:column; align-items:center; gap:3px; }
 .wash-net-l2-transit { opacity:.65; }
-.wash-net-l2-vmode { font-size:8px; text-transform:uppercase; letter-spacing:.04em; border:1px solid color-mix(in srgb, ${tokens.accentGreen} 45%, transparent); background:color-mix(in srgb, ${tokens.accentGreen} 16%, transparent); color:${tokens.fgSuccess}; border-radius:8px; padding:0 5px; cursor:pointer; line-height:1.5; }
+.wash-net-l2-vmode { font-size:8px; text-transform:uppercase; letter-spacing:.04em; border:1px solid color-mix(in srgb, ${tokens.accentGreen} 45%, transparent); background:color-mix(in srgb, ${tokens.accentGreen} 16%, transparent); color:${tokens.fgSuccess}; border-radius:${tokens.radiusXl}; padding:0 5px; cursor:pointer; line-height:1.5; }
 .wash-net-l2-vmode[data-transit="true"] { border-color:color-mix(in srgb, ${tokens.accentAmber} 45%, transparent); background:color-mix(in srgb, ${tokens.accentAmber} 14%, transparent); color:${tokens.accentAmber}; }
 .wash-net-l2-vmode:disabled { opacity:.6; cursor:default; }
 .wash-net-l2-cell[data-state="none"] { background:${tokens.bgInset}; color:${tokens.fgDim}; border-color:${tokens.borderMenu}; }
@@ -1721,13 +1721,13 @@ const STYLE = `
 .wash-net-l2-cell[data-state="tagged"] { background:color-mix(in srgb, ${tokens.accentViolet} 16%, transparent); color:${tokens.accentViolet}; border-color:color-mix(in srgb, ${tokens.accentViolet} 50%, transparent); font-weight:600; }
 .wash-net-l2-vdel { background:none; border:none; color:${tokens.fgMuted}; cursor:pointer; margin-left:5px; font-size:${tokens.fontSizeBase}; line-height:1; }
 .wash-net-l2-vdel:hover { color:${tokens.accentRed}; }
-.wash-net-l2-legend { font-size:10px; opacity:.6; margin-top:6px; }
+.wash-net-l2-legend { font-size:${tokens.fontSizeSm}; opacity:.6; margin-top:6px; }
 .wash-net-l2-legend code { font-family:${tokens.fontMono}; }
 .wash-net-adv-toggle { cursor:pointer; user-select:none; }
 .wash-net-adv-kind { margin:6px 0 10px; }
 .wash-net-adv-h { display:flex; align-items:center; gap:8px; font-size:${tokens.fontSizeMd}; font-weight:600; color:${tokens.accentBlue}; margin-bottom:4px; }
-.wash-net-adv-item { border:1px solid ${tokens.borderMenu}; border-radius:6px; padding:6px 8px; margin-bottom:4px; display:flex; flex-direction:column; gap:4px; }
-.wash-net-adv-item .wash-net-btn { align-self:flex-end; }
+.wash-net-adv-item { border:1px solid ${tokens.borderMenu}; border-radius:${tokens.radiusLg}; padding:6px 8px; margin-bottom:4px; display:flex; flex-direction:column; gap:4px; }
+.wash-net-adv-item > button { align-self:flex-end; }
 .wash-net-conn-actions { grid-row:1 / span 2; grid-column:2; display:flex; gap:4px; align-items:center; }
 .wash-net-conn[data-status="new"] { border-color:color-mix(in srgb, ${tokens.accentGreen} 45%, transparent); }
 .wash-net-conn[data-status="edited"] { border-color:color-mix(in srgb, ${tokens.accentAmber} 45%, transparent); }
@@ -1746,41 +1746,42 @@ const STYLE = `
 .wash-net-pending-msg { flex:1; font-size:${tokens.fontSizeMd}; color:${tokens.accentAmber}; }
 .wash-net-greyed { display:flex; gap:10px; align-items:center; margin-top:14px; padding-top:10px; border-top:1px dashed ${tokens.borderMenu}; }
 .wash-net-lock { font-size:${tokens.fontSizeMd}; opacity:.45; }
-.wash-net-hint { font-size:${tokens.fontSizeSm}; opacity:.4; font-style:italic; }
-.wash-net-wizard { border:1px solid ${tokens.borderFocus}; border-radius:8px; padding:10px 12px; margin-bottom:12px; background:${tokens.bgMenu}; }
+.wash-net-hint { font-size:${tokens.fontSizeSm}; color:${tokens.fgMuted}; }
+.wash-net-wizard { border:1px solid ${tokens.borderFocus}; border-radius:${tokens.radiusXl}; padding:10px 12px; margin-bottom:12px; background:${tokens.bgMenu}; }
 .wash-net-wizard-title { font-size:${tokens.fontSizeBase}; font-weight:600; margin-bottom:8px; }
 .wash-net-wizard-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
-.wash-net-field { display:grid; grid-template-columns:130px 1fr; align-items:center; gap:8px; margin:5px 0; }
+.wash-net-field { display:grid; grid-template-columns:min(130px, 40%) minmax(0, 1fr); align-items:center; gap:8px; margin:5px 0; }
 .wash-net-label { font-size:${tokens.fontSizeMd}; opacity:.85; }
 .wash-net-derived { font-size:${tokens.fontSizeMd}; font-family:${tokens.fontMono}; opacity:.8; }
-.wash-net-field input, .wash-net-field select, .wash-net-field textarea {
-  background:${tokens.bgMenu}; color:${tokens.fg}; border:1px solid ${tokens.borderMenu}; border-radius:4px; padding:3px 6px; font:inherit; }
-.wash-net-field input:focus, .wash-net-field select:focus, .wash-net-field textarea:focus {
-  outline:none; border-color:${tokens.borderFocus}; }
+.wash-net-field input:not([type="checkbox"], [type="radio"]), .wash-net-field select, .wash-net-field textarea, .wash-net-method select {
+  min-width:0; box-sizing:border-box; background:${tokens.bgInset}; color:${tokens.fg}; border:1px solid ${tokens.borderMenu};
+  border-radius:${tokens.radiusSm}; padding:4px 8px; font:${tokens.type.textMd}; }
+.wash-net-field select, .wash-net-method select { background:${tokens.bgMenu}; border-radius:${tokens.radiusMd}; cursor:pointer; }
+.wash-net-field > input[type="checkbox"] { justify-self:start; margin:0; }
+.wash-net-app :is(input[type="checkbox"], input[type="radio"]) { accent-color:${tokens.accentBlue}; }
 .wash-net-field textarea { resize:vertical; font:${tokens.type.monoMd}; }
 .wash-net-reflist { display:flex; flex-wrap:wrap; gap:8px; }
 .wash-net-reflist label { display:flex; gap:4px; align-items:center; font-size:${tokens.fontSizeMd}; }
-.wash-net-diag { grid-column:2; font-size:${tokens.fontSizeSm}; color:${tokens.accentAmber}; }
+.wash-net-field .wash-net-diag { grid-column:2; font-size:${tokens.fontSizeSm}; color:${tokens.fgWarning}; overflow-wrap:anywhere; }
 .wash-net-field.error input, .wash-net-field.error select, .wash-net-field.error textarea { border-color:${tokens.borderDanger}; }
-.wash-net-field.error .wash-net-diag { color:${tokens.accentRed}; }
+.wash-net-field.error .wash-net-diag { color:${tokens.fgDanger}; }
 .wash-net-members { display:flex; flex-wrap:wrap; gap:10px; }
 .wash-net-addressing { margin-top:6px; }
 .wash-net-addressing .wash-net-form { padding:0; }
 .wash-net-group { border:none; padding:0; margin:0; }
 .wash-net-method { margin:5px 0; }
-.wash-net-method select { width:100%; background:${tokens.bgMenu}; color:${tokens.fg}; border:1px solid ${tokens.borderMenu}; border-radius:4px; padding:4px 6px; font:inherit; }
-.wash-net-method select:focus { outline:none; border-color:${tokens.borderFocus}; }
+.wash-net-method select { width:100%; }
 .wash-net-grouplabel { font-size:${tokens.fontSizeSm}; opacity:.6; text-transform:uppercase; letter-spacing:.04em; margin:6px 0 2px; }
 .wash-net-wg-key { display:flex; gap:6px; }
 .wash-net-wg-key input { flex:1; min-width:0; }
 .wash-net-wg-endpoint { display:flex; gap:6px; }
 .wash-net-wg-endpoint input:first-child { flex:1; min-width:0; }
 .wash-net-wg-endpoint input:last-child { width:72px; }
-.wash-net-wg-peer { border:1px solid ${tokens.borderMenu}; border-radius:4px; padding:6px 8px; margin:4px 0; }
+.wash-net-wg-peer { border:1px solid ${tokens.borderMenu}; border-radius:${tokens.radiusMd}; padding:6px 8px; margin:4px 0; }
 .wash-net-wg-import { display:flex; flex-direction:column; gap:6px; margin:4px 0 8px; padding:8px;
-  background:${tokens.bgInset}; border:1px solid ${tokens.borderMenu}; border-radius:4px; }
+  background:${tokens.bgInset}; border:1px solid ${tokens.borderMenu}; border-radius:${tokens.radiusMd}; }
 .wash-net-wg-importbox { width:100%; box-sizing:border-box; resize:vertical; font:${tokens.type.monoSm};
-  background:${tokens.bgCanvas}; color:${tokens.fg}; border:1px solid ${tokens.borderMenu}; border-radius:3px; padding:5px 6px; }
+  background:${tokens.bgCanvas}; color:${tokens.fg}; border:1px solid ${tokens.borderMenu}; border-radius:${tokens.radiusSm}; padding:5px 6px; }
 .wash-net-wg-importbar { display:flex; align-items:center; gap:6px; }
 .wash-net-wg-importerr { color:${tokens.fgDanger}; font-size:${tokens.fontSizeSm}; }
 .wash-net-addressing .wash-net-group { margin:0 0 6px; }
@@ -1790,18 +1791,12 @@ const STYLE = `
 .wash-net-wifi-off { display:flex; align-items:center; gap:10px; padding:8px 0; }
 .wash-net-aplist { display:flex; flex-direction:column; gap:3px; max-height:160px; overflow:auto; margin-top:4px; }
 .wash-net-ap { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%;
-  background:${tokens.bgMenu}; color:${tokens.fg}; border:1px solid ${tokens.borderMenu}; border-radius:4px; padding:5px 9px; font:inherit; cursor:pointer; text-align:left; }
+  background:${tokens.bgMenu}; color:${tokens.fg}; border:1px solid ${tokens.borderMenu}; border-radius:${tokens.radiusMd}; padding:5px 9px; font:inherit; cursor:pointer; text-align:left; }
 .wash-net-ap:hover { background:${tokens.bgRowHover}; border-color:${tokens.borderFocus}; }
 .wash-net-ap[data-inuse="1"] { border-color:color-mix(in srgb, ${tokens.accentGreen} 45%, transparent); }
 .wash-net-ap-ssid { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wash-net-ap-meta { font-size:${tokens.fontSizeMd}; opacity:.7; flex-shrink:0; font-family:${tokens.fontMono}; }
-.wash-net-btn { display:inline-flex; align-items:center; gap:5px; background:${tokens.bgRowHover}; color:${tokens.fg}; border:1px solid ${tokens.borderMenu}; border-radius:4px; padding:4px 10px; font:inherit; cursor:pointer; }
 .wash-net-ico { flex-shrink:0; opacity:.9; }
-.wash-net-btn:hover:not(:disabled) { background:${tokens.bgRowSelected}; }
-.wash-net-btn.primary { background:${tokens.accentBlue}; border-color:${tokens.accentBlue}; color:#fff; }
-.wash-net-btn.primary:hover:not(:disabled) { background:color-mix(in srgb, ${tokens.accentBlue} 80%, #fff); }
-.wash-net-btn.ghost { background:transparent; opacity:.7; }
-.wash-net-btn:disabled { opacity:.4; cursor:default; }
 
 /* --- apply terminal (B3) --- */
 .wash-net-apply { border-top:1px solid ${tokens.borderMenu}; display:flex; flex-direction:column; flex-shrink:0; }
@@ -1821,7 +1816,7 @@ const STYLE = `
 .wash-net-step[data-state="done"] .wash-net-stepnode { background:color-mix(in srgb, ${tokens.accentGreen} 50%, transparent); border-color:color-mix(in srgb, ${tokens.accentGreen} 50%, transparent); color:${tokens.fgSuccess}; }
 .wash-net-step[data-state="active"] .wash-net-stepnode { border-color:${tokens.accentBlue}; color:${tokens.fgInfo}; background:${tokens.bgInset}; box-shadow:0 0 0 3px color-mix(in srgb, ${tokens.accentBlue} 20%, transparent); }
 .wash-net-step[data-state="bad"] .wash-net-stepnode { background:color-mix(in srgb, ${tokens.accentRed} 50%, transparent); border-color:color-mix(in srgb, ${tokens.accentRed} 50%, transparent); color:${tokens.fgDanger}; }
-.wash-net-steplabel { font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:${tokens.fgMuted}; }
+.wash-net-steplabel { font-size:${tokens.fontSizeSm}; text-transform:uppercase; letter-spacing:.04em; color:${tokens.fgMuted}; }
 .wash-net-step[data-state="done"] .wash-net-steplabel { color:${tokens.accentGreen}; }
 .wash-net-step[data-state="active"] .wash-net-steplabel { color:${tokens.fgInfo}; }
 .wash-net-step[data-state="bad"] .wash-net-steplabel { color:${tokens.accentRed}; }
@@ -1845,7 +1840,7 @@ const STYLE = `
 .wash-net-confirm { position:absolute; top:0; left:0; right:0; z-index:50;
   display:flex; align-items:center; gap:8px; padding:8px 12px;
   background:${tokens.bgDenied}; border-bottom:1px solid color-mix(in srgb, ${tokens.accentAmber} 45%, transparent); box-shadow:0 4px 12px rgba(0,0,0,.45); }
-.wash-net-countdown { flex:1; position:relative; height:22px; border-radius:4px; overflow:hidden; background:${tokens.bgInset}; border:1px solid color-mix(in srgb, ${tokens.accentAmber} 45%, transparent); display:flex; align-items:center; }
+.wash-net-countdown { flex:1; position:relative; height:22px; border-radius:${tokens.radiusMd}; overflow:hidden; background:${tokens.bgInset}; border:1px solid color-mix(in srgb, ${tokens.accentAmber} 45%, transparent); display:flex; align-items:center; }
 .wash-net-countbar { position:absolute; inset:0 auto 0 0; background:color-mix(in srgb, ${tokens.accentAmber} 18%, transparent); transition:width .25s linear; }
 .wash-net-counttext { position:relative; padding:0 8px; font-size:${tokens.fontSizeSm}; color:${tokens.fgWarning}; }
 `;

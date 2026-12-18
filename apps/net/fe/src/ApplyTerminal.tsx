@@ -10,6 +10,7 @@
 // Pure renderer — all state lives in the App (main.tsx).
 
 import { For, Show, Switch, Match } from "solid-js";
+import { SmallBtn } from "@wash/ui";
 
 export interface ApplyEvent {
   seq: number;
@@ -132,8 +133,8 @@ export function ApplyTerminal(props: ApplyTerminalProps) {
               Keep changes? Auto-reverting in {secs()}s
             </span>
           </div>
-          <button data-wash-hit class="wash-net-btn" data-testid="discard-button" onClick={() => props.onDiscard()}>Discard</button>
-          <button data-wash-hit class="wash-net-btn primary" data-testid="keep-button" onClick={() => props.onKeep()}>Keep</button>
+          <SmallBtn data-testid="discard-button" onClick={() => props.onDiscard()}>Discard</SmallBtn>
+          <SmallBtn variant="primary" data-testid="keep-button" onClick={() => props.onKeep()}>Keep</SmallBtn>
         </div>
       </Show>
     </div>

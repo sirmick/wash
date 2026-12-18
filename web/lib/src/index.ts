@@ -4,6 +4,7 @@ export { tokens, accentColor } from './tokens';
 export type { Tokens } from './tokens';
 export { packs, availablePacks, defaultPackId, getPack, applyScheme, washAppearance, onAppearanceChange } from './packs';
 export type { Pack } from './packs';
+export { LogRow } from './log-row';
 export { severityColor } from './severity';
 export { fmtBytes, fmtRate, fmtUptime, fmtClockTime } from './format';
 export { saveDownload, saveDownloadURL } from './save-download';
@@ -122,7 +123,7 @@ export type {
   SettingsPanelProps,
   DefineSettingsPanelOptions,
 } from './define-settings-panel';
-export { Section, Row, SmallBtn, Select, Input, Checkbox, ServiceBadge } from './panel-kit';
+export { Section, Row, SmallBtn, Select, Input, SearchField, Checkbox, ServiceBadge } from './panel-kit';
 export { TransportControls, VolumeSlider, NowPlaying, SeekBar, MediaList } from './media';
 export type { TransportControlsProps, VolumeSliderProps, NowPlayingProps, SeekBarProps, MediaListProps } from './media';
 export { createAudioSource } from './audio-source';

@@ -44,6 +44,25 @@ const desktopJSONPath = (xdg: string) => join(xdg, 'wash', 'desktop.json');
 test.describe('wash-settings', () => {
   test.setTimeout(15_000);
 
+  test('narrow panes keep wallpaper and timeout controls inside the window', async ({ page, router }) => {
+    await page.goto(router.url);
+    await router.controlRequest({ t: 'launch', app_id: 'com.wash.settings' });
+    const app = page.locator('wash-app-settings');
+    await expect(app).toBeVisible();
+    const id = Number(await app.getAttribute('data-wash-window'));
+    await page.evaluate(id => window.wash.resizeWindow(id, 420, 450), id);
+    await expect.poll(async () => (await app.boundingBox())!.width).toBeLessThanOrEqual(420);
+    const choose = app.getByTestId('settings-choose-image');
+    await expect(choose).toBeVisible();
+    const box = (await choose.boundingBox())!;
+    const frame = (await app.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width);
+    await app.getByRole('button', { name: 'Screensaver', exact: true }).click();
+    const timeout = app.getByTestId('screensaver-timeout');
+    await expect(timeout).toBeVisible();
+    expect((await timeout.boundingBox())!.width).toBeGreaterThan(80);
+  });
+
   test('settings.write persists desktop.json; settings.read returns the value', async ({ router }) => {
     const launch = await router.controlRequest({ t: 'launch', app_id: 'com.wash.settings' });
     expect(launch.t).toBe('launched');

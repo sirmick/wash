@@ -13,7 +13,7 @@
 
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import type { Component, JSX } from 'solid-js';
-import { Button, Chip, createAppBus, defineWashApp, Input, StatusBar, tokens } from '@wash/ui';
+import { Button, SearchField, Chip, createAppBus, defineWashApp, StatusBar, tokens } from '@wash/ui';
 import { serviceBadge, isActive as isActiveState, isFailed as isFailedState, type BadgeTone } from './service-status.ts';
 import {
   CircleAlert,
@@ -25,7 +25,6 @@ import {
   Play,
   RefreshCcw,
   RotateCcw,
-  Search,
   ToggleLeft,
   ToggleRight,
 } from 'lucide-solid';
@@ -146,17 +145,15 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
   return (
     <>
       <div data-testid="srv-toolbar" style={toolbarStyle}>
-        <div style={searchWrapStyle}>
-          <Search size={12} />
-          <Input
-            type="text"
-            placeholder="Filter services…"
-            data-testid="srv-search"
-            value={search()}
-            onInput={(e) => setSearch(e.currentTarget.value)}
-            style={searchInputStyle}
-          />
-        </div>
+        <SearchField
+          aria-label="Filter services"
+          wrapperStyle={{ flex: 1, 'max-width': '320px' }}
+          type="text"
+          placeholder="Filter services…"
+          data-testid="srv-search"
+          value={search()}
+          onInput={(e) => setSearch(e.currentTarget.value)}
+        />
         <Button
           variant="icon"
           data-testid="srv-refresh"
@@ -167,7 +164,7 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
           <RefreshCcw size={14} />
         </Button>
         <label data-wash-hit style={toggleLabelStyle} data-testid="srv-auto-label">
-          <input
+          <input data-wash-field
             type="checkbox"
             data-testid="srv-auto"
             checked={autoRefresh()}
@@ -178,6 +175,13 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
         </label>
       </div>
 
+      <style>{`
+        .wash-service-row { grid-template-columns: 110px minmax(0, 1fr) 90px auto; gap: 12px; }
+        @container wash-services (max-width: 560px) {
+          .wash-service-row { grid-template-columns: 110px minmax(0, 1fr) auto; gap: 6px; }
+          .wash-service-name { grid-column: 1 / -1; grid-row: 1; }
+        }
+      `}</style>
       <div style={bodyStyle}>
         <Show
           when={initSys() !== ''}
@@ -253,10 +257,11 @@ const ServiceRow: Component<{
       data-testid={`srv-row-${s().name}`}
       data-active={isActive() ? 'true' : undefined}
       data-failed={isFailed() ? 'true' : undefined}
+      class="wash-service-row"
       style={rowStyle}
     >
       <StatusBadge active={s().active} sub={s().sub} />
-      <div style={nameColStyle}>
+      <div class="wash-service-name" style={nameColStyle}>
         <div data-testid={`srv-name-${s().name}`} style={nameStyle}>{s().name}</div>
         <Show when={s().description}>
           <div style={descStyle}>{s().description}</div>
@@ -344,7 +349,7 @@ const TONE_STYLE: Record<BadgeTone, { bg: string; fg: string }> = {
   failed: { bg: tokens.bgDanger, fg: tokens.fgDanger },
   active: { bg: tokens.bgSuccess, fg: tokens.fgSuccess },
   transitioning: { bg: tokens.bgWarning, fg: tokens.fgWarning },
-  inactive: { bg: tokens.bgNeutral, fg: tokens.fgDim },
+  inactive: { bg: tokens.bgNeutral, fg: tokens.fgMuted },
 };
 
 const StatusBadge: Component<{ active: string; sub: string }> = (props) => {
@@ -407,30 +412,6 @@ const toolbarStyle: JSX.CSSProperties = {
   'min-height': '30px',
 };
 
-const searchWrapStyle: JSX.CSSProperties = {
-  display: 'inline-flex',
-  'align-items': 'center',
-  gap: '6px',
-  background: tokens.bgInset,
-  border: `1px solid ${tokens.borderMenu}`,
-  'border-radius': `${tokens.radiusSm}`,
-  padding: '0 8px',
-  height: '22px',
-  flex: 1,
-  'max-width': '320px',
-  color: tokens.fgDim,
-};
-
-const searchInputStyle: JSX.CSSProperties = {
-  flex: 1,
-  background: 'transparent',
-  border: 'none',
-  outline: 'none',
-  color: tokens.fg,
-  font: tokens.type.textMd,
-  height: '20px',
-};
-
 // Footprint override on top of <Button variant="icon"> (the icon base
 // supplies the transparent chrome, flex-centering, radius and cursor).
 const toolbarBtnStyle: JSX.CSSProperties = {
@@ -454,6 +435,8 @@ const checkboxStyle: JSX.CSSProperties = {
 };
 
 const bodyStyle: JSX.CSSProperties = {
+  'container-type': 'inline-size',
+  'container-name': 'wash-services',
   flex: 1,
   overflow: 'auto',
 };
@@ -465,9 +448,7 @@ const listStyle: JSX.CSSProperties = {
 
 const rowStyle: JSX.CSSProperties = {
   display: 'grid',
-  'grid-template-columns': '110px 1fr 90px auto',
   'align-items': 'center',
-  gap: '12px',
   padding: '8px 12px',
   'border-bottom': `1px solid ${tokens.borderMenu}`,
 };
@@ -492,7 +473,7 @@ const nameStyle: JSX.CSSProperties = {
 
 const descStyle: JSX.CSSProperties = {
   font: tokens.type.textMd,
-  color: tokens.fgDim,
+  color: tokens.fgMuted,
   overflow: 'hidden',
   'text-overflow': 'ellipsis',
   'white-space': 'nowrap',

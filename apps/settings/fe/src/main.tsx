@@ -309,6 +309,11 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
 
   return (
     <>
+      <style>{`
+        @container wash-settings-pane (max-width: 360px) {
+          .wash-settings-pane > * { --wash-row-columns: minmax(0, 1fr); }
+        }
+      `}</style>
       <div style={layoutStyle}>
         <div style={railStyle}>
           <RailItem label="Desktop" active={section() === 'desktop'} onClick={() => navigate('desktop')} />
@@ -323,7 +328,7 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
             )}
           </For>
         </div>
-        <div style={paneStyle}>
+        <div class="wash-settings-pane" style={paneStyle}>
           <Show when={section() === 'desktop'}>
             <DesktopPane
               pack={pack()}
@@ -474,15 +479,15 @@ const DesktopPane: Component<{
       </Section>
 
       <Section title="Custom wallpaper">
-        <div style={{ display: 'flex', gap: '12px', 'align-items': 'flex-start' }}>
+        <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '12px', 'align-items': 'flex-start' }}>
           <Thumbnail color={props.fallback} />
-          <div style={{ flex: 1, display: 'flex', 'flex-direction': 'column', gap: '6px' }}>
+          <div style={{ flex: '1 1 180px', 'min-width': 0, display: 'flex', 'flex-direction': 'column', gap: '6px' }}>
             <div style={pathRowStyle}>
-              <Show when={props.path} fallback={<span style={{ opacity: 0.55 }}>using the pack wallpaper — choose an image to override</span>}>
+              <Show when={props.path} fallback={<span style={{ color: tokens.fgMuted, 'white-space': 'normal' }}>using the pack wallpaper — choose an image to override</span>}>
                 <span style={pathStyle} title={props.path}>{props.path}</span>
               </Show>
             </div>
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <div style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '6px' }}>
               <SmallBtn onClick={props.onChoose} data-testid="settings-choose-image">
                 <ImageIcon size={14} /> Choose image…
               </SmallBtn>
@@ -654,7 +659,7 @@ const PaletteSwatches: Component<{ packId: string }> = (props) => {
     <div
       style={{
         display: 'grid',
-        'grid-template-columns': 'repeat(auto-fill, minmax(220px, 1fr))',
+        'grid-template-columns': 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))',
         gap: '3px 16px',
       }}
     >
@@ -711,7 +716,7 @@ function normalizeHex(s: string): string {
 
 const layoutStyle: JSX.CSSProperties = {
   display: 'grid',
-  'grid-template-columns': '180px 1fr',
+  'grid-template-columns': 'min(180px, 31%) minmax(0, 1fr)',
   height: '100%',
   'box-sizing': 'border-box',
   background: tokens.bgWindow,
@@ -728,6 +733,8 @@ const railStyle: JSX.CSSProperties = {
 };
 
 const paneStyle: JSX.CSSProperties = {
+  'container-name': 'wash-settings-pane',
+  'container-type': 'inline-size',
   padding: '14px 18px',
   overflow: 'auto',
 };

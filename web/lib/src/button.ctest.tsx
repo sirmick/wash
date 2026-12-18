@@ -24,10 +24,8 @@ const styleOf = (variant: 'default' | 'primary' | 'danger') => {
 test('primary is its own variant, not a silent fallback to default', () => {
   const primary = styleOf('primary');
   expect(primary).not.toBe(styleOf('default'));
-  // Filled with the accent, lettered in the window surface — the pairing
-  // that inverts correctly across the five theme packs.
   expect(primary).toContain(tokens.accentBlue);
-  expect(primary).toContain(tokens.bgWindow);
+  expect(primary).toContain(tokens.fgOnAccent);
 });
 
 test('an unknown variant still falls back to default rather than rendering bare', () => {

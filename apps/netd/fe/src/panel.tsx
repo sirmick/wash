@@ -69,7 +69,7 @@ const Panel = (props: SettingsPanelProps) => {
       <Section title="Networking backend">
         <div style={{ display: 'flex', 'flex-direction': 'column', gap: '12px' }}>
           <Row label="Manage mode">
-            <select
+            <select data-wash-field
               data-testid="net-backend"
               value={mode()}
               onChange={(e) => choose(e.currentTarget.value)}
@@ -161,7 +161,6 @@ const textInputStyle: JSX.CSSProperties = {
   'border-radius': `${tokens.radiusMd}`,
   padding: '4px 8px',
   font: tokens.type.textMd,
-  outline: 'none',
 };
 
 defineSettingsPanel('wash-settings-panel-network', Panel);

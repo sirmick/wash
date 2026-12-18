@@ -188,6 +188,7 @@ const tokyo: Pack = {
     '--wash-accent-green': '#859900', // green
     '--wash-accent-teal': '#1f9e8a',
     '--wash-accent-cyan': '#2aa198', // cyan
+    '--wash-fg-on-accent': '#001319',
     '--wash-accent-blue': '#268bd2', // blue
     '--wash-accent-indigo': '#4a63c4',
     '--wash-accent-violet': '#6c71c4', // violet
@@ -319,6 +320,7 @@ const copland: Pack = {
     '--wash-accent-green': '#3f9a52',
     '--wash-accent-teal': '#2f9a8c',
     '--wash-accent-cyan': '#2f95ac',
+    '--wash-fg-on-accent': '#000000',
     '--wash-accent-blue': '#6c72b8', // Platinum periwinkle
     '--wash-accent-indigo': '#5a60a8',
     '--wash-accent-violet': '#8a5fb0',

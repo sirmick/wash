@@ -5,6 +5,7 @@
 // (+ hidden) is all `nmcli device wifi connect` / a netplan wifis: stanza needs.
 
 import { createSignal, For, Show } from "solid-js";
+import { SmallBtn } from "@wash/ui";
 
 export type AP = { ssid: string; signal: number; security: string; in_use: boolean };
 
@@ -68,7 +69,7 @@ export function WifiDialog(props: {
       <Show when={props.live && props.enabled === false}>
         <div class="wash-net-wifi-scan wash-net-wifi-off">
           <span class="wash-net-hint">Wi-Fi is turned off.</span>
-          <button data-wash-hit data-testid="wifi-radio-on" class="wash-net-btn primary" disabled={props.busy} onClick={() => props.onToggleRadio?.(true)}>Turn on Wi-Fi</button>
+          <SmallBtn data-testid="wifi-radio-on" variant="primary" disabled={props.busy} onClick={() => props.onToggleRadio?.(true)}>Turn on Wi-Fi</SmallBtn>
         </div>
       </Show>
 
@@ -76,9 +77,9 @@ export function WifiDialog(props: {
         <div class="wash-net-wifi-scan">
           <div class="wash-net-wifi-scanhead">
             <span class="wash-net-grouplabel">Available networks</span>
-            <button data-wash-hit data-testid="wifi-scan" class="wash-net-btn ghost" disabled={!!props.scanning} onClick={() => props.onScan?.()}>
+            <SmallBtn data-testid="wifi-scan" variant="ghost" disabled={!!props.scanning} onClick={() => props.onScan?.()}>
               {props.scanning ? "Scanning…" : "Scan"}
-            </button>
+            </SmallBtn>
           </div>
           <div class="wash-net-aplist">
             <For each={props.aps ?? []} fallback={<div class="wash-net-hint">{props.scanning ? "Scanning…" : "No networks found yet."}</div>}>
@@ -122,9 +123,9 @@ export function WifiDialog(props: {
       </Show>
 
       <div class="wash-net-wizard-actions">
-        <button data-wash-hit class="wash-net-btn" onClick={props.onCancel}>Cancel</button>
-        <button data-wash-hit data-testid="wifi-connect" class="wash-net-btn primary" disabled={!canConnect()}
-          onClick={() => props.onConnect(ssid(), security(), psk(), hidden())}>Connect</button>
+        <SmallBtn onClick={props.onCancel}>Cancel</SmallBtn>
+        <SmallBtn data-testid="wifi-connect" variant="primary" disabled={!canConnect()}
+          onClick={() => props.onConnect(ssid(), security(), psk(), hidden())}>Connect</SmallBtn>
       </div>
     </div>
   );

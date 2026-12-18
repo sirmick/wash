@@ -11,8 +11,8 @@
 
 import { For, Show, createSignal, onCleanup, onMount } from 'solid-js';
 import type { Component, JSX } from 'solid-js';
-import { CheckCircle2, Download, RefreshCw, Search, Trash2, X, XCircle } from 'lucide-solid';
-import { Button, Chip, ConfirmDialog, Menu, MenuItem, MenuSeparator, StatusBar, Terminal, createAppBus, defineWashApp, tokens } from '@wash/ui';
+import { CheckCircle2, Download, RefreshCw, Trash2, X, XCircle } from 'lucide-solid';
+import { Button, SearchField, Chip, ConfirmDialog, Menu, MenuItem, MenuSeparator, StatusBar, Terminal, createAppBus, defineWashApp, tokens } from '@wash/ui';
 import type { TerminalAPI } from '@wash/ui';
 
 interface Package {
@@ -336,24 +336,23 @@ const App: Component<{ instance: string; host: HTMLElement }> = (props) => {
           shrink under the button; button is flex-shrink:0 + matching
           height so it lines up cleanly with the input. */}
       <div style={toolbarStyle}>
-        <div style={searchContainerStyle}>
-          <Search size={14} style={searchIconStyle} />
-          <input
-            type="text"
-            data-testid="pkg-search"
-            placeholder="Search packages…"
-            value={query()}
-            onInput={(e) => {
-              setQuery(e.currentTarget.value);
-              scheduleSearch(e.currentTarget.value);
-              // Persist the search string (debounced) so a reconnect
-              // reopens the window on the same query.
-              saveState({ query: e.currentTarget.value });
-            }}
-            style={searchInputStyle}
-            disabled={!!backendError()}
-          />
-        </div>
+        <SearchField
+          aria-label="Search packages"
+          wrapperStyle={{ flex: 1 }}
+          type="text"
+          data-testid="pkg-search"
+          placeholder="Search packages…"
+          value={query()}
+          onInput={(e) => {
+            setQuery(e.currentTarget.value);
+            scheduleSearch(e.currentTarget.value);
+            // Persist the search string (debounced) so a reconnect
+            // reopens the window on the same query.
+            saveState({ query: e.currentTarget.value });
+          }}
+          style={{ height: `${TOOLBAR_CTRL_HEIGHT}px` }}
+          disabled={!!backendError()}
+        />
         <Show when={toolbarAction()}>
           <Button
             size="sm"
@@ -575,38 +574,6 @@ const toolbarStyle: JSX.CSSProperties = {
 };
 
 const TOOLBAR_CTRL_HEIGHT = 28;
-
-const searchContainerStyle: JSX.CSSProperties = {
-  position: 'relative',
-  flex: 1,
-  // Without min-width:0, the input's intrinsic width keeps the
-  // container at its preferred size and the sibling button gets
-  // pushed off the right edge of the window.
-  'min-width': 0,
-  display: 'flex',
-};
-
-const searchIconStyle: JSX.CSSProperties = {
-  position: 'absolute',
-  left: '8px',
-  top: '50%',
-  transform: 'translateY(-50%)',
-  color: tokens.fgMuted,
-  'pointer-events': 'none',
-};
-
-const searchInputStyle: JSX.CSSProperties = {
-  width: '100%',
-  height: `${TOOLBAR_CTRL_HEIGHT}px`,
-  padding: '0 10px 0 28px',
-  background: tokens.bgMenu,
-  border: `1px solid ${tokens.borderMenu}`,
-  'border-radius': `${tokens.radiusMd}`,
-  color: tokens.fg,
-  font: tokens.type.textMd,
-  outline: 'none',
-  'box-sizing': 'border-box',
-};
 
 const upgradeSystemBtnStyle: JSX.CSSProperties = {
   // Match the search input height + center the icon/label so the
