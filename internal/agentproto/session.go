@@ -138,6 +138,12 @@ type AgentSetThinking struct {
 	On  bool   `json:"on"`
 }
 
+// AgentSetDaybreak changes the access program of one direct Codex session.
+type AgentSetDaybreak struct {
+	Key string `json:"key"`
+	On  bool   `json:"on"`
+}
+
 // AgentSetMode switches the agent's approval preset (Row.Modes).
 type AgentSetMode struct {
 	Key  string `json:"key"`
@@ -225,6 +231,8 @@ func init() {
 		Doc: "Turn host-side auto-approval on or off for the session."})
 	register(Spec{Kind: "agent_set_thinking", Dir: Request, Payload: AgentSetThinking{}, From: "a frontend showing the session",
 		Doc: "Open or collapse the agent's thinking in the transcript by default, for this session."})
+	register(Spec{Kind: "agent_set_daybreak", Dir: Request, Payload: AgentSetDaybreak{}, From: "the session controller",
+		Doc: "Reopen an idle direct Codex session with or without Daybreak Blue."})
 	register(Spec{Kind: "agent_set_mode", Dir: Request, Payload: AgentSetMode{}, From: "a frontend showing the session",
 		Doc: "Switch the agent's approval preset. Refused for a reviewer."})
 	register(Spec{Kind: "agent_set_config", Dir: Request, Payload: AgentSetConfig{}, From: "a frontend showing the session",

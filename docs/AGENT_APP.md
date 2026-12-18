@@ -134,20 +134,28 @@ The saved selection includes the resolved model, so editing a catalog slot
 cannot redirect an existing selection. Ordinary ACP settings remain under
 `configs` and can change after startup.
 
-### Codex example
+### Daybreak Blue in Codex sessions
 
-On the New session tab, select a direct Codex model marked **Daybreak Blue**
-and tick its checkbox. A workspace member can request the same option with
+In an idle direct Codex session, select an eligible model and choose
+**Session → Turn on Daybreak Blue**. Choose **Turn off Daybreak Blue** to
+return to the adapter default and unlock the model picker. This affects only
+that conversation. Codex determines access. The menu and model label show
+what Wash requested because ACP gives no per-turn confirmation.
+
+Wash checks the current model against `$CODEX_HOME/models_cache.json`
+(default `~/.codex`). Refresh Codex discovery if access has changed.
+Missing or unreadable discovery data hides the option to enable Blue.
+You can still turn it off. Custom connections and workspace members do
+not offer the switch. A workspace member can request Blue at launch with
 `launch_options = { access_program = "daybreak_blue" }` in its TOML definition.
-Other agents keep their defaults.
 
-Wash reads the model list cached by Codex in `$CODEX_HOME/models_cache.json`
-(default `~/.codex`). Refresh Codex model discovery on this host if access
-has recently changed. A missing or unreadable cache hides the option.
-Wash passes `daybreak: true` and the resolved model in that adapter's
-`CODEX_CONFIG`, including on resume. The session stays on that model.
-Start a separate session to use another model. The label describes the
-request. Codex determines access and ACP provides no per-turn confirmation.
+Codex reads `CODEX_CONFIG` at startup. Wash prepares a new adapter with
+the requested settings, reopens the conversation in the same window and
+restores its model, mode and other ACP settings. Before the first turn
+Codex has no saved thread, so Wash opens a new empty thread instead.
+A failed history load never starts a blank conversation. Wash saves the
+choice for subsequent resumes. Finish active turns and background tasks
+before switching, and end any active workspace first.
 
 ### Setup tab
 

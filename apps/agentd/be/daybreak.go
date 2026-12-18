@@ -113,7 +113,7 @@ func (codexDriver) Options() []agentproto.LaunchOption {
 		ID: "access_program", Name: "Access program", Models: models,
 		Values: []agentproto.ConfigValue{{
 			Value: "daybreak_blue", Name: "Daybreak Blue",
-			Description: "Request Daybreak Blue for this agent. The model stays fixed for this session.",
+			Description: "Request Daybreak Blue for this agent. The model stays fixed while Blue is on.",
 		}},
 	}}
 }
@@ -149,5 +149,5 @@ func (codexDriver) Verify(sel agentproto.LaunchSelection, options []acp.ConfigOp
 			return nil
 		}
 	}
-	return fmt.Errorf("Daybreak Blue requested for %q but Codex did not select it. Restore that model or start a new session", model)
+	return fmt.Errorf("Daybreak Blue requested for %q but Codex did not select it. Restore that model or turn off Daybreak Blue", model)
 }

@@ -200,6 +200,9 @@ type hosted struct {
 	// "it died". heard is when the agent last sent anything (unix ms).
 	closing      atomic.Bool
 	sessionReady atomic.Bool
+	unprompted   atomic.Bool // true only between session/new and the first turn
+	switching    atomic.Bool // reserved for an access-program change
+	staging      atomic.Bool // ignore history replay while reopening a live conversation
 	heard        atomic.Int64
 	// pid is the adapter's process (workspace_supervisor.go).
 	pid int
@@ -328,6 +331,7 @@ func (h *hosted) run(t turn) {
 // beginTurn opens a turn: narration counts as "working" from here. abort
 // gives up this prompt's call (cancelTurn).
 func (h *hosted) beginTurn(t turn, abort context.CancelFunc) {
+	h.unprompted.Store(false)
 	h.mu.Lock()
 	h.turnLive = true
 	if h.turnEnd == nil {
@@ -785,6 +789,7 @@ func (h *hosted) publishRow() {
 		r.Yolo = snap.yolo
 		r.ShowThinking = snap.showThinking
 		r.Configs = publicConfigs(snap.configs)
+		r.DaybreakBlue = h.daybreakState(snap.configs, s.Adapters)
 		if h.selection != nil {
 			if a, ok := adapterByID(h.agent); ok && a.driver != nil {
 				a.driver.Decorate(*h.selection, r.Configs)
@@ -921,6 +926,9 @@ func sameRow(a, b agentproto.Row) bool {
 // consumes the same notifications in M4; this milestone renders none of
 // them, which is what makes it testable without a frontend.
 func (h *hosted) SessionUpdate(_ context.Context, n acp.SessionNotification) {
+	if h.staging.Load() {
+		return
+	}
 	h.heard.Store(time.Now().UnixMilli())
 	h.observeWorkspaceActivity(n.Update)
 	// The transcript first: it is what the app renders, and it must record
@@ -1613,10 +1621,17 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 		return nil
 	})
 
+	sdk.HandleFromVoid(bus, "agent_set_daybreak", func(_ *sdk.Conn, _ string, req agentproto.AgentSetDaybreak, from wire.Sender) error {
+		if h := lookupHosted(req.Key); h != nil && from.InstanceID != "" && controllerFor(h.key) == from.InstanceID {
+			h.requestDaybreak(req.On)
+		}
+		return nil
+	})
+
 	// agent_set_mode: switch the session's approval preset.
 	sdk.HandleFromVoid(bus, "agent_set_mode", func(_ *sdk.Conn, _ string, req agentproto.AgentSetMode, _ wire.Sender) error {
 		h := lookupHosted(req.Key)
-		if h == nil || req.Mode == "" || h.capability == "reviewer" {
+		if h == nil || h.switching.Load() || req.Mode == "" || h.capability == "reviewer" {
 			return nil
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -1636,11 +1651,19 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 	// reasoning effort, plan mode, …).
 	sdk.HandleFromVoid(bus, "agent_set_config", func(_ *sdk.Conn, _ string, req agentproto.AgentSetConfig, _ wire.Sender) error {
 		h := lookupHosted(req.Key)
-		if h == nil || req.ID == "" || h.capability == "reviewer" && req.ID == "mode" {
+		if h == nil || h.switching.Load() || req.ID == "" || h.capability == "reviewer" && req.ID == "mode" {
 			return nil
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
+		if h.blueRequested() {
+			for _, opt := range h.configsSnapshot() {
+				if opt.Category == "model" && opt.ID == req.ID && req.Value != h.selection.Model {
+					h.note("Turn off Daybreak Blue before changing models.")
+					return nil
+				}
+			}
+		}
 		res, err := h.client.SetConfigOption(ctx, h.sessionID, req.ID, req.Value)
 		if err != nil {
 			log.Printf("agentd: acp set_config key=%s id=%s value=%s: %v", h.key, req.ID, req.Value, err)

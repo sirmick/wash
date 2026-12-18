@@ -114,6 +114,7 @@ export const Launcher: Component<{
   const connection = () => (slot() ?? catalog()?.slots?.find((s) => s.slot === 'frontier') ?? catalog())?.connection;
   const offered = (model: string, provider = adapter(), via = connection()) =>
     (props.adapters.find((a) => a.id === provider)?.launch_options ?? []).filter((o): o is agentproto.LaunchOption & { values: agentproto.ConfigValue[] } =>
+      !(provider === 'codex' && o.id === 'access_program') &&
       (o.connection ?? '') === (via ?? '') && (!o.models?.length || o.models.includes(model)) && !!o.values?.length);
   const launchOptions = createMemo(() => offered(slot()?.model ?? props.form.model));
   const stale = () => Object.entries(props.form.launchOptions ?? {}).some(([id, value]) =>

@@ -299,6 +299,13 @@ export interface AgentSetConfig {
   value: string;
 }
 
+/** AgentSetDaybreak changes the access program of one direct Codex session. */
+export interface AgentSetDaybreak {
+  kind: 'agent_set_daybreak';
+  key: string;
+  on: boolean;
+}
+
 /**
  * AgentSetDefaultPrompt stores the default prompt. Empty text is a
  * deletion, not a validation failure.
@@ -1438,6 +1445,11 @@ export interface Row {
    */
   show_thinking?: boolean;
   /**
+   * DaybreakBlue is the requested program state (on, off, switching).
+   * Omitted when this session cannot switch access programs.
+   */
+  daybreak_blue?: string;
+  /**
    * Configs is the agent's generic settings block (model, reasoning
    * effort, plan mode…). Commands are its own slash commands.
    */
@@ -2206,6 +2218,7 @@ export type AgentdRequest =
   | AgentStop
   | AgentSetYolo
   | AgentSetThinking
+  | AgentSetDaybreak
   | AgentSetMode
   | AgentSetConfig
   | AgentAddRoot

@@ -127,3 +127,23 @@ func TestBlueWorkspaceSelectionIsPerMember(t *testing.T) {
 		}
 	}
 }
+
+func TestDaybreakOffClearsTranscriptSelection(t *testing.T) {
+	withStateDir(t)
+	h := hosted{agent: "codex", sessionID: "blue-off", cwd: t.TempDir(), selection: &agentproto.LaunchSelection{Model: "sol", Values: blueValues()}}
+	bindTranscript("acp:before-blue-off", h.sessionID, h.record(), h.cwd, t0)
+	appendPrompt("acp:before-blue-off", "keep this", t0)
+	defer releaseTranscript("acp:before-blue-off")
+	defer releaseTranscript("acp:after-blue-off")
+	record := launchRecord{Agent: "codex", replaceSelection: true}
+	if err := reconcileResume("acp:after-blue-off", h.sessionID, record, h.cwd, t0); err != nil {
+		t.Fatal(err)
+	}
+	meta, ok := readSessionMeta(transcriptPath(h.sessionID))
+	if !ok || meta.Selection != nil {
+		t.Fatalf("stale launch selection: %+v", meta)
+	}
+	if events := snapshot("acp:after-blue-off"); len(events) != 1 || events[0].Text != "keep this" {
+		t.Fatalf("lost original prompt: %+v", events)
+	}
+}

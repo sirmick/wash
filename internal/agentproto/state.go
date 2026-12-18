@@ -120,6 +120,9 @@ type Row struct {
 	// switched per session from the Session menu (agent_set_thinking). On
 	// the row so every window showing the session agrees.
 	ShowThinking bool `json:"show_thinking,omitempty"`
+	// DaybreakBlue is the requested program state (on, off, switching).
+	// Omitted when this session cannot switch access programs.
+	DaybreakBlue string `json:"daybreak_blue,omitempty"`
 	// Configs is the agent's generic settings block (model, reasoning
 	// effort, plan mode…). Commands are its own slash commands.
 	Configs  []Config  `json:"configs,omitempty"`

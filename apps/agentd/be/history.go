@@ -91,6 +91,8 @@ var (
 type launchRecord struct {
 	Agent, Connection, Catalog, Model string
 	Selection                         *agentproto.LaunchSelection
+	// A deliberate change to standard access must clear a previously saved selection.
+	replaceSelection bool
 }
 
 func (h *hosted) record() launchRecord {

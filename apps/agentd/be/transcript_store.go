@@ -606,7 +606,7 @@ func rewriteTranscript(sessionID string, launch launchRecord, cwd string, events
 		// The header is the launch record a later resume reads back: what
 		// this resume does not know (a resume knows its connection but not
 		// always its catalog) stays as it was.
-		if launch.Selection == nil {
+		if launch.Selection == nil && !launch.replaceSelection {
 			launch.Selection = old.Selection
 		}
 		for _, f := range []struct {

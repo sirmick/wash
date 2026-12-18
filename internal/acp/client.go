@@ -5,6 +5,7 @@ package acp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -148,6 +149,25 @@ func (c *Client) SetConfigOption(ctx context.Context, sessionID, configID, value
 	err := c.conn.Call(ctx, MethodSessionSetConfig,
 		SetConfigOptionRequest{SessionID: sessionID, ConfigID: configID, Value: value}, &res)
 	return res, err
+}
+
+// CloseSession releases the adapter's live thread without deleting its history.
+func (c *Client) CloseSession(ctx context.Context, sessionID string) error {
+	return c.conn.Call(ctx, MethodSessionClose, struct {
+		SessionID string `json:"sessionId"`
+	}{sessionID}, nil)
+}
+
+// ErrorReason exposes only the adapter's machine-readable reason code.
+func ErrorReason(err error) string {
+	var rpc *rpcError
+	var data struct {
+		Reason string `json:"reason"`
+	}
+	if errors.As(err, &rpc) {
+		_ = json.Unmarshal(rpc.Data, &data)
+	}
+	return data.Reason
 }
 
 // LoadSession resumes a previous session by id. The agent replays the

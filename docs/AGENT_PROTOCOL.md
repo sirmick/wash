@@ -129,6 +129,7 @@ edit by hand.
 | `agent_stop` | [`AgentStop`](#agentstop) | any frontend |  | End a session and its adapter. |
 | `agent_set_yolo` | [`AgentSetYolo`](#agentsetyolo) | a frontend showing the session |  | Turn host-side auto-approval on or off for the session. |
 | `agent_set_thinking` | [`AgentSetThinking`](#agentsetthinking) | a frontend showing the session |  | Open or collapse the agent's thinking in the transcript by default, for this session. |
+| `agent_set_daybreak` | [`AgentSetDaybreak`](#agentsetdaybreak) | the session controller |  | Reopen an idle direct Codex session with or without Daybreak Blue. |
 | `agent_set_mode` | [`AgentSetMode`](#agentsetmode) | a frontend showing the session |  | Switch the agent's approval preset. Refused for a reviewer. |
 | `agent_set_config` | [`AgentSetConfig`](#agentsetconfig) | a frontend showing the session |  | Change an agent setting (model, effort, …). A reviewer's mode cannot change. |
 | `agent_add_root` | [`AgentAddRoot`](#agentaddroot) | any frontend |  | Let the session reach another folder. |
@@ -410,6 +411,15 @@ AgentSetConfig changes one of the agent's own settings (Row.Configs): model, rea
 | `key` | `string` |  |
 | `id` | `string` |  |
 | `value` | `string` |  |
+
+#### AgentSetDaybreak
+
+AgentSetDaybreak changes the access program of one direct Codex session.
+
+| Field | Type | |
+|---|---|---|
+| `key` | `string` |  |
+| `on` | `boolean` |  |
 
 #### AgentSetDefaultPrompt
 
@@ -1211,6 +1221,7 @@ Row is one hosted agent session.
 | `modes?` | `Mode[]` |  |
 | `yolo?` | `boolean` | Yolo is wash answering this session's permission questions with "allow" instead of asking. Host-side and per-session; it is on the row so every surface that shows the session can SAY so — an auto-approving agent that looks like any other is the failure mode this flag exists to prevent. |
 | `show_thinking?` | `boolean` | ShowThinking is whether the transcript opens the agent's thinking by default. Set at launch from the catalog (a property of the model), switched per session from the Session menu (agent_set_thinking). On the row so every window showing the session agrees. |
+| `daybreak_blue?` | `string` | DaybreakBlue is the requested program state (on, off, switching). Omitted when this session cannot switch access programs. |
 | `configs?` | `Config[]` | Configs is the agent's generic settings block (model, reasoning effort, plan mode…). Commands are its own slash commands. |
 | `commands?` | `Command[]` |  |
 | `detached?` | `boolean` | Detached marks a session still running with no window pointing at it — the sidebar offers Reattach rather than focus. |

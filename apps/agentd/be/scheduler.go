@@ -152,6 +152,13 @@ func (s *scheduleStore) execute(t scheduledTask, h *hosted, c *sdk.Conn) {
 		}
 		rec := launchRecord{Agent: t.Start.Agent, Catalog: t.Start.Catalog, Model: t.Start.Model, Connection: t.Connection}
 		rec.Selection = t.Selection
+		// A live Session menu switch can supersede the choice captured when
+		// scheduling. Fresh runs below still use the saved launch template.
+		if t.Start.Agent == "codex" {
+			if saved, ok := resolveResumeTarget(t.SessionID); ok && saved.Agent == rec.Agent && saved.Connection == rec.Connection {
+				rec.Selection = saved.Selection
+			}
+		}
 		h, err = resumeHosted(rec, t.Start.Cwd, t.SessionID, c)
 		finishResume(t.SessionID)
 		if err != nil {

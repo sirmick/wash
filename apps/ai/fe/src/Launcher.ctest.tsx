@@ -188,6 +188,19 @@ test('launchBlocker with nothing chosen asks for a catalog', () => {
   expect(launchBlocker({ ...emptyForm(), catalog: 'anthropic' }, catalogs)).toBe('');
 });
 
+test('Codex access is a Session setting, not a launcher checkbox', () => {
+  const { queryByTestId, getByTestId, started } = mount({ catalog: 'openai', model: 'coding' }, {
+    adapters: [{ id: 'codex', name: 'Codex', available: true, launch_options: [{
+      id: 'access_program', name: 'Access program', models: ['codex-coding'],
+      values: [{ value: 'daybreak_blue', name: 'Daybreak Blue' }],
+    }] }],
+    catalogs: [{ id: 'openai', name: 'OpenAI', available: true, builtin: true, slots: slots('codex') }],
+  });
+  expect(queryByTestId('ai-launch-access_program')).toBeNull();
+  fireEvent.click(getByTestId('ai-start'));
+  expect(started[0].launch_options).toBeUndefined();
+});
+
 test('An adapter option is opt-in for the resolved Codex slot and clears on model change', () => {
   const { getByTestId, queryByTestId, started, launches } = mount({ catalog: 'openai', model: 'coding' }, {
     adapters: [{ id: 'codex', name: 'Codex', available: true, launch_options: [{ id: 'feature', name: 'Feature', models: ['codex-coding'], values: [{ value: 'fast', name: 'Fast' }] }] }],

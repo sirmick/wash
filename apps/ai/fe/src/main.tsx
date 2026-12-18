@@ -618,6 +618,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
 
   let dismissContext: (() => void) | undefined;
   const [contextError, setContextError] = createSignal('');
+  const switchingDaybreak = () => row()?.daybreak_blue === 'switching';
   const configs = () => row()?.configs ?? [];
   // The menus advertise these, so they have to exist. A menu that shows a
   // shortcut it does not implement is worse than one that shows none.
@@ -852,7 +853,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
                   const current = () => cfg()?.current;
                   return <Submenu
                     label={`${cfg()?.name}: ${cfg()?.values?.find(v => v.value === current())?.name ?? current() ?? '—'}`}
-                    title={cfg()?.description} disabled={!cfg()?.values?.length} data-testid={`ai-menu-config-${id}`}>
+                    title={cfg()?.description} disabled={switchingDaybreak() || !cfg()?.values?.length} data-testid={`ai-menu-config-${id}`}>
                     {(at) => <MenuPicker {...at} title={cfg()?.name}
                       options={(cfg()?.values ?? []).map(v => ({ value: v.value, label: v.name, description: v.description }))}
                       current={current()} onDismiss={close} data-testid={`ai-config-${id}`}
@@ -861,6 +862,22 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
                 }}
               </For>
               <Show when={row()?.agent === 'codex'}>
+                <Show when={row()?.daybreak_blue}>
+                  {state => (
+                    <MenuItem
+                      label={state() === 'switching' ? 'Switching Daybreak Blue…' :
+                        state() === 'on' ? 'Turn off Daybreak Blue' : 'Turn on Daybreak Blue'}
+                      title="Reopen this conversation with Codex. Blue keeps the current model until you turn it off."
+                      disabled={state() === 'switching' || row()?.state === 'working' || row()?.state === 'needs-input' || !!row()?.background}
+                      onClick={() => {
+                        const on = state() === 'off';
+                        close();
+                        sendAgentd({ kind: 'agent_set_daybreak', key: sessionKey(), on });
+                      }}
+                      data-testid="ai-menu-daybreak"
+                    />
+                  )}
+                </Show>
                 <Submenu label={`Context length: ${contextLabel(launch().codex_context_length)}`}
                   title="Default for new and resumed Codex sessions" data-testid="ai-menu-codex-context">
                   {(at) => {
@@ -1415,8 +1432,12 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               questions={questions}
               onQuestionAnswer={answerQuestion}
               status={status}
-              statusExtra={<Show when={schedule()}>{task => <ScheduleStatus edit={editSchedule} task={task()} />}</Show>}
-              onSend={(text, blocks) => sendAgentd({ kind: 'agent_prompt', key: sessionKey(), text, blocks })}
+              statusExtra={<Show when={switchingDaybreak()} fallback={
+                <Show when={schedule()}>{task => <ScheduleStatus edit={editSchedule} task={task()} />}</Show>
+              }>
+                <span role="status" style={{ color: tokens.fgInfo }}>Switching Daybreak Blue…</span>
+              </Show>}
+              onSend={switchingDaybreak() ? undefined : (text, blocks) => sendAgentd({ kind: 'agent_prompt', key: sessionKey(), text, blocks })}
               onRemoveRoot={(path) => sendAgentd({ kind: 'agent_remove_root', key: sessionKey(), path })}
               insertDraft={draftIn}
               onPickFiles={() =>

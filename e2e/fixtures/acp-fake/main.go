@@ -44,7 +44,7 @@ var sessionID = "fake-session-1"
 const onePixelPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
 func main() {
-	if os.Getenv("WASH_FAKE_WORKSPACE") == "1" {
+	if os.Getenv("WASH_FAKE_WORKSPACE") == "1" || os.Getenv("WASH_FAKE_DAYBREAK") != "" {
 		sessionID = fmt.Sprintf("fake-session-%d", os.Getpid())
 	}
 	in := bufio.NewScanner(os.Stdin)
@@ -89,6 +89,9 @@ func main() {
 			})
 
 		case "session/new":
+			if os.Getenv("WASH_FAKE_DAYBREAK") != "" && !acceptDaybreak(out, id) {
+				continue
+			}
 			captureWorkspace(m)
 			reply(out, id, map[string]any{
 				"sessionId": sessionID,
@@ -137,10 +140,29 @@ func main() {
 			// follows the wire rather than its own optimism.
 			notify(out, update(map[string]any{"sessionUpdate": "current_mode_update", "currentModeId": mode}))
 
+		case "session/close":
+			if os.Getenv("WASH_FAKE_DAYBREAK") != "" {
+				_ = os.WriteFile(os.Getenv("WASH_FAKE_DAYBREAK_FILE"), []byte("closed"), 0600)
+			}
+			reply(out, id, map[string]any{})
+
 		case "session/load":
 			captureWorkspace(m)
 			// A load MUST replay the conversation before it answers.
 			// Reproducing that ordering is the point of covering it here.
+			if os.Getenv("WASH_FAKE_DAYBREAK") != "" {
+				state, _ := os.ReadFile(os.Getenv("WASH_FAKE_DAYBREAK_FILE"))
+				if string(state) != "closed" {
+					write(out, map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32602, "message": "Thread in use", "data": map[string]any{"reason": "thread_active_writer"}}})
+					continue
+				}
+				if !acceptDaybreak(out, id) {
+					continue
+				}
+				notify(out, chunk("Should not duplicate replay"))
+				reply(out, id, configState("model", "fast"))
+				continue
+			}
 			notify(out, chunk("Earlier in this session we discussed **resuming**."))
 			reply(out, id, nil)
 
@@ -719,4 +741,19 @@ func request(out *bufio.Writer, id int64, method string, params any) {
 	pending[fmt.Sprint(id)] = ch
 	pendingMu.Unlock()
 	write(out, map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+}
+
+// Only the requested program is observable by the test, never the full config.
+func acceptDaybreak(out *bufio.Writer, id any) bool {
+	var cfg struct {
+		Daybreak bool   `json:"daybreak"`
+		Model    string `json:"model"`
+	}
+	_ = json.Unmarshal([]byte(os.Getenv("CODEX_CONFIG")), &cfg)
+	if cfg.Daybreak && (cfg.Model != "fast" || os.Getenv("WASH_FAKE_DAYBREAK") == "reject") {
+		replyErr(out, id, -32602, "Daybreak request rejected")
+		return false
+	}
+	_ = os.WriteFile(os.Getenv("WASH_FAKE_DAYBREAK_FILE"), []byte(fmt.Sprint(cfg.Daybreak)), 0600)
+	return true
 }

@@ -208,6 +208,14 @@ func refreshLaunchers(s *agentproto.State) bool {
 	}
 	s.Adapters, s.Catalogs, s.Keys, s.Launch, s.AdapterOptions, s.Connections = adapters, catalogs, keyViews, launch, options, conns
 	s.Policy = policy
+	// Discovery can change while an idle controller receives no ACP updates.
+	for key, r := range rows {
+		if r.Agent == "codex" {
+			if h := lookupHosted(key); h != nil {
+				r.DaybreakBlue = h.daybreakState(h.configsSnapshot(), adapters)
+			}
+		}
+	}
 	for _, a := range adapters {
 		log.Printf("agentd: adapter %s available=%v %s", a.ID, a.Available, a.Note)
 	}
@@ -283,6 +291,7 @@ func startHostedCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 		return nil, errors.New("adapter did not issue a new session ID")
 	}
 	h.sessionID = res2.SessionID
+	h.unprompted.Store(true)
 	// Name the transcript now: before the adapter answers there is no
 	// session id to file it under, and every event from here on persists.
 	bindTranscript(h.key, h.sessionID, h.record(), h.cwd, time.Now())

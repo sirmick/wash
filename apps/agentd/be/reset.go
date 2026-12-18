@@ -82,6 +82,13 @@ func (s *scheduleStore) resetSession(settings restartSettings, oldID, scheduleID
 		h.retire()
 		return nil, err
 	}
+	h.replaceController(old, c)
+	return h, nil
+}
+
+// Both /reset and an adapter restart keep the controller and queued prompts.
+// The caller owns the turn claim on both sessions until the handoff completes.
+func (h *hosted) replaceController(old *hosted, c *sdk.Conn) {
 	h.setDetached(true)
 	if old != nil {
 		old.mu.Lock()
@@ -113,7 +120,6 @@ func (s *scheduleStore) resetSession(settings restartSettings, oldID, scheduleID
 		old.retire()
 	}
 	publishControllerViews()
-	return h, nil
 }
 
 // A manual reset may race a schedule edit. Move the latest saved task
