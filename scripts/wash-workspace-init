@@ -47,6 +47,20 @@ if [[ -d $legacy && ! -L $legacy ]]; then
         echo "Review $legacy/workspace.toml and copy applicable roles and limits into instructions/workspace.toml."
     fi
 fi
+if [[ ! -e $project/instructions/SWARM.md ]]; then
+    cat > "$project/instructions/SWARM.md" <<'GUIDE'
+# Review and functional QA
+
+Pair each implementation worker with its own reviewer. Review fixes on the
+new commit. The orchestrator integrates reviewed work.
+
+Keep one resident Functional QA worker for the team. Give it the integrated
+commit and expected user journeys. Test from a clean checkout. Report PASS,
+FAIL or BLOCKED with the tested commit, checks, evidence and gaps. Include
+reproduction steps for failures. Route fixes back through implementation and
+review, then have the same QA worker retest before milestone closeout.
+GUIDE
+fi
 git -C "$project" add -f -- .gitignore instructions state
 git -C "$project" commit -qm "workspace: initialise $name"
 echo "Open $project and configure from instructions/workspace.toml."

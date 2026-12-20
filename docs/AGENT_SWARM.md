@@ -25,7 +25,7 @@ That successful call attaches the workspace and makes the right-hand sidebar
 appear in the same window, preserving its conversation and composer.
 
 The current agent becomes the orchestrator. It keeps an architect resident,
-launches implementers for packages, creates temporary reviewers, receives their
+pairs each implementer with a reviewer, keeps one resident Functional QA worker for the integrated result, receives their
 messages and results, and keeps the plan: a graph of nodes that every
 assignment and member hangs off. The user sees the team in a right-hand column
 and the plan in a Plan tab beside the conversation.

@@ -424,11 +424,37 @@ reads the revisions a `plan_set` edit or a QA transition needs there.
 
 ## Resident package workflow
 
-The orchestrator and Architect stay resident. Each active package keeps its implementer
-and defensive/simplifier/editor reviewers resident through repeated review/fix assignments.
-Completing an assignment leaves residents available. Ephemeral members retire after their
-assignment and turn finish. Explicit `member_control` (by IDs, or `node`) ends package residents at acceptance
-or abandonment. Limits count idle residents; they do not consume model turns while waiting.
+Pair each implementation worker with its own reviewer. In managed mode,
+`review_of` pins a detached checkout. After a fix, launch a fresh review
+against the new result. The orchestrator integrates reviewed work.
+
+**One resident Functional QA worker tests the integrated result for the
+whole team.** Give it a verification node and the user journeys to exercise.
+This is a staffing convention. Use an ordinary member with test execution
+permissions. The `qa` key is reserved for question threads.
+
+For example, once `verify` exists, substitute the integrated commit for
+`<sha>` and call `workspace_configure` in a managed workspace.
+
+```json
+{"members":{"functional-qa":{
+  "name":"Functional QA","lifetime":"resident","node":"verify","base":"<sha>",
+  "instructions":"Test the assigned revision in a clean checkout. Report PASS, FAIL or BLOCKED with the actual commit, checks, evidence and gaps. Give reproduction steps for failures. Leave product fixes to the implementer.",
+  "task":"Verify <sha>. Exercise Save As during a remount and confirm the document and subsequent edits survive."
+}}}
+```
+
+Send failures to the responsible worker for correction and review. Use
+`assignment_update` to give the same QA worker the next integrated commit.
+Have it fast-forward its clean QA branch, verify HEAD and rerun the affected
+journeys. If it cannot reach the requested revision safely, report BLOCKED.
+Keep QA through the last retest before entering `phase:"closing"`. Use its
+assignment result as milestone evidence. Wash records the checkout identity.
+The QA worker reports the checks and outcome. No runtime rule enforces this.
+
+Residents wait between assignments without consuming model turns. Ephemeral
+members retire after their assignment and turn finish. End package members
+with `member_control` when their work is complete.
 
 `assignment_update {updates, wait:{reason}}` creates assignments and sets the caller
 waiting on exactly those as one set, in the same call. On `create`, `text` is the one-line

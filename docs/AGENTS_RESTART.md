@@ -3,8 +3,11 @@
 Local implementation, 2026-12-20. Steps 4 and 5 are opt-in through
 [managed Git workspaces](AGENT_SWARM_BULK.md#managed-git-workspaces-api-43).
 `TestManagedWorkspace` exercises the fake ACP adapter and local Git repositories.
-Before step 6, try the workflow with a real provider and check its shell
-environment. The project writer makes local commits. Remote publication,
+Before building step 6, trial [one reviewer per implementation worker and
+one resident Functional QA worker](AGENT_SWARM_BULK.md#resident-package-workflow)
+on an integrated change with a real provider. Check its shell environment
+and whether another person can reproduce the QA result from the evidence.
+Keep this instruction-only and revisit automation after the trial. The project writer makes local commits. Remote publication,
 acceptance and pruning accepted branches remain outside this slice.
 
 Decision recorded 2026-12-14. Keep the swarm core in Wash and preserve its
