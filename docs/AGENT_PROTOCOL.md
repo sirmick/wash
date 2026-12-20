@@ -561,6 +561,8 @@ Ask is one question waiting for a human.
 
 | Field | Type | |
 |---|---|---|
+| `body?` | `string` |  |
+| `full_result?` | `string` |  |
 | `id` | `string` |  |
 | `assigner` | `string` |  |
 | `member_id` | `string` |  |
@@ -628,6 +630,17 @@ CatalogView is a catalog as the launcher and the Setup tab show it.
 | `slots?` | `SlotView[]` |  |
 | `builtin?` | `boolean` | Builtin is a catalog wash ships (catalogs.json); Overridden says agents.json changes it. A catalog that is neither is the user's own. The Setup tab offers "reset" for an overridden built-in and "delete" for the user's own. |
 | `overridden?` | `boolean` |  |
+
+#### Checkout
+
+Checkout is reserved before launch and survives a failed adapter or restart.
+
+| Field | Type | |
+|---|---|---|
+| `base` | `string` |  |
+| `branch` | `string` |  |
+| `port_base` | `number` |  |
+| `runtime` | `string` |  |
 
 #### ClaimDenied
 
@@ -774,6 +787,9 @@ Identity is the state of a member's checkout when it reported: read by Wash from
 
 | Field | Type | |
 |---|---|---|
+| `base?` | `string` |  |
+| `ahead?` | `number` |  |
+| `behind?` | `number` |  |
 | `dir` | `string` |  |
 | `branch?` | `string` |  |
 | `commit?` | `string` |  |
@@ -887,6 +903,13 @@ No fields.
 
 | Field | Type | |
 |---|---|---|
+| `checkout?` | `Checkout` |  |
+| `review_of?` | `string` |  |
+| `base?` | `string` |  |
+| `predecessor?` | `string` |  |
+| `successor?` | `string` |  |
+| `handoff_identity?` | `Identity` |  |
+| `handoff_text?` | `string` |  |
 | `key?` | `string` |  |
 | `node?` | `string` | Node is the plan node the member works on; empty is the team (the orchestrator, an Architect). |
 | `role?` | `string` |  |
@@ -1512,6 +1535,9 @@ Verdict is a reviewer's verdict on a node, as it stated it, with the checkout it
 
 | Field | Type | |
 |---|---|---|
+| `code_repo?` | `string` |  |
+| `target?` | `string` |  |
+| `pinned?` | `string` |  |
 | `qa_authors?` | `Record<string, string>` | QAAuthors names the authors of threads read back from an earlier workspace's files, who are not members of this one. |
 | `qa_dir?` | `string` | QADir is the directory holding one file per QA thread (<thread>.md), written by Wash as threads change. |
 | `qa` | `QAThread[] \| null` |  |
@@ -1635,6 +1661,8 @@ WorkspaceState is the whole sidebar frame for an orchestrator's (or a member's) 
 | `questions?` | `PendingQuestion[]` | Questions are the members' question sets waiting for the human. |
 | `qa_markdown?` | `string` | QAMarkdown is the QA document as it is written to disk. |
 | `qa_document_status?` | `QADocumentStatus` |  |
+| `project_status?` | `QADocumentStatus` | ProjectStatus is the last local Git save for a standalone project. |
+| `worktrees?` | `Record<string, WorktreeStatus>` | Worktrees samples live Git state by member ID, independently of reports. |
 | `plan_file_status?` | `QADocumentStatus` | PlanFileStatus is where the plan file stands on disk. |
 
 #### WorkspaceTranscript
@@ -1649,5 +1677,19 @@ WorkspaceTranscript is a member's recent transcript: the selected member's previ
 | `questions?` | `PendingQuestion[]` | Questions are the member's question sets waiting for the human. |
 | `note?` | `string` | Note says what the transcript is when it is not live: an ended member's archive. |
 | `show_thinking?` | `boolean` | ShowThinking is the member session's Row.ShowThinking, so the member pane opens its thinking the way the Agent window would. |
+
+#### WorktreeStatus
+
+WorktreeStatus is a read-only observation of the current checkout.
+
+| Field | Type | |
+|---|---|---|
+| `branch?` | `string` |  |
+| `commit?` | `string` |  |
+| `ahead` | `number` |  |
+| `behind` | `number` |  |
+| `dirty?` | `boolean` |  |
+| `untracked?` | `boolean` |  |
+| `error?` | `string` |  |
 
 <!-- END GENERATED -->

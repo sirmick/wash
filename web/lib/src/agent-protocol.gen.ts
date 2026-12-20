@@ -526,6 +526,8 @@ export interface Ask {
 }
 
 export interface Assignment {
+  body?: string;
+  full_result?: string;
   id: string;
   assigner: string;
   member_id: string;
@@ -626,6 +628,14 @@ export interface CatalogView {
    */
   builtin?: boolean;
   overridden?: boolean;
+}
+
+/** Checkout is reserved before launch and survives a failed adapter or restart. */
+export interface Checkout {
+  base: string;
+  branch: string;
+  port_base: number;
+  runtime: string;
 }
 
 /**
@@ -803,6 +813,9 @@ export interface HistoryPruned {
  * bookkeeping failures (November 2026).
  */
 export interface Identity {
+  base?: string;
+  ahead?: number;
+  behind?: number;
   dir: string;
   branch?: string;
   commit?: string;
@@ -932,6 +945,13 @@ export interface ManagerSubscribe {
 }
 
 export interface Member {
+  checkout?: Checkout;
+  review_of?: string;
+  base?: string;
+  predecessor?: string;
+  successor?: string;
+  handoff_identity?: Identity;
+  handoff_text?: string;
   key?: string;
   /**
    * Node is the plan node the member works on; empty is the team (the
@@ -1944,6 +1964,9 @@ export interface Verdict {
 }
 
 export interface Workspace {
+  code_repo?: string;
+  target?: string;
+  pinned?: string;
   /**
    * QAAuthors names the authors of threads read back from an earlier
    * workspace's files, who are not members of this one.
@@ -2157,6 +2180,10 @@ export interface WorkspaceState {
   /** QAMarkdown is the QA document as it is written to disk. */
   qa_markdown?: string;
   qa_document_status?: QADocumentStatus;
+  /** ProjectStatus is the last local Git save for a standalone project. */
+  project_status?: QADocumentStatus;
+  /** Worktrees samples live Git state by member ID, independently of reports. */
+  worktrees?: Record<string, WorktreeStatus>;
   /** PlanFileStatus is where the plan file stands on disk. */
   plan_file_status?: QADocumentStatus;
 }
@@ -2182,6 +2209,17 @@ export interface WorkspaceTranscript {
    * pane opens its thinking the way the Agent window would.
    */
   show_thinking?: boolean;
+}
+
+/** WorktreeStatus is a read-only observation of the current checkout. */
+export interface WorktreeStatus {
+  branch?: string;
+  commit?: string;
+  ahead: number;
+  behind: number;
+  dirty?: boolean;
+  untracked?: boolean;
+  error?: string;
 }
 
 /** Every request, discriminated by kind. */

@@ -1,5 +1,6 @@
 // Component test (Tier B) for the workspace sidebar's Team tree.
 
+import { createSignal } from 'solid-js';
 import { test, expect, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@solidjs/testing-library';
 import type { agentproto } from '@wash/ui';
@@ -62,4 +63,38 @@ test('a member shows unreported work, its queue and its last checkout', () => {
   expect(getByTestId('workspace-queue-red').textContent).toContain('Queued: 1 · Review B12');
   expect(getByTestId('workspace-checkout-red').textContent).toContain('wp-k1 at 0123456789 · uncommitted changes');
   expect(queryByTestId('workspace-queue-lead')).toBeNull();
+});
+
+test('managed Git status updates independently of the last result and clears after retry', () => {
+  const checkout = { branch: 'wash/team/worker', base: 'abc', port_base: 12000, runtime: '/tmp/test' };
+  const initial = frame([
+    { id: 'dev', name: 'Builder', state: 'available', checkout },
+    { id: 'rev', name: 'Reviewer', state: 'available', checkout: { ...checkout, branch: '' } },
+  ]);
+  Object.assign(initial.workspace!, {
+    code_repo: '/work/firmware', target: 'main',
+    assignments: [{ member_id: 'dev', identity: { branch: 'feature', commit: 'aaaaaa' } }],
+  });
+  const path = '/work/firmware-project';
+  initial.project_status = { path, state: 'pending' };
+  const [value, update] = createSignal(initial);
+  const view = render(() => <WorkspaceSidebar frame={value()} selected="" onSelect={() => {}} onAction={() => {}} />);
+  const text = (key: string) => view.getByTestId(`workspace-${key}`).textContent!;
+  expect(text('git')).toContain('Save pending');
+  expect(text('git')).toContain('Target · firmware / main');
+  expect(text('worktree-dev')).toContain('Checking');
+  update({ ...initial, project_status: { path, state: 'error', error: 'index locked' }, worktrees: {
+    dev: { branch: checkout.branch, commit: 'bbbbbb', ahead: 2, behind: 1, untracked: true },
+    rev: { branch: 'detached', commit: 'aaaaaa', ahead: 0, behind: 0 },
+  } });
+  expect(view.getByRole('alert').textContent).toContain('index locked');
+  expect(text('worktree-dev')).toContain('wash/team/worker · bbbbbb');
+  expect(text('worktree-dev')).toContain('2 ahead · 1 behind · untracked');
+  expect(text('checkout-dev')).toContain('Last result: feature at aaaaaa');
+  expect(text('worktree-rev')).toContain('Detached · aaaaaa');
+  update({ ...initial, project_status: { path, state: 'saved', updated_at: 1000 },
+    worktrees: { dev: { ahead: 0, behind: 0, error: 'missing target' } } });
+  expect(view.queryByRole('alert')).toBeNull();
+  expect(text('git')).toContain('firmware-project · Last saved locally');
+  expect(text('worktree-dev')).toBe('Worktree unavailable');
 });

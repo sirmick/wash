@@ -203,7 +203,13 @@ blocks launch. Architects work in the project root. Omit `cwd` for all managed
 members.
 
 `workspace_get` shows the checkout, base, branch, ports and current ahead/behind
-counts. Wash supplies `WASH_MEMBER`, `WASH_WORKTREE_CODE`, `WASH_RUNTIME_DIR`,
+counts. The sidebar header shows the target and, for a separate project,
+the last local save or a retry error. While a workspace window is open,
+Wash samples each managed checkout every five seconds. The branch or detached
+commit, divergence and working changes are separate from the last reported
+result. Hover over the live checkout for the full path, branch and commit.
+
+Wash supplies `WASH_MEMBER`, `WASH_WORKTREE_CODE`, `WASH_RUNTIME_DIR`,
 `TMPDIR`, `WASH_FIXTURES` and a block of 16 ports starting at `WASH_PORT_BASE`
 to the adapter and hosted terminals. Build in the checkout and point test
 tools at those directories and ports. The port allocation coordinates Wash

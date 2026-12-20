@@ -11,6 +11,10 @@ export const WorkspaceSidebar: Component<{
   onAction: (name: string, args: agentproto.WorkspaceActionArgs) => void;
 }> = (props) => {
   const w = () => props.frame.workspace!;
+  const project = () => props.frame.project_status;
+  const repoName = (path: string) => path.split('/').filter(Boolean).pop() ?? path;
+  const shortBranch = (name: string) => name.replace(/^wash\/[0-9a-f]{32}\/([0-9a-f]{10})[0-9a-f]{22}$/, 'wash/…/$1');
+  const live = (m: agentproto.Member) => props.frame.worktrees?.[m.id];
   const decisions = createMemo(() => (w().messages ?? []).filter((m) => m.type === 'decision_request' && m.delivery === 'recorded'));
   // A decision asked on a QA thread also puts the thread awaiting-owner; the
   // question stands for both, so the thread is listed only without one.
@@ -68,6 +72,22 @@ export const WorkspaceSidebar: Component<{
         @media (prefers-reduced-motion: reduce) { .wash-workspace-activity[data-pulse="true"] { animation: none; } }
       `}</style>
       <div style={heading}>{w().name} <Show when={w().state !== 'active'}>· {w().state}</Show></div>
+      <Show when={w().code_repo}>{(code) => (
+        <div data-testid="workspace-git" style={{ color: tokens.fgMuted, font: tokens.type.textSm, 'padding-bottom': `${tokens.spaceMd}px` }}>
+          <Show when={project()}>{(save) => (
+            <div title={save().path}>
+              Project · {repoName(save().path)} · <Show when={save().state !== 'error'} fallback={
+                <span role="alert" style={{ color: tokens.accentRed }}>Save failed · retrying<br />{save().error}</span>
+              }>
+                {save().state === 'saved' && save().updated_at
+                  ? 'Last saved locally ' + new Date(save().updated_at!).toLocaleTimeString()
+                  : 'Save pending'}
+              </Show>
+            </div>
+          )}</Show>
+          <div title={code()}>Target · {repoName(code())} / {w().target}</div>
+        </div>
+      )}</Show>
       <Show when={props.result?.error}><div role="alert">{props.result?.error}</div></Show>
       <Show when={needsAttention() > 0}>
         <section data-testid="workspace-attention" aria-label="Needs you">
@@ -154,6 +174,21 @@ export const WorkspaceSidebar: Component<{
           <Show when={queued(m).length > 0}>
             <div data-testid={`workspace-queue-${m.id}`} title={queued(m).map((q) => q.body.split('\n')[0]).join('\n')} style={{ color: tokens.fgMuted }}>
               <small>Queued: {queued(m).length} · {queued(m)[0].body.split('\n')[0]}</small>
+            </div>
+          </Show>
+          <Show when={m.checkout && m.state !== 'ended'}>
+            <div data-testid={`workspace-worktree-${m.id}`} style={{ color: tokens.fgMuted, 'font-variant-numeric': 'tabular-nums' }}>
+              <Show when={live(m)} fallback={<small>{m.state === 'failed' ? 'Launch failed' : 'Checking worktree…'}</small>}>{(git) => (
+                <small title={git().error || [m.cwd, git().branch, git().commit].join('\n')}>
+                  <Show when={!git().error} fallback={<span style={{ color: tokens.accentRed }}>Worktree unavailable</span>}>
+                    {git().branch === 'detached' ? 'Detached' : shortBranch(git().branch ?? '')} · {git().commit?.slice(0, 10)}
+                    <br />{git().ahead} ahead · {git().behind} behind
+                    <Show when={git().dirty || git().untracked} fallback=" · clean">
+                      <span style={{ color: tokens.accentRed }}>{git().dirty && ' · modified'}{git().untracked && ' · untracked'}</span>
+                    </Show>
+                  </Show>
+                </small>
+              )}</Show>
             </div>
           </Show>
           <Show when={lastReport(m)?.identity}>{(id) => (

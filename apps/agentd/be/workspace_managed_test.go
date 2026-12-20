@@ -102,6 +102,12 @@ exec "`+bin+`" -test.run='^TestScheduleACPHelper$'
 		t.Fatalf("env: %s", env)
 	}
 	check(os.WriteFile(filepath.Join(impl.Cwd, "change"), []byte("keep"), 0644))
+	ws.unchanged = map[string]publishedFrom{"window": {workspace: store.SharedView("lead")}}
+	ws.refreshWorktrees()
+	wid := store.View("lead").ID
+	if live := ws.worktrees[wid][impl.ID]; !live.Untracked || live.Branch != impl.Checkout.Branch {
+		t.Fatalf("live tree: %+v", live)
+	}
 	call(hostedBySession(impl.Session), "member_update", map[string]string{"handoff": "keep building"})
 	end := map[string]any{"action": "end", "member_ids": []string{"worker"}}
 	call(h, "member_control", end)
@@ -130,10 +136,19 @@ exec "`+bin+`" -test.run='^TestScheduleACPHelper$'
 		t.Fatal("review was not pinned")
 	}
 	git(code, "commit", "--allow-empty", "-qm", "advance target")
-	ahead, behind, e := swarmgit.Distance(review.Cwd, "main")
-	check(e)
-	if ahead != 1 || behind != 1 {
-		t.Fatalf("got distance %d/%d", ahead, behind)
+	ws.unchanged["window"] = publishedFrom{workspace: store.SharedView("lead")}
+	ws.refreshWorktrees()
+	live := ws.worktrees[wid][review.ID]
+	if live.Ahead != 1 || live.Behind != 1 || live.Branch != "detached" || live.Commit != sha {
+		t.Fatalf("live review: %+v", live)
+	}
+	if _, ok := ws.worktrees[wid][impl.ID]; ok {
+		t.Fatal("ended member still being sampled")
+	}
+	delete(ws.unchanged, "window")
+	ws.refreshWorktrees()
+	if len(ws.worktrees) != 0 {
+		t.Fatal("still polling a closed workspace")
 	}
 	call(h, "workspace_configure", map[string]any{"members": map[string]any{"retry": map[string]string{"name": "retry", "instructions": "retry", "lifetime": "resident", "base": base}}})
 	failed := member("retry")
@@ -159,8 +174,14 @@ exec "`+bin+`" -test.run='^TestScheduleACPHelper$'
 	if git(root, "rev-parse", "HEAD") != checkpoint {
 		t.Fatal("advanced a locked branch")
 	}
+	if st := ws.projectStatus[wid]; st.State != "error" || st.Error == "" {
+		t.Fatalf("missing save error: %+v", st)
+	}
 	check(os.Remove(lock))
 	ws.saveProjects()
+	if st := ws.projectStatus[wid]; st.State != "saved" || st.Error != "" || st.Updated == 0 {
+		t.Fatalf("missing recovery: %+v", st)
+	}
 	if !bytes.Equal(before, index()) || git(root, "ls-tree", "HEAD", "owner") != "" {
 		t.Fatal("owner index touched")
 	}

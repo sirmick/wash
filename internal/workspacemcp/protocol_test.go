@@ -78,6 +78,10 @@ func TestInitializationAndAboutShareOperatingInstructions(t *testing.T) {
 		t.Fatal(err)
 	}
 	about := About(false)
+	guide := strings.Join(about.Guide, " ")
+	if !strings.Contains(guide, "instructions/workspace.toml") || strings.Index(guide, "instructions/workspace.toml") >= strings.Index(guide, ".wash/workspace.toml") || !strings.Contains(guide, `"code_repo":"../firmware"`) || !strings.Contains(guide, "review_of") {
+		t.Fatal("orchestrator setup guide lost managed workspace discovery")
+	}
 	if response.Result.Instructions != OrchestratorInstructions || response.Result.ServerInfo.Version != about.APIVersion {
 		t.Fatal("initialize/about drift")
 	}

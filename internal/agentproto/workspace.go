@@ -63,8 +63,23 @@ type WorkspaceState struct {
 	// QAMarkdown is the QA document as it is written to disk.
 	QAMarkdown       string            `json:"qa_markdown,omitempty"`
 	QADocumentStatus *QADocumentStatus `json:"qa_document_status,omitempty"`
+	// ProjectStatus is the last local Git save for a standalone project.
+	ProjectStatus *QADocumentStatus `json:"project_status,omitempty"`
+	// Worktrees samples live Git state by member ID, independently of reports.
+	Worktrees map[string]WorktreeStatus `json:"worktrees,omitempty"`
 	// PlanFileStatus is where the plan file stands on disk.
 	PlanFileStatus *QADocumentStatus `json:"plan_file_status,omitempty"`
+}
+
+// WorktreeStatus is a read-only observation of the current checkout.
+type WorktreeStatus struct {
+	Branch    string `json:"branch,omitempty"`
+	Commit    string `json:"commit,omitempty"`
+	Ahead     int    `json:"ahead"`
+	Behind    int    `json:"behind"`
+	Dirty     bool   `json:"dirty,omitempty"`
+	Untracked bool   `json:"untracked,omitempty"`
+	Error     string `json:"error,omitempty"`
 }
 
 // WorkspaceTranscript is a member's recent transcript: the selected

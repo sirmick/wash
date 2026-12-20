@@ -26,22 +26,24 @@ import (
 )
 
 type workspaceService struct {
-	projectMu sync.Mutex
-	saved     map[string]projectSave
-	qaMu      sync.Mutex
-	qaFiles   map[string]*qaDirState
-	planFiles map[string]*planFileState
-	store     *swarm.Store
-	conn      *sdk.Conn
-	mu        sync.Mutex
-	tokens    map[string]*hosted
-	socket    string
-	kick      chan struct{}
-	done      chan struct{}
-	publishMu sync.Mutex
-	views     map[string][]byte
-	sequences map[string]int64
-	previews  map[string]string
+	projectMu     sync.Mutex
+	saved         map[string]projectSave
+	qaMu          sync.Mutex
+	qaFiles       map[string]*qaDirState
+	planFiles     map[string]*planFileState
+	store         *swarm.Store
+	conn          *sdk.Conn
+	mu            sync.Mutex
+	projectStatus map[string]agentproto.QADocumentStatus
+	worktrees     map[string]map[string]agentproto.WorktreeStatus
+	tokens        map[string]*hosted
+	socket        string
+	kick          chan struct{}
+	done          chan struct{}
+	publishMu     sync.Mutex
+	views         map[string][]byte
+	sequences     map[string]int64
+	previews      map[string]string
 	// unchanged is, per window, the shared workspace and the rest of the
 	// frame (everything but the workspace) its last frame was built from:
 	// with both the same, the frame is too, and building it — a copy and a
@@ -87,6 +89,7 @@ func startWorkspaces(c *sdk.Conn, bus *sdk.Bus) error {
 	}()
 	go ws.loop()
 	go ws.projectLoop()
+	go ws.worktreeLoop()
 	sdk.OnTerminate(func() { close(ws.done); _ = server.Close(); _ = os.RemoveAll(dir) })
 	sdk.HandleFromVoid(bus, "workspace_refresh", func(c *sdk.Conn, _ string, req agentproto.WorkspaceRefresh, from wire.Sender) error {
 		if controls(from, req.Key) {
@@ -1184,6 +1187,14 @@ func (ws *workspaceService) publish(force bool) {
 		if shared != nil {
 			ws.mu.Lock()
 			selected := ws.previews[key]
+			frame.Worktrees = ws.worktrees[shared.ID]
+			if shared.CodeRepo != "" && shared.CodeRepo != shared.Root {
+				status, ok := ws.projectStatus[shared.ID]
+				if !ok {
+					status = agentproto.QADocumentStatus{Path: shared.Root, State: "pending"}
+				}
+				frame.ProjectStatus = &status
+			}
 			ws.mu.Unlock()
 			if selected != "" && h != nil {
 				raw, _ := json.Marshal(workspaceArgs{Member: selected})
@@ -1326,6 +1337,9 @@ func (ws *workspaceService) archiveEnded() {
 		}
 		ws.qaMu.Lock()
 		delete(ws.saved, id)
+		ws.mu.Lock()
+		delete(ws.projectStatus, id)
+		ws.mu.Unlock()
 		delete(ws.qaFiles, id)
 		delete(ws.planFiles, id)
 		ws.qaMu.Unlock()
