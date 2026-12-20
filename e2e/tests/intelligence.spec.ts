@@ -110,6 +110,7 @@ test('selecting a one-shot provider is a draft until saved', async ({ page, rout
   await settings.getByPlaceholder('Required').fill('sample');
   expect(existsSync(config)).toBe(false);
   await settings.getByRole('button', { name: 'Save configuration' }).click();
+  await expect.poll(() => existsSync(config)).toBe(true);
   const saved = () => JSON.parse(readFileSync(config, 'utf8'));
   await expect.poll(() => saved().default).toBe('ollama');
   expect(saved().connections[0].model).toBe('sample');
