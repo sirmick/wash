@@ -1,5 +1,5 @@
 Name:           wash
-Version:        0.25.0
+Version:        0.26.0
 Release:        1%{?dist}
 Summary:        Lightweight remote-admin desktop environment
 
@@ -205,6 +205,13 @@ fi
 exit 0
 
 %changelog
+* Sun Dec 20 2026 sirmick <sirmick@gmail.com> - 0.26.0-1
+- Add managed Agent worktrees, project history and live Git status.
+- Schedule sessions, share reset and restore provider launch options.
+- Render diagrams locally and preview linked artifacts.
+- Improve desktop layouts, downloads, login, image viewing and terminal replay.
+- Wait for folder navigation before confirming a directory.
+
 * Mon Dec 14 2026 sirmick <sirmick@gmail.com> - 0.25.0-1
 - Add Agent References, Markdown heading links, TeX and cascading menus.
 - Configure Codex context length and recover interrupted path lookups.

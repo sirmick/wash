@@ -1,3 +1,21 @@
+wash (0.26.0-1) unstable; urgency=medium
+
+  * Add opt-in Git worktrees for Agent teams, reviews pinned to submitted
+    commits, project history in a separate repository and live Git status.
+  * Schedule recurring Agent sessions, share /reset across entry points and
+    restore provider launch options on resume.
+  * Render Mermaid, PlantUML and Vega-Lite locally, export tables and
+    preview linked artifacts in Agent conversations.
+  * Adapt desktop controls to narrow windows and add colour application icons.
+  * Prevent a quick Open Folder click from starting a session in the previous
+    directory while the requested folder is still loading.
+  * Stream browser downloads, preserve images across remounts and keep
+    directory listings usable when child mounts are inaccessible.
+  * Restore login account settings and prevent terminal replay from sending
+    old queries to live shells.
+
+ -- Michael <sirmick@gmail.com>  Sun, 20 Dec 2026 15:47:52 +0000
+
 wash (0.25.0-1) unstable; urgency=medium
 
   * Add a searchable References sidebar for files, assets and URLs in Agent.
