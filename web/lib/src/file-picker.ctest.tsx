@@ -192,3 +192,21 @@ test('re-opening re-seeds defaultName and a changed start', async () => {
   await waitFor(() => expect(pathValue(getByTestId)).toBe('/home/mick/docs'));
   expect(listed[listed.length - 1]).toBe('/home/mick/docs');
 });
+
+test('Open Folder cannot confirm the old directory while Enter is navigating', async () => {
+  const chosen: string[] = [];
+  const { getByTestId } = render(() => (
+    <FilePicker open mode="directory" host={host} hostInstanceID="i-test" start={HOME}
+      onConfirm={path => chosen.push(path)} onCancel={() => {}} />
+  ));
+  await waitFor(() => expect(pathValue(getByTestId)).toBe(HOME));
+  const path = getByTestId('fp-path');
+  const confirm = getByTestId('fp-confirm') as HTMLButtonElement;
+  fireEvent.input(path, { target: { value: HOME + '/docs' } });
+  fireEvent.keyDown(path, { key: 'Enter' });
+  confirm.click(); // Before the fake host's reply microtask.
+  expect(chosen).toEqual([]);
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+  confirm.click();
+  expect(chosen).toEqual([HOME + '/docs']);
+});

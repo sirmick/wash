@@ -803,9 +803,9 @@ export const FilePicker: Component<FilePickerProps> = (props) => {
               data-testid="fp-confirm"
               onClick={() => void onConfirmClick()}
               disabled={
+                (props.mode === 'directory' && loading()) ||
                 (props.mode === 'open' && !selectedName()) ||
                 (props.mode === 'save' && !saveName().trim())
-                // directory mode is always actionable (falls back to cwd)
               }
               style={actionBtnStyle(true)}
             >
