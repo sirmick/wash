@@ -239,6 +239,7 @@ func adapterByID(id string) (adapterDef, bool) {
 // The zero value is an ordinary session on the adapter direct, which may go
 // on to lead a workspace.
 type sessionLaunch struct {
+	memberEnv  []string
 	previousID string // A reset must never overwrite its source transcript.
 	// connection names an agentpolicy.Connection for the adapter; "" is
 	// the adapter direct.
@@ -362,6 +363,7 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 	if capability == "reviewer" && agentID == "opencode" {
 		run.Env = append(run.Env, "OPENCODE_CONFIG_CONTENT="+opencodeReviewer)
 	}
+	run.Env = append(run.Env, launch.memberEnv...)
 	cmd := exec.Command(run.Command, run.Args...)
 	cmd.Dir = cwd
 	// Added to the inherited environment, not substituted for it: an
@@ -396,7 +398,7 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 	key := "acp:" + itoa(hostedSeq)
 	hostedMu.Unlock()
 
-	h := &hosted{capability: capability, workspaceMember: launch.member, key: key, agent: a.ID, connection: launch.connection, catalog: launch.catalog, model: launch.model, selection: launch.selection, cwd: cwd, conn: svcConn, mcp: acpMCPServers(run.MCPServers), stderrDone: make(chan struct{}), pid: cmd.Process.Pid}
+	h := &hosted{memberEnv: launch.memberEnv, capability: capability, workspaceMember: launch.member, key: key, agent: a.ID, connection: launch.connection, catalog: launch.catalog, model: launch.model, selection: launch.selection, cwd: cwd, conn: svcConn, mcp: acpMCPServers(run.MCPServers), stderrDone: make(chan struct{}), pid: cmd.Process.Pid}
 
 	// Only the injected coordination server is available to restricted reviewers.
 	if capability == "reviewer" {
@@ -710,6 +712,11 @@ func resolveCwd(cwd string) (string, error) {
 // session opened on OpenRouter resumed on the adapter direct would come back
 // without the key, and without the models it was using.
 func resumeHosted(rec launchRecord, cwd, sessionID string, svcConn *sdk.Conn) (*hosted, error) {
+	if workspaces != nil {
+		if err := workspaces.checkResumeTree(sessionID, cwd); err != nil {
+			return nil, err
+		}
+	}
 	launch := savedWorkspaceLaunch(sessionID)
 	launch.connection, launch.catalog, launch.model = rec.Connection, rec.Catalog, rec.Model
 	if rec.Selection != nil {

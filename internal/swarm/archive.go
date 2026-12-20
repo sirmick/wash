@@ -74,9 +74,9 @@ func (s *Store) Archive(id string) error {
 // and every message, assignment, thread and plan node go with the archive.
 // Its QA directory and plan file are released: their files are its record.
 func stub(w Workspace, path string) Workspace {
-	out := Workspace{ID: w.ID, Name: w.Name, Root: w.Root, Lead: w.Lead, State: w.State, Revision: w.Revision, MaxActive: w.MaxActive, MaxMembers: w.MaxMembers, Catalog: w.Catalog, Archive: path}
+	out := Workspace{CodeRepo: w.CodeRepo, Target: w.Target, ID: w.ID, Name: w.Name, Root: w.Root, Lead: w.Lead, State: w.State, Revision: w.Revision, MaxActive: w.MaxActive, MaxMembers: w.MaxMembers, Catalog: w.Catalog, Archive: path}
 	for _, m := range w.Members {
-		out.Members = append(out.Members, Member{ID: m.ID, Key: m.Key, Name: m.Name, Node: m.Node, Role: m.Role, Catalog: m.Catalog, Model: m.Model, LaunchSettings: m.LaunchSettings, Applied: m.Applied, Provider: m.Provider, Cwd: m.Cwd, Session: m.Session, Creator: m.Creator, Lifetime: m.Lifetime, State: m.State})
+		out.Members = append(out.Members, Member{Checkout: m.Checkout, Successor: m.Successor, ID: m.ID, Key: m.Key, Name: m.Name, Node: m.Node, Role: m.Role, Catalog: m.Catalog, Model: m.Model, LaunchSettings: m.LaunchSettings, Applied: m.Applied, Provider: m.Provider, Cwd: m.Cwd, Session: m.Session, Creator: m.Creator, Lifetime: m.Lifetime, State: m.State})
 	}
 	return out
 }

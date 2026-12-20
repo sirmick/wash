@@ -19,12 +19,15 @@ import (
 	"github.com/sirmick/wash/internal/acp"
 	"github.com/sirmick/wash/internal/agentproto"
 	"github.com/sirmick/wash/internal/swarm"
+	"github.com/sirmick/wash/internal/swarmgit"
 	"github.com/sirmick/wash/internal/workspacemcp"
 	"github.com/sirmick/wash/pkg/sdk"
 	"github.com/sirmick/wash/pkg/wire"
 )
 
 type workspaceService struct {
+	projectMu sync.Mutex
+	saved     map[string]projectSave
 	qaMu      sync.Mutex
 	qaFiles   map[string]*qaDirState
 	planFiles map[string]*planFileState
@@ -83,6 +86,7 @@ func startWorkspaces(c *sdk.Conn, bus *sdk.Bus) error {
 		}
 	}()
 	go ws.loop()
+	go ws.projectLoop()
 	sdk.OnTerminate(func() { close(ws.done); _ = server.Close(); _ = os.RemoveAll(dir) })
 	sdk.HandleFromVoid(bus, "workspace_refresh", func(c *sdk.Conn, _ string, req agentproto.WorkspaceRefresh, from wire.Sender) error {
 		if controls(from, req.Key) {
@@ -547,7 +551,23 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 
 	settings := memberSettings(member)
 	launch.catalog, launch.model = member.Catalog, member.Model
-	child, err := startHostedCapability(settings.Provider, member.Cwd, ws.conn, launch)
+	w := ws.store.View(parent.sessionID)
+	var child *hosted
+	if w == nil || w.ID != workspaceID {
+		return nil, errors.New("workspace ended during launch")
+	}
+	prepared := false
+	if member.Checkout != nil {
+		if _, err = localDir(w.Root, "trees"); err == nil {
+			old := swarm.GetMember(w, member.Predecessor)
+			create := member.LaunchIdentity == nil && (old == nil || old.Checkout == nil)
+			err = swarmgit.Ensure(w.CodeRepo, member, create)
+			prepared = err == nil
+		}
+	}
+	if err == nil {
+		child, err = startHostedCapability(settings.Provider, member.Cwd, ws.conn, launch)
+	}
 	var initialConfigs map[string]string
 	var notes []string
 	if err == nil {
@@ -567,6 +587,9 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 	if err != nil {
 		if child != nil {
 			child.retire()
+		}
+		if prepared {
+			err = errors.Join(err, swarmgit.ReleaseUnused(w.CodeRepo, member))
 		}
 		_ = ws.store.Mutate(parent.sessionID, false, func(w *swarm.Workspace, _ *swarm.Member) error {
 			v := swarm.GetMember(w, member.ID)
@@ -600,7 +623,7 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 	var initialAssignment *swarm.Assignment
 	// Where the member's first report's commit range starts; read before
 	// the store's lock.
-	launchAt := readIdentity(member.Cwd)
+	launchAt := swarmgit.Record(w, &member)
 	err = ws.store.Mutate(parent.sessionID, false, func(w *swarm.Workspace, _ *swarm.Member) error {
 		if w.State != "active" || w.ID != workspaceID {
 			return errors.New("workspace ended during spawn")
@@ -630,7 +653,13 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 		// code yet" was already coding when the task arrived. Queued like
 		// every later inbox turn, under the same concurrency limits.
 		assignment := ""
-		if member.InitialTask != "" {
+		if member.Predecessor != "" {
+			var err error
+			assignment, err = transferAssignments(w, &member)
+			if err != nil {
+				return err
+			}
+		} else if member.InitialTask != "" {
 			by := swarm.GetMember(w, v.Creator)
 			if by == nil {
 				by = swarm.GetMember(w, w.Lead)
@@ -647,6 +676,9 @@ func (ws *workspaceService) spawn(ctx context.Context, parent *hosted, id string
 	})
 	if err != nil {
 		child.retire()
+		if prepared {
+			err = errors.Join(err, swarmgit.ReleaseUnused(w.CodeRepo, member))
+		}
 		_ = ws.store.Mutate(parent.sessionID, false, func(w *swarm.Workspace, _ *swarm.Member) error {
 			if m := swarm.GetMember(w, member.ID); m != nil && m.State == "starting" {
 				m.State = "failed"
@@ -698,6 +730,12 @@ func memberBrief(m swarm.Member, root, assignment string) string {
 		}
 		b.WriteString(" Other members work in other directories: a path in a message is absolute, or relative to the project root.")
 	}
+	if m.Checkout != nil {
+		b.WriteString(" Use WASH_WORKTREE_CODE for builds, WASH_RUNTIME_DIR and WASH_FIXTURES for private scratch, and the 16 ports starting at WASH_PORT_BASE.")
+		if m.Checkout.Branch != "" {
+			b.WriteString(" Commit changes before reporting.")
+		}
+	}
 	b.WriteString("\n")
 	for i, step := range workspacemcp.MemberGuide {
 		b.WriteString("\n" + itoa(uint64(i+1)) + ". " + step)
@@ -727,8 +765,13 @@ func (ws *workspaceService) lifecycle(ctx context.Context, h *hosted, action, id
 	if m == nil {
 		return nil, errors.New("unknown member")
 	}
-	if action == "member_end" {
-		if err := ws.store.EndMember(h.sessionID, id, false); err != nil {
+	if action == "member_resume" && m.Checkout != nil {
+		if err := swarmgit.Ensure(w.CodeRepo, *m, false); err != nil {
+			return nil, err
+		}
+	}
+	if action == "member_end" || action == "member_force_end" {
+		if err := ws.endChecked(w, *m, false, action == "member_force_end"); err != nil {
 			return nil, err
 		}
 		if target := hostedBySession(m.Session); target != nil {
@@ -1252,8 +1295,15 @@ func (ws *workspaceService) archiveEnded() {
 	if len(ids) == 0 {
 		return
 	}
+	ws.projectMu.Lock()
+	defer ws.projectMu.Unlock()
 	ws.qaMu.Lock()
 	settled := func(id string) bool {
+		for _, w := range ws.store.Shared().Workspaces {
+			if w.ID == id && w.CodeRepo != "" && w.CodeRepo != w.Root && !ws.saved[id].ended {
+				return false
+			}
+		}
 		if st := ws.qaFiles[id]; st != nil && st.Status.State != "saved" {
 			return false
 		}
@@ -1275,6 +1325,7 @@ func (ws *workspaceService) archiveEnded() {
 			continue
 		}
 		ws.qaMu.Lock()
+		delete(ws.saved, id)
 		delete(ws.qaFiles, id)
 		delete(ws.planFiles, id)
 		ws.qaMu.Unlock()
@@ -1307,7 +1358,7 @@ func (ws *workspaceService) dispatch() {
 				// finish: end it now, or it stays listed and holds a
 				// member slot (Redoubt, WASH-R20).
 				if m.Retire && m.State != "ended" {
-					if err := ws.store.EndMember(workspaceLeadSession(w), m.ID, false); err != nil {
+					if err := ws.endChecked(&w, m, false, false); err != nil {
 						log.Printf("agentd: retire %s: %v", m.ID, err)
 					}
 				}
@@ -1318,7 +1369,7 @@ func (ws *workspaceService) dispatch() {
 			}
 			if m.Retire {
 				if !h.isBusy() {
-					if err := ws.store.EndMember(workspaceLeadSession(w), m.ID, false); err == nil {
+					if err := ws.endChecked(&w, m, false, false); err == nil {
 						h.retire()
 					}
 				}
@@ -1372,6 +1423,19 @@ func (ws *workspaceService) end(lead string) (*swarm.Workspace, error) {
 	if old == nil {
 		return nil, nil
 	}
+	for _, m := range old.Members {
+		if m.Checkout != nil && m.State != "ended" {
+			if child := hostedBySession(m.Session); child != nil && child.isBusy() {
+				return nil, errors.New("pause busy members before ending the workspace")
+			}
+		}
+		if m.Checkout != nil && m.State == "starting" {
+			return nil, errors.New("managed launch in progress")
+		}
+		if err := swarmgit.Finish(old.CodeRepo, m, false); err != nil {
+			return nil, err
+		}
+	}
 	err := ws.store.Mutate(lead, true, func(w *swarm.Workspace, _ *swarm.Member) error {
 		w.State = "ended"
 		for i := range w.Members {
@@ -1379,6 +1443,9 @@ func (ws *workspaceService) end(lead string) (*swarm.Workspace, error) {
 		}
 		for i := range w.Assignments {
 			if w.Assignments[i].Open() {
+				if m := swarm.GetMember(w, w.Assignments[i].Member); m != nil && m.Checkout != nil && m.HandoffText != "" {
+					continue
+				}
 				w.Assignments[i].State = "cancelled"
 			}
 		}
@@ -1406,6 +1473,10 @@ func (ws *workspaceService) end(lead string) (*swarm.Workspace, error) {
 		}
 	}
 	ws.syncQADocuments()
+	if old.CodeRepo != "" && old.CodeRepo != old.Root {
+		ws.syncPlanFiles()
+		ws.saveProjects()
+	}
 	return old, nil
 }
 
@@ -1485,7 +1556,7 @@ func (ws *workspaceService) retired(h *hosted) {
 		if m.ID == w.Lead {
 			_, err = ws.end(h.sessionID)
 		} else {
-			err = ws.store.EndMember(workspaceLeadSession(*w), m.ID, true)
+			err = ws.endChecked(w, m, true, false)
 		}
 		break
 	}
@@ -1676,6 +1747,15 @@ func teamView(w *swarm.Workspace) map[string]any {
 			mail["in_turn"] = inbox["dispatched"]
 		}
 		row := map[string]any{"id": m.ID, "key": m.Key, "name": m.Name, "state": m.State, "activity": activity[m.ID]}
+		if m.Checkout != nil {
+			row["checkout"] = m.Checkout
+			row["cwd"] = m.Cwd
+			if ahead, behind, e := swarmgit.Distance(m.Cwd, w.Target); e == nil {
+				row["ahead"], row["behind"] = ahead, behind
+			} else {
+				row["checkout_error"] = e.Error()
+			}
+		}
 		for k, v := range map[string]string{"node": m.Node, "role": m.Role, "catalog": m.Catalog, "model": m.Model, "status": m.Status, "waiting": m.Waiting, "activity_detail": detail[m.ID]} {
 			if v != "" {
 				row[k] = v
@@ -1711,6 +1791,9 @@ func teamView(w *swarm.Workspace) map[string]any {
 		members = append(members, row)
 	}
 	header := map[string]any{"id": w.ID, "name": w.Name, "state": w.State, "revision": w.Revision}
+	if w.CodeRepo != "" {
+		header["code_repo"], header["target"] = w.CodeRepo, w.Target
+	}
 	if len(w.Plan) > 0 {
 		states := map[string]int{}
 		for _, n := range w.Plan {

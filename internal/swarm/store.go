@@ -76,8 +76,24 @@ type Usage struct {
 	Used int64 `json:"used"`
 	Size int64 `json:"size"`
 }
+
+// Checkout is reserved before launch and survives a failed adapter or restart.
+type Checkout struct {
+	Base    string `json:"base"`
+	Branch  string `json:"branch"`
+	Port    int    `json:"port_base"`
+	Runtime string `json:"runtime"`
+}
+
 type Member struct {
-	Key string `json:"key,omitempty"`
+	Checkout        *Checkout `json:"checkout,omitempty"`
+	ReviewOf        string    `json:"review_of,omitempty"`
+	Base            string    `json:"base,omitempty"`
+	Predecessor     string    `json:"predecessor,omitempty"`
+	Successor       string    `json:"successor,omitempty"`
+	HandoffIdentity *Identity `json:"handoff_identity,omitempty"`
+	HandoffText     string    `json:"handoff_text,omitempty"`
+	Key             string    `json:"key,omitempty"`
 	// Node is the plan node the member works on; empty is the team (the
 	// orchestrator, an Architect).
 	Node         string `json:"node,omitempty"`
@@ -145,9 +161,11 @@ type Member struct {
 	Retire         bool      `json:"retire,omitempty"`
 }
 type Assignment struct {
-	ID       string `json:"id"`
-	Assigner string `json:"assigner"`
-	Member   string `json:"member_id"`
+	Body       string `json:"body,omitempty"`
+	FullResult string `json:"full_result,omitempty"`
+	ID         string `json:"id"`
+	Assigner   string `json:"assigner"`
+	Member     string `json:"member_id"`
 	// Node is the plan node the work is on.
 	Node   string `json:"node,omitempty"`
 	Text   string `json:"text"`
@@ -227,6 +245,9 @@ func Supersede(w *Workspace, from, to, keep string) int {
 }
 
 type Workspace struct {
+	CodeRepo string `json:"code_repo,omitempty"`
+	Target   string `json:"target,omitempty"`
+	Pinned   string `json:"pinned,omitempty"`
 	// QAAuthors names the authors of threads read back from an earlier
 	// workspace's files, who are not members of this one.
 	QAAuthors map[string]string `json:"qa_authors,omitempty"`
@@ -661,6 +682,9 @@ func (s *Store) Assign(session, member, node, override, text, body, request stri
 		a, err := NewAssignment(w, m, target, node, override, text)
 		if err != nil {
 			return err
+		}
+		if w.CodeRepo != "" {
+			a.Body = body
 		}
 		out = *a
 		v, err := AddMessage(w, m.ID, target.ID, "instruction", brief, "", out.ID, request)
@@ -1160,6 +1184,11 @@ func (s *Store) EndMember(session, id string, notify bool) error {
 		if m.State == "ended" {
 			return nil
 		}
+		if m.Session == "" && m.Predecessor != "" {
+			if old := GetMember(w, m.Predecessor); old != nil && old.Successor == m.ID {
+				old.Successor = ""
+			}
+		}
 		m.State = "ended"
 		if notify {
 			_, _ = AddMessage(w, m.ID, w.Lead, "lifecycle", m.Name+" ended.", "", "", "")
@@ -1178,6 +1207,9 @@ func (s *Store) EndMember(session, id string, notify bool) error {
 		for i := range w.Assignments {
 			a := &w.Assignments[i]
 			if a.Member == id && a.Open() {
+				if m.Checkout != nil && m.HandoffText != "" {
+					continue
+				}
 				a.State = "cancelled"
 				if n := PlanNode(w, a.Node); n != nil && n.State == "active" && len(OpenOn(w, a.Node)) == 0 {
 					nudge(w, "unstaffed:"+a.ID, "Node "+n.ID+" ("+n.Title+") is active with nobody on it: "+m.Name+" ended with assignment "+a.ID+" open. Assign it again, or set the node's state.")

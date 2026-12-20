@@ -18,6 +18,7 @@ import (
 	"github.com/BurntSushi/toml"
 	wfs "github.com/sirmick/wash/internal/fs"
 	"github.com/sirmick/wash/internal/swarm"
+	"github.com/sirmick/wash/internal/swarmgit"
 )
 
 func decodeWorkspace(raw json.RawMessage, out any) error {
@@ -30,6 +31,8 @@ func decodeWorkspace(raw json.RawMessage, out any) error {
 }
 
 type memberSpec struct {
+	Base          string            `json:"base,omitempty"`
+	ReviewOf      string            `json:"review_of,omitempty"`
 	LaunchOptions map[string]string `json:"launch_options,omitempty"`
 	Capability    string            `json:"capability,omitempty"`
 	// Enforcement "unverified" launches a reviewer on an adapter version
@@ -66,6 +69,8 @@ type memberSpec struct {
 	HandoffFile string `json:"handoff_file,omitempty"`
 }
 type bulkConfig struct {
+	CodeRepo string `json:"code_repo,omitempty"`
+	Target   string `json:"target,omitempty"`
 	swarm.ConfigurePatch
 	Workspace *struct {
 		Name string `json:"name"`
@@ -144,6 +149,99 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 		}
 	}
 	approvedRoot = root
+	existing := ws.store.View(h.sessionID)
+	repo, target, pin := "", "", ""
+	if existing != nil {
+		repo, target, pin = existing.CodeRepo, existing.Target, existing.Pinned
+	}
+	if p.CodeRepo != "" {
+		path := p.CodeRepo
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(root, path)
+		}
+		if existing != nil && filepath.Clean(path) != repo {
+			return nil, errors.New("code_repo is immutable")
+		}
+		if existing == nil {
+			var err error
+			repo, err = confine("Write", path)
+			if err != nil {
+				return nil, err
+			}
+			codeCommon, err := swarmgit.Root(repo)
+			if err != nil {
+				return nil, err
+			}
+			for _, dir := range []string{"state", ".wash", ".wash/local", ".wash/local/trees", ".wash/local/runtime"} {
+				if fi, e := os.Lstat(filepath.Join(root, dir)); e == nil && !fi.IsDir() {
+					return nil, fmt.Errorf("%s must be a directory inside the workspace", dir)
+				}
+			}
+			if repo != root {
+				if h.cwd != root {
+					return nil, errors.New("start the orchestrator in the workspace repository")
+				}
+				common, e := swarmgit.Root(root)
+				if e != nil {
+					return nil, e
+				}
+
+				if common == codeCommon {
+					return nil, errors.New("workspace repository must have its own history")
+				}
+				if _, e = swarmgit.Resolve(root, "HEAD"); e != nil {
+					return nil, errors.New("commit the workspace instructions first")
+				}
+			}
+			target = p.Target
+		}
+	}
+	if p.Target != "" && target != p.Target {
+		return nil, errors.New("target requires code_repo and is immutable")
+	}
+	var restored *swarmgit.Roster
+	if repo != "" && repo != root {
+		// Re-read only role instructions at launch. Never run a newly edited
+		// [members] table as a side effect of launching another member.
+		if len(p.Members) > 0 && p.Roles == nil {
+			data, e := readProjectFile(root, "instructions/workspace.toml")
+			if e == nil {
+				var file struct {
+					Roles map[string]*swarm.RoleTemplate
+				}
+				if e = toml.Unmarshal(data, &file); e != nil {
+					return nil, fmt.Errorf("instructions/workspace.toml: %w", e)
+				}
+				p.Roles = file.Roles
+			} else if !errors.Is(e, os.ErrNotExist) {
+				return nil, e
+			}
+		}
+		if len(p.PlanFile) > 0 || len(p.QADir) > 0 {
+			return nil, errors.New("managed workspace owns state/plan.toml and state/qa")
+		}
+		if existing == nil {
+			p.PlanFile = mustJSON("state/plan.toml")
+			p.QADir = mustJSON("state/qa")
+			var err error
+			restored, err = swarmgit.LoadRoster(root, repo)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	tip := ""
+	if repo != "" && (existing == nil || len(p.Members) > 0) {
+		var err error
+		target, tip, err = swarmgit.Target(repo, target)
+		if err != nil {
+			return nil, err
+		}
+		if existing == nil {
+			pin = tip
+		}
+	}
+	bases := map[string]string{}
 	// plan_file: where Wash writes the plan as it changes; null stops it.
 	planFile, planDetach := "", false
 	var planResume []swarm.Node
@@ -262,7 +360,7 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 			return nil, fmt.Errorf("member %s: override goes with a task: it is why the task starts before the node's needs are done", key)
 		case len(m.Override) > 500:
 			return nil, fmt.Errorf("member %s: override reason is at most 500 bytes", key)
-		case m.Enforcement != "" && m.Capability != "reviewer":
+		case m.Enforcement != "" && m.Capability != "reviewer" && !(repo != "" && m.Role == "reviewer"):
 			return nil, fmt.Errorf(`member %s: enforcement goes with capability "reviewer"`, key)
 		}
 		if m.HandoffFrom != "" && m.HandoffFile != "" {
@@ -282,7 +380,15 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 			if !swarm.ValidProfileName(m.HandoffFrom) {
 				return nil, fmt.Errorf("member %s: handoff_from names a member key or id", key)
 			}
-			b, err := os.ReadFile(handoffPath(root, m.HandoffFrom))
+			var b []byte
+			var err error
+			if old := swarm.GetMember(existing, m.HandoffFrom); old != nil && old.HandoffText != "" {
+				b = []byte(old.HandoffText)
+			} else if repo != "" && repo != root {
+				b, err = readProjectFile(root, filepath.Join("state", "handoffs", m.HandoffFrom+".md"))
+			} else {
+				b, err = os.ReadFile(handoffPath(root, m.HandoffFrom))
+			}
 			if err != nil {
 				return nil, fmt.Errorf("member %s: no handoff from %s: %w", key, m.HandoffFrom, err)
 			}
@@ -299,6 +405,39 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 		}
 		if !slices.Contains([]string{"", "architect", "implementer", "reviewer"}, m.Role) {
 			return nil, fmt.Errorf("member %s: role must be architect, implementer or reviewer", key)
+		}
+		if repo == "" && (m.Base != "" || m.ReviewOf != "") {
+			return nil, errors.New("base and review_of require code_repo")
+		}
+		if repo != "" {
+			if m.Role == "" {
+				m.Role = "implementer"
+			}
+			if m.Cwd != "" {
+				return nil, errors.New("managed members cannot specify cwd")
+			}
+			if m.Role == "reviewer" {
+				m.Capability = "reviewer"
+				if m.ReviewOf == "" && m.HandoffFrom == "" {
+					return nil, errors.New("reviewer needs review_of")
+				}
+			} else if m.ReviewOf != "" || m.Capability == "reviewer" {
+				return nil, errors.New("use role reviewer with review_of")
+			}
+			if m.HandoffFrom != "" && (m.Base != "" || m.ReviewOf != "" || m.Task != "") {
+				return nil, errors.New("handoff inherits the checkout and open work")
+			}
+			bases[key] = tip
+			if m.Base != "" {
+				if m.Role != "implementer" {
+					return nil, errors.New("only implementers can specify base")
+				}
+				sha, e := swarmgit.Resolve(repo, m.Base)
+				if e != nil {
+					return nil, e
+				}
+				bases[key] = sha
+			}
 		}
 		// A member works in the project, not wherever the orchestrator
 		// happens to run: defaulting to the caller's folder launched every
@@ -365,7 +504,13 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 				return nil, errors.New("initial configuration requires workspace.name")
 			}
 			for _, w := range s.Snapshot().Workspaces {
+				if w.Root == root && w.CodeRepo != "" && w.CodeRepo != w.Root && w.State == "ended" && w.Archive == "" {
+					return nil, errors.New("previous project still saving; retry after archive")
+				}
 				if w.State != "ended" && w.Root == root {
+					if repo != "" && repo != root || w.CodeRepo != "" && w.CodeRepo != w.Root {
+						return nil, errors.New("workspace repository already in use")
+					}
 					elsewhere = append(elsewhere, openWorkspaceRow(w, h.sessionID))
 				}
 			}
@@ -377,6 +522,7 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 			// Members' models come from the orchestrator's own catalog unless
 			// the call names another.
 			if err := s.Mutate(h.sessionID, true, func(w *swarm.Workspace, lead *swarm.Member) error {
+				w.CodeRepo, w.Target, w.Pinned = repo, target, pin
 				lead.LaunchSettings = &swarm.AgentProfile{Provider: h.agent, Connection: h.connection}
 				if h.selection != nil {
 					lead.LaunchSettings.Model = h.selection.Model
@@ -449,6 +595,11 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 				}
 				w.PlanFile = planFile
 			}
+			if current == nil && restored != nil {
+				if err := restored.Restore(w); err != nil {
+					return err
+				}
+			}
 			for _, key := range keys {
 				spec := p.Members[key]
 				// A launch that failed never ran: nothing holds its session,
@@ -463,7 +614,8 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 					if prior.State == "ended" {
 						return fmt.Errorf("member %s is ended; use a new key for replacement", key)
 					}
-					if prior.Name != spec.Name || spec.Catalog != "" && prior.Catalog != spec.Catalog || spec.Model != "" && prior.Model != spec.Model || prior.Cwd != spec.Cwd || prior.Instructions != swarm.WithRole(w, spec.Role, spec.Instructions) || prior.Lifetime != spec.Lifetime || prior.CanSpawn != spec.CanSpawn || prior.Node != spec.Node || prior.Role != spec.Role || prior.Handoff != handoffs[key] || prior.InitialTask != spec.Task || prior.InitialOverride != spec.Override {
+					checkoutChanged := prior.Checkout == nil && prior.Cwd != spec.Cwd || prior.Base != spec.Base || spec.HandoffFrom == "" && prior.ReviewOf != spec.ReviewOf
+					if checkoutChanged || prior.Name != spec.Name || spec.Catalog != "" && prior.Catalog != spec.Catalog || spec.Model != "" && prior.Model != spec.Model || prior.Instructions != swarm.WithRole(w, spec.Role, spec.Instructions) || prior.Lifetime != spec.Lifetime || prior.CanSpawn != spec.CanSpawn || prior.Node != spec.Node || prior.Role != spec.Role || prior.Handoff != handoffs[key] || prior.InitialTask != spec.Task || prior.InitialOverride != spec.Override {
 						return fmt.Errorf("member %s already exists with different settings; end and replace explicitly", key)
 					}
 					// Catalog edits affect future launches; explicit launch overrides must still match.
@@ -547,11 +699,20 @@ func (ws *workspaceService) configureBulk(ctx context.Context, h *hosted, raw js
 				if notes := launchAdvisories(settings); len(notes) > 0 {
 					advisories[key] = notes
 				}
-				member := swarm.Member{ID: swarm.ID(), Key: key, Name: spec.Name, Catalog: catalog, Model: spec.Model, Provider: settings.Provider, LaunchSettings: &settings, Cwd: spec.Cwd, Instructions: swarm.WithRole(w, spec.Role, spec.Instructions), InitialTask: spec.Task, InitialOverride: spec.Override, Handoff: handoffs[key], Lifetime: spec.Lifetime, State: "pending", Creator: creator.ID, CanSpawn: spec.CanSpawn, Node: spec.Node, Role: spec.Role}
+				member := swarm.Member{Base: spec.Base, ReviewOf: spec.ReviewOf, ID: swarm.ID(), Key: key, Name: spec.Name, Catalog: catalog, Model: spec.Model, Provider: settings.Provider, LaunchSettings: &settings, Cwd: spec.Cwd, Instructions: swarm.WithRole(w, spec.Role, spec.Instructions), InitialTask: spec.Task, InitialOverride: spec.Override, Handoff: handoffs[key], Lifetime: spec.Lifetime, State: "pending", Creator: creator.ID, CanSpawn: spec.CanSpawn, Node: spec.Node, Role: spec.Role}
 				if redefine != nil {
 					member.ID = redefine.ID
+					if redefine.Checkout != nil {
+						if member.Role != redefine.Role || member.Base != redefine.Base || member.ReviewOf != redefine.ReviewOf || member.Node != redefine.Node {
+							return errors.New("failed launch retains its checkout; end it to change the assignment")
+						}
+						member.Checkout, member.Cwd, member.Predecessor = redefine.Checkout, redefine.Cwd, redefine.Predecessor
+					}
 					*redefine = member
 					continue
+				}
+				if err := reserveCheckout(w, allWorkspaces, &member, spec, bases[key]); err != nil {
+					return fmt.Errorf("member %s: %w", key, err)
 				}
 				w.Members = append(w.Members, member)
 			}
@@ -702,6 +863,11 @@ func neverLaunched(m *swarm.Member) bool { return m.State == "failed" && m.Sessi
 // member to another slot restates them if they should follow.
 func redefinition(w *swarm.Workspace, prior *swarm.Member, given map[string]json.RawMessage) (*memberSpec, error) {
 	base := memberSpec{Name: prior.Name, Catalog: prior.Catalog, Model: prior.Model, Cwd: prior.Cwd, Instructions: ownInstructions(w, *prior), Lifetime: prior.Lifetime, Task: prior.InitialTask, Override: prior.InitialOverride, CanSpawn: prior.CanSpawn, Node: prior.Node, Role: prior.Role}
+	if w.CodeRepo != "" {
+		base.Cwd = ""
+		base.Base = prior.Base
+		base.ReviewOf = prior.ReviewOf
+	}
 	if ls := prior.LaunchSettings; ls != nil {
 		// Provider too: without it a member defined on another adapter than
 		// its catalog's fell back to the catalog's on a patch, silently —
@@ -773,7 +939,7 @@ func memberSettingsFor(w *swarm.Workspace, catalogs map[string]Catalog, bad map[
 
 // workspaceFileKeys are what a workspace file (workspace.toml) may set:
 // the same fields as workspace_configure, with name for workspace.name.
-var workspaceFileKeys = []string{"name", "max_active", "max_members", "catalog", "qa_dir", "plan_file", "legend", "context_warn", "supervisor", "digest", "roles", "members"}
+var workspaceFileKeys = []string{"code_repo", "target", "name", "max_active", "max_members", "catalog", "qa_dir", "plan_file", "legend", "context_warn", "supervisor", "digest", "roles", "members"}
 
 // workspaceFromFile reads a workspace definition (TOML) and returns the
 // configuration it describes, with the call's own fields on top: a field in

@@ -13,6 +13,9 @@ import (
 // on the wrong tree and stale snapshots were the switch-fw run's commonest
 // bookkeeping failures (November 2026).
 type Identity struct {
+	Base   string `json:"base,omitempty"`
+	Ahead  int    `json:"ahead,omitempty"`
+	Behind int    `json:"behind,omitempty"`
 	Dir    string `json:"dir"`
 	Branch string `json:"branch,omitempty"`
 	Commit string `json:"commit,omitempty"`

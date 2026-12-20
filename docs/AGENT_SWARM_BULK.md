@@ -1,6 +1,6 @@
 # Bulk workspace MCP contract
 
-Implemented API 4.2.0, 2026-10-04 (4.1.0 on 2026-10-01, 4.0.0 on 2026-09-26). This supersedes the incremental v1 catalog in
+Implemented API 4.3.0, 2026-12-20 (4.2.0 on 2026-10-04, 4.1.0 on 2026-10-01, 4.0.0 on 2026-09-26). This supersedes the incremental v1 catalog in
 [the original design](AGENT_SWARM.md). Discovery advertises fourteen workspace tools plus the [schedule tool](AGENT_APP.md#scheduled-reports) for ordinary sessions.
 Removed operations and fields return errors; there are no hidden aliases or
 compatibility handlers. Agent instructions and examples use the surface below. No live desktop upgrade is implied.
@@ -148,6 +148,111 @@ message or event id is refused saying so (R15). A model id not in the list the p
 last reported on this host is an advisory in the configure receipt and a note on the catalog
 slot in the launcher, not a failure.
 
+## Managed Git workspaces (API 4.3)
+
+Existing workspaces keep their current directory behaviour. At creation,
+`code_repo` opts into one managed code checkout. Set it to `"."` to keep the
+orchestrator in the code repository. Set it to a separate code checkout to
+record project history in the orchestrator's own Git repository. Paths resolve
+from `project_root`. The normal folder approvals apply to the code checkout.
+
+### Create a project or copy an existing plan
+
+Run this once from the Wash source tree, with a new destination directory.
+
+```sh
+scripts/wash-workspace-init /work/firmware /work/firmware-project
+```
+
+The helper creates a local Git repository and commits a starter
+`instructions/workspace.toml`. It copies Wash's `.wash/plan.toml`,
+marked QA thread files under `.wash/qa/` and `.wash/{PROJECT,SWARM}.md`
+when present. The code checkout stays intact. Review any old
+`.wash/workspace.toml` for roles and limits to carry over. Local scratch,
+private session data and legacy launch definitions stay behind.
+
+Start the lead in `/work/firmware-project`. Read `instructions/PROJECT.md` and
+`instructions/SWARM.md` if present. Call `workspace_configure` with
+`{"from":"instructions/workspace.toml"}`. Use `preview:true` to validate first.
+The equivalent inline call is
+
+```json
+{"workspace":{"name":"Firmware"},"code_repo":"../firmware","target":"main"}
+```
+
+`target` defaults to the code checkout's current local branch. Both settings
+are fixed for the workspace. Keep the project on its own branch with one
+orchestrator. New launch batches re-read role instructions from
+`instructions/workspace.toml` unless the call supplies roles. Use `from`
+again to reload the other settings. Put launch requests in the call so a new clone can restore its
+roster before anyone starts work.
+
+### Launch, review and replace
+
+After adding node `build` with `plan_set`, call `workspace_configure` with
+
+```json
+{"members":{"builder":{"name":"Builder","role":"implementer","node":"build","instructions":"Build and commit the change.","lifetime":"resident","task":"Implement the fix."}}}
+```
+
+Implementers start from the target tip at configuration or a Git revision
+given as `base`. A reviewer uses `role:"reviewer", review_of:"builder"`.
+This applies reviewer capability and checks out the last clean recorded
+result detached, even if the branch has advanced. A missing or dirty result
+blocks launch. Architects work in the project root. Omit `cwd` for all managed
+members.
+
+`workspace_get` shows the checkout, base, branch, ports and current ahead/behind
+counts. Wash supplies `WASH_MEMBER`, `WASH_WORKTREE_CODE`, `WASH_RUNTIME_DIR`,
+`TMPDIR`, `WASH_FIXTURES` and a block of 16 ports starting at `WASH_PORT_BASE`
+to the adapter and hosted terminals. Build in the checkout and point test
+tools at those directories and ports. The port allocation coordinates Wash
+members on this daemon. Other processes can still bind those ports.
+
+Use `member_control` with `action:"resume"` to retry a failed launch.
+An untouched failed checkout is removed and can be recreated on the reserved
+branch. Restart pauses members. Resume verifies the repository and branch or
+detached review commit before launching the adapter.
+
+Have the member write a handoff, then end it. An implementer with tracked or
+untracked changes must commit first or be ended explicitly with
+`{"action":"end","member_ids":["builder"],"force":true}`. This stages all
+non-ignored changes and commits a WIP on the member branch. Reviewers never
+commit. Launch a new resident key with the same role and node and
+`handoff_from:"builder"`, omitting `task`, `base` and `review_of`. The successor
+takes the checkout and any open and queued assignments. Wash keeps unmerged
+branches, worktrees and recorded Git refs. Automatic merge and cleanup on
+accept belong to step 6.
+
+### Project history and recovery
+
+In a separate project repository Wash owns `state/`. It writes `plan.toml`,
+`qa/`, `roster.toml`, `assignments/`, `decisions/`, `handoffs/` and `repos.lock`.
+The pin starts at the initial target. Accepting newer revisions is a later
+step. The local runtime store remains authoritative for live sessions.
+Significant changes coalesce in five-second batches. Workspace end flushes
+the batch. Failed commits retry from local state and prevent archival.
+Use `git log -- state` to inspect history.
+
+**Commit owner edits with an explicit path.** Wash advances HEAD through a
+private index. The owner's index stays at its earlier base, so plain
+`git commit` can inadvertently revert Wash's state. For example, after
+editing instructions, run
+
+```sh
+git add -- instructions
+git commit --only -m 'Update project instructions' -- instructions
+```
+
+These commits are local. Manage the project remote independently. Recovery
+requires the project commit and the relevant code commits in the code
+checkout. A project clone alone cannot recover code that only exists in a
+lost local worktree. Open a fresh project clone and configure from its
+instructions file as above. Inspect `workspace_get` with `view:"state"`.
+Previous members are historical definitions without live permissions or
+sessions. Explicitly launch successors from their handoffs. A fresh checkout
+starts at the recorded clean handoff commit. Mail and transcripts stay local.
+
 ## Fourteen workspace tools
 
 | Tool | Responsibility |
@@ -193,7 +298,7 @@ A member's `node` must already be in the plan (`plan_set` first); a member on no
 the team's (an Architect). A member's `task` is an assignment on its node, so it needs a
 node whose needs are done.
 
-`from` reads the definition from a TOML file, usually `.wash/workspace.toml`: `name`,
+`from` reads the definition from a TOML file, usually `.wash/workspace.toml`: `name`, `code_repo`, `target`,
 `max_active`, `max_members`, `catalog`, `qa_dir`, `plan_file`, `legend`, `context_warn`,
 `[supervisor]`, `[roles.<role>] instructions` and `[members.<key>]` tables. Fields in the call win, and
 members merge by key, so a setup is one call and the definition is not transcribed from a

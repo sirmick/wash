@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Make a standalone project next to its code. Never modify the source checkout.
+set -euo pipefail
+if [[ $# != 2 ]]; then
+    echo "usage: $0 CODE_CHECKOUT NEW_PROJECT_DIRECTORY" >&2
+    exit 2
+fi
+code=$(git -C "$1" rev-parse --show-toplevel)
+target=$(git -C "$code" symbolic-ref --short HEAD)
+git -C "$code" rev-parse --verify HEAD >/dev/null
+project=$(realpath -m -- "$2")
+case "$project/" in "$code/"*) echo "Choose a directory outside the code checkout" >&2; exit 1;; esac
+relative=$(realpath --relative-to="$project" -- "$code")
+name=$(basename -- "$project")
+for value in "$relative" "$name" "$target"; do
+    if [[ $value == *"'"* || $value == *[[:cntrl:]]* ]]; then
+        echo "Cannot represent this path or branch as a TOML literal" >&2
+        exit 1
+    fi
+done
+umask 077
+mkdir -- "$project"
+git init -q -b main "$project"
+mkdir "$project/instructions" "$project/state" "$project/state/qa"
+printf "name = '%s'\ncode_repo = '%s'\ntarget = '%s'\n" "$name" "$relative" "$target" > "$project/instructions/workspace.toml"
+printf '/.wash/local/\n' > "$project/.gitignore"
+legacy="$code/.wash"
+if [[ -d $legacy && ! -L $legacy ]]; then
+    plan="$legacy/plan.toml"
+    if [[ -f $plan && ! -L $plan ]]; then
+        grep -q '^# wash-plan:' "$plan" || { echo "Unrecognised Wash plan: $plan" >&2; exit 1; }
+        cp -- "$plan" "$project/state/"
+    fi
+    if [[ ! -L $legacy/qa ]]; then
+        for file in "$legacy"/qa/*.md; do
+            if [[ -f $file && ! -L $file ]] && grep -q '^<!-- wash-qa-thread:' "$file"; then
+                cp -- "$file" "$project/state/qa/"
+            fi
+        done
+    fi
+    for file in SWARM.md PROJECT.md; do
+        if [[ -f $legacy/$file && ! -L $legacy/$file ]]; then
+            cp -- "$legacy/$file" "$project/instructions/"
+        fi
+    done
+    if [[ -f $legacy/workspace.toml ]]; then
+        echo "Review $legacy/workspace.toml and copy applicable roles and limits into instructions/workspace.toml."
+    fi
+fi
+git -C "$project" add -f -- .gitignore instructions state
+git -C "$project" commit -qm "workspace: initialise $name"
+echo "Open $project and configure from instructions/workspace.toml."

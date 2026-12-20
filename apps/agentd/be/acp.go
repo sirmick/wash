@@ -62,6 +62,7 @@ const reasonAskOff = "ask_desktop off"
 
 // hosted is one ACP session this process owns.
 type hosted struct {
+	memberEnv []string
 	// Immutable for the lifetime of this provider connection.
 	capability      string
 	workspaceMember bool

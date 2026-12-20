@@ -311,6 +311,9 @@ func savedWorkspaceLaunch(session string) sessionLaunch {
 // memberLaunch is how member m of w is (re)started.
 func memberLaunch(w swarm.Workspace, m swarm.Member) sessionLaunch {
 	l := sessionLaunch{member: m.ID != w.Lead && m.State != "ended"}
+	if t := m.Checkout; t != nil {
+		l.memberEnv = []string{"WASH_MEMBER=" + m.Key, "WASH_WORKTREE_CODE=" + m.Cwd, fmt.Sprintf("WASH_PORT_BASE=%d", t.Port), "TMPDIR=" + t.Runtime, "WASH_RUNTIME_DIR=" + t.Runtime, "WASH_FIXTURES=" + t.Runtime + "/fixtures"}
+	}
 	if m.LaunchSettings != nil {
 		if len(m.LaunchSettings.LaunchOptions) > 0 {
 			l.selection = &agentproto.LaunchSelection{Model: m.LaunchSettings.Model, Values: m.LaunchSettings.LaunchOptions}

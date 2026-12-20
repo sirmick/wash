@@ -55,8 +55,7 @@ Reading a project file alone does not activate workspace UI.
 history, detach workspace state, and remove the sidebar. The top-level session
 continues as an ordinary Agent conversation and can set up another workspace later.
 
-The orchestrator decides the plan's shape, allocates worktrees using its
-ordinary tools, coordinates reviews, decides acceptance, integrates changes, and
+The orchestrator can opt into [managed worktrees and project history](AGENT_SWARM_BULK.md#managed-git-workspaces-api-43) or allocate worktrees itself. It decides the plan's shape, coordinates reviews, decides acceptance, integrates changes, and
 maintains the plan. Wash owns membership, session lifetimes, message delivery,
 runtime state, the GUI, and the plan's truth: every assignment is on a node,
 work starts only when the node's needs are done (or the start records why not),

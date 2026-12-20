@@ -58,6 +58,7 @@ func resolveMember(s *swarm.Store, session, id string) (string, error) {
 	}
 	return m.ID, nil
 }
+
 // report is what Wash reads about a reporting member's checkout, outside
 // the store's lock (git can take seconds on a large tree): its identity,
 // and the commits since its last recorded one.
@@ -74,7 +75,7 @@ func reportIdentity(s *swarm.Store, h *hosted, updates []assignmentChange) *repo
 	for _, u := range updates {
 		if u.Action == "complete" || u.Action == "fail" {
 			dir := reportDir(s, h)
-			r := &report{identity: readIdentity(dir)}
+			r := &report{identity: memberIdentity(s, h)}
 			if w := s.View(h.sessionID); w != nil && r.identity.Unavailable == "" {
 				if m := workspaceMember(w, h.sessionID); m != nil {
 					r.since = swarm.LastCommit(w, m.ID)
@@ -126,7 +127,11 @@ func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange, rep
 			if len(u.CC) > 8 {
 				return fail(i, errors.New("cc: at most 8 members"))
 			}
+			full := ""
 			if w := s.View(h.sessionID); w != nil {
+				if w.CodeRepo != "" && len(u.Body) > swarm.ReportLimit {
+					full = u.Body
+				}
 				body, err := spillReport(w.Root, "result-"+u.ID, u.Body)
 				if err != nil {
 					return fail(i, fmt.Errorf("writing the long result to a file: %w", err))
@@ -135,6 +140,18 @@ func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange, rep
 			}
 			if err := s.Complete(h.sessionID, u.ID, u.Body, u.Action == "fail"); err != nil {
 				return fail(i, err)
+			}
+			if full != "" {
+				if err := s.Mutate(h.sessionID, false, func(w *swarm.Workspace, _ *swarm.Member) error {
+					for i := range w.Assignments {
+						if w.Assignments[i].ID == u.ID {
+							w.Assignments[i].FullResult = full
+						}
+					}
+					return nil
+				}); err != nil {
+					return fail(i, err)
+				}
 			}
 			var ident *swarm.Identity
 			if rep != nil {
@@ -175,8 +192,18 @@ func applyAssignments(s *swarm.Store, h *hosted, updates []assignmentChange, rep
 	}
 	return results, nil
 }
+
 // reportDir is the checkout a member's report is about: its own working
 // directory as the workspace launched it, or its session's.
+func memberIdentity(s *swarm.Store, h *hosted) swarm.Identity {
+	if w := s.SharedView(h.sessionID); w != nil {
+		if m := workspaceMember(w, h.sessionID); m != nil && m.Checkout != nil {
+			return swarmgit.Record(w, m)
+		}
+	}
+	return readIdentity(reportDir(s, h))
+}
+
 func reportDir(s *swarm.Store, h *hosted) string {
 	if w := s.View(h.sessionID); w != nil {
 		if m := workspaceMember(w, h.sessionID); m != nil && m.Cwd != "" {
@@ -291,6 +318,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 		return ws.planAccept(h, c.Arguments)
 	case "member_control":
 		var p struct {
+			Force   bool              `json:"force,omitempty"`
 			Action  string            `json:"action"`
 			Members []string          `json:"member_ids"`
 			Node    string            `json:"node,omitempty"`
@@ -303,6 +331,9 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 		}
 		if !slices.Contains([]string{"pause", "resume", "end", "interrupt", "checkpoint", "configure"}, p.Action) {
 			return nil, errors.New("invalid member action")
+		}
+		if p.Force && p.Action != "end" {
+			return nil, errors.New("force goes with end")
 		}
 		if (p.Action == "configure") != (len(p.Configs) > 0) {
 			return nil, errors.New("configs are required for configure and only for configure")
@@ -377,7 +408,11 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 					result, err = ws.spawn(ctx, h, id)
 				}
 			} else {
-				result, err = ws.lifecycle(ctx, h, "member_"+p.Action, id)
+				action := p.Action
+				if p.Force {
+					action = "force_end"
+				}
+				result, err = ws.lifecycle(ctx, h, "member_"+action, id)
 			}
 			outcome := map[string]any{"member_id": id, "result": result}
 			if err != nil {
@@ -405,8 +440,8 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 				Node string `json:"node,omitempty"`
 				Text string `json:"text"`
 			} `json:"verdict,omitempty"`
-			QA []swarm.QAUpdate `json:"qa_updates,omitempty"`
-			Request string             `json:"request_id,omitempty"`
+			QA      []swarm.QAUpdate `json:"qa_updates,omitempty"`
+			Request string           `json:"request_id,omitempty"`
 		}
 		if err := decodeWorkspace(c.Arguments, &p); err != nil {
 			return nil, err
@@ -414,7 +449,8 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 		if len(p.QA) > 100 {
 			return nil, errors.New("maximum 100 QA updates")
 		}
-		handoff := ""
+		handoff, handoffText := "", ""
+		var handoffIdentity *swarm.Identity
 		// How much of its context window the writer has used, for the
 		// lifecycle note below; -1 when unknown. Read here, outside the
 		// store's lock, since it looks at the live session.
@@ -428,7 +464,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 			if !swarm.ValidText(*p.Handoff, 32768) {
 				return nil, errors.New("a handoff is 1–32768 bytes")
 			}
-			at := readIdentity(reportDir(ws.store, h))
+			at := memberIdentity(ws.store, h)
 			text := "Wash, at this handoff: " + at.Short()
 			if at.Unavailable == "" {
 				text += " (commit " + at.Commit + ", tree " + at.Tree + ")"
@@ -439,6 +475,10 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 				return nil, fmt.Errorf("handoff not written: %w", err)
 			}
 			handoff = path
+			if w.CodeRepo != "" {
+				handoffText = text
+				handoffIdentity = &at
+			}
 			if w.ContextWarn > 0 {
 				handoffWarn = w.ContextWarn
 			}
@@ -464,7 +504,7 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 		if rep != nil {
 			ident = &rep.identity
 		} else if p.Verdict != nil {
-			id := readIdentity(reportDir(ws.store, h))
+			id := memberIdentity(ws.store, h)
 			ident = &id
 		}
 		return ws.store.Transaction(h.sessionID, c.Name, p.Request, c.Arguments, false, func(s *swarm.Store) (any, error) {
@@ -510,6 +550,8 @@ func (ws *workspaceService) callOperation(ctx context.Context, h *hosted, c work
 				if handoff != "" && m.ID != w.Lead {
 					first := m.HandoffPath == ""
 					m.HandoffPath = handoff
+					m.HandoffText = handoffText
+					m.HandoffIdentity = handoffIdentity
 					m.Unreported = ""
 					text := ""
 					switch {

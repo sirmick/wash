@@ -1,5 +1,12 @@
 # Resuming Wash Agents after the reliability work
 
+Local implementation, 2026-12-20. Steps 4 and 5 are opt-in through
+[managed Git workspaces](AGENT_SWARM_BULK.md#managed-git-workspaces-api-43).
+`TestManagedWorkspace` exercises the fake ACP adapter and local Git repositories.
+Before step 6, try the workflow with a real provider and check its shell
+environment. The project writer makes local commits. Remote publication,
+acceptance and pruning accepted branches remain outside this slice.
+
 Decision recorded 2026-12-14. Keep the swarm core in Wash and preserve its
 desktop-independent boundary. Resume [the November design](AGENTS_DESIGN.md#16-delivery-order)
 at step 4. Steps 1–3 shipped on November 27. The six reliability fixes are a

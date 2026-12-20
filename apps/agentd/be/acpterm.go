@@ -110,7 +110,7 @@ func (h *hosted) CreateTerminal(ctx context.Context, req acp.CreateTerminalReque
 	// sessions run at once — so the cd happens inside the child.
 	argv := terminalCwdWrapper(append([]string{req.Command}, req.Args...), cwd)
 	sess, err := pty.Open(ctx, h.conn, 0, 80, 24, argv,
-		func(env []string) []string { return withEnv(env, req.Env, cwd) },
+		func(env []string) []string { return withEnv(append(env, h.memberEnv...), req.Env, cwd) },
 		func(s *pty.Session, reason string) {
 			code, sig, _ := s.ExitStatus()
 			log.Printf("agentd: terminal exited key=%s ch=%d reason=%s code=%d signal=%s",
