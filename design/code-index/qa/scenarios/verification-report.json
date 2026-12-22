@@ -1,0 +1,143 @@
+{
+  "canonical_sha256": "1f0f01751075e52c9700846fec8af64a0906537b32f6f47fb23856caf44c6c8c",
+  "check_count": 37,
+  "checkpoint_count": 31,
+  "checks": [
+    "identical canonical manifests across independent builds",
+    "unchanged complete source and Git state",
+    "touch changes mtime only",
+    "same size and restored mtime with different hash",
+    "rename changes definition syntax",
+    "delete removes path",
+    "caller source unchanged across deletion",
+    "same-name addition and parameter shadow",
+    "import redirected with unchanged call syntax",
+    "move preserves bytes with new path",
+    "exclusion changes eligibility without deleting bytes",
+    "independent checkout bytes remain baseline",
+    "two ordered merge parents and distinct parent deltas",
+    "fast-forward gains exactly one direct descendant",
+    "rewind removes reachable commit but retains object",
+    "rewrite produces new sibling and excludes old history",
+    "historical deleted path available only before",
+    "nonexistent path unavailable at both revisions",
+    "failed-refresh staging bytes and parse-error setup",
+    "failure and cancellation adapter requests explicit",
+    "all index runs marked BLOCKED",
+    "existing output refused",
+    "protected path refused /home/mcloonan/redoubt/new-fixture",
+    "protected path refused /home/mcloonan/wash/tmp/source-graph-corpus/new-fixture",
+    "Git connectivity failed_refresh/primary",
+    "Git connectivity fast_forward/primary",
+    "Git connectivity historical_deleted_path/primary",
+    "Git connectivity import_target/primary",
+    "Git connectivity independent_checkouts/primary",
+    "Git connectivity move_exclusion/primary",
+    "Git connectivity rename_delete/primary",
+    "Git connectivity rewind_rewrite/primary",
+    "Git connectivity same_name_shadow/primary",
+    "Git connectivity same_size_restored_mtime/primary",
+    "Git connectivity two_parent_merge/primary",
+    "Git connectivity unchanged_touch/primary",
+    "Git connectivity independent_checkouts/peer"
+  ],
+  "git_connectivity": [
+    {
+      "exit": 0,
+      "repo": "failed_refresh/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "fast_forward/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "historical_deleted_path/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "import_target/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "independent_checkouts/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "move_exclusion/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "rename_delete/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "rewind_rewrite/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "same_name_shadow/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "same_size_restored_mtime/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "two_parent_merge/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "unchanged_touch/primary",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "exit": 0,
+      "repo": "independent_checkouts/peer",
+      "stderr": "",
+      "stdout": ""
+    }
+  ],
+  "index_acceptance": "BLOCKED; no adapter or integrated implementation",
+  "scenario_count": 12,
+  "status": "PASS",
+  "commands": [
+    "PYTHONDONTWRITEBYTECODE=1 python3 design/code-index/qa/scenarios/verify.py --root /tmp/sourcegraph-scenario-verification"
+  ],
+  "preparation_parent": "ff361960ca22a210dc0da7945e96d88b718e9dae",
+  "toolchain": {
+    "git": "git version 2.53.0",
+    "python": "Python 3.14.4"
+  },
+  "adapter_protocol_checks": {
+    "blocked_stub_checkpoints": 31,
+    "canonical_equal_to_no_adapter": true,
+    "invalid_json_exit": 1,
+    "invalid_json_saved_status": "FAIL",
+    "saved_checkpoint_count": 1,
+    "index_executed": false
+  }
+}

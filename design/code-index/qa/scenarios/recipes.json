@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "base_files": {
+    "app.py": "from alpha import value\n\ndef run():\n    return value()\n",
+    "alpha.py": "def value():\n    return 10\n",
+    "beta.py": "def value():\n    return 20\n"
+  },
+  "scenarios": [
+    {"id":"unchanged_touch", "steps":[
+      {"op":"checkpoint","id":"unchanged","expect":["Source and Git unchanged; refresh should reuse facts."]},
+      {"op":"touch","path":"alpha.py"},
+      {"op":"checkpoint","id":"touched","expect":["Only alpha.py mtime changes; content hashes and Git tree unchanged."]}
+    ]},
+    {"id":"same_size_restored_mtime", "steps":[
+      {"op":"write","path":"alpha.py","text":"def value():\n    return 11\n"},
+      {"op":"checkpoint","id":"edited","expect":["alpha.py size and mtime equal before; hash changes. Explicit verify must find changed bytes. ctime/inode are observations, not equality assumptions."]}
+    ]},
+    {"id":"rename_delete", "steps":[
+      {"op":"write","path":"alpha.py","text":"def renamed():\n    return 10\n"},
+      {"op":"checkpoint","id":"renamed","expect":["alpha.value removed; alpha.renamed added; app import/call text unchanged. A definitive old value target must not survive."]},
+      {"op":"delete","path":"alpha.py"},
+      {"op":"checkpoint","id":"deleted","expect":["alpha.py and renamed definition absent; app remains. No deleted-file text or old edge in current results."]}
+    ]},
+    {"id":"same_name_shadow", "steps":[
+      {"op":"write","path":"gamma.py","text":"def value():\n    return 30\n"},
+      {"op":"write","path":"shadow.py","text":"def value():\n    return 99\n\ndef invoke(value):\n    return value()\n"},
+      {"op":"checkpoint","id":"added","expect":["New gamma.value and shadow.value/invoke definitions. shadow.invoke calls its parameter: do not confirm an edge to shadow.value based on spelling. app explicitly imports alpha; unrelated module names alone do not establish ambiguity."]}
+    ]},
+    {"id":"import_target", "steps":[
+      {"op":"write","path":"app.py","text":"from beta import value\n\ndef run():\n    return value()\n"},
+      {"op":"checkpoint","id":"redirected","expect":["Import syntax changes alpha to beta; call spelling value unchanged. Resolver may report unsupported, but must not retain a confirmed alpha import target."]}
+    ]},
+    {"id":"move_exclusion", "steps":[
+      {"op":"move","from":"alpha.py","to":"pkg/alpha.py"},
+      {"op":"checkpoint","id":"moved","expect":["Old path absent, identical content at pkg/alpha.py. Path-sensitive identity changes; do not infer valid unchanged app import."]},
+      {"op":"exclude","patterns":["beta.py"]},
+      {"op":"checkpoint","id":"excluded","expect":["beta.py still exists on disk, excluded from eligible current manifest. Configuration is an adapter request, not an invented product config file."]}
+    ]},
+    {"id":"independent_checkouts", "steps":[
+      {"op":"clone","name":"peer"},
+      {"op":"write","path":"alpha.py","text":"def value():\n    return 77\n"},
+      {"op":"checkpoint","id":"diverged","expect":["Primary working-tree hash changes with same HEAD; peer remains at baseline. Each checkout needs separate root/index identity."]}
+    ]},
+    {"id":"two_parent_merge", "steps":[
+      {"op":"branch","name":"side"},
+      {"op":"write","path":"side.py","text":"def side():\n    return 1\n"},
+      {"op":"commit","message":"side change"},
+      {"op":"checkpoint","id":"side","expect":["Side branch adds side.py."]},
+      {"op":"checkout","name":"main"},
+      {"op":"write","path":"main_only.py","text":"def main_only():\n    return 2\n"},
+      {"op":"commit","message":"main change"},
+      {"op":"merge","name":"side"},
+      {"op":"checkpoint","id":"merged","expect":["HEAD has two ordered parents: main then side. Parent 0 delta adds side.py; parent 1 delta adds main_only.py. Both branches reachable."]}
+    ]},
+    {"id":"fast_forward", "steps":[
+      {"op":"write","path":"next.py","text":"def next_value():\n    return 3\n"},
+      {"op":"commit","message":"extend HEAD"},
+      {"op":"checkpoint","id":"extended","expect":["Before HEAD is direct parent of after HEAD. Captured HEAD scope gains one reachable commit and next.py."]}
+    ]},
+    {"id":"rewind_rewrite", "steps":[
+      {"op":"write","path":"abandoned.py","text":"def abandoned():\n    return 4\n"},
+      {"op":"commit","message":"abandoned future"},
+      {"op":"checkpoint","id":"extended","expect":["abandoned.py reachable from HEAD."]},
+      {"op":"rewind"},
+      {"op":"checkpoint","id":"rewound","expect":["HEAD returns to baseline; abandoned commit remains physically present but is no longer HEAD-reachable."]},
+      {"op":"write","path":"replacement.py","text":"def replacement():\n    return 5\n"},
+      {"op":"commit","message":"replacement future"},
+      {"op":"checkpoint","id":"rewritten","expect":["New sibling commit replaces abandoned history. Reachability, not object existence, controls history results."]}
+    ]},
+    {"id":"historical_deleted_path", "steps":[
+      {"op":"delete","path":"alpha.py"},
+      {"op":"commit","message":"delete alpha"},
+      {"op":"checkpoint","id":"deleted","expect":["HEAD:alpha.py unavailable; baseline:alpha.py available. never.py absent in both revisions. Missing path is not missing commit; never substitute live source for historical blob."]}
+    ]},
+    {"id":"failed_refresh", "steps":[
+      {"op":"write","path":"alpha.py","text":"def value():\n    return 88\n"},
+      {"op":"write","path":"broken.py","text":"def broken(:\n"},
+      {"op":"checkpoint","id":"pending","expect":["Changed source and syntax error available for staging. Syntax error alone does not imply refresh failure; text/partial coverage may publish legitimately."],"refresh_request":"fail_before_publish"},
+      {"op":"checkpoint","id":"cancelled","expect":["Adapter must pause before publish then cancel/kill the refresh. Previous published index must remain queryable and unchanged; corpus bytes stay changed."],"refresh_request":"cancel_before_publish"}
+    ]}
+  ]
+}

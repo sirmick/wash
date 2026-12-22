@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 19
+revision = 47
 
 [[node]]
   id = "M1"
@@ -55,8 +55,8 @@ revision = 19
   parent = "M1"
   needs = ["contracts"]
   body = "gotreesitter/tag-query adapter, explicit capabilities/errors, exact byte spans and deterministic identities; useful target/entry overview. Reuse tested Canopy facts selectively. No confident name-only resolution."
-  state = "todo"
-  revision = 2
+  state = "reported"
+  revision = 45
 
 [[node]]
   id = "history"
@@ -65,18 +65,18 @@ revision = 19
   parent = "M1"
   needs = ["contracts"]
   body = "System Git, captured HEAD, ordered parents, NUL-safe paths and batch objects. Commit/file history only; no old symbol graphs or automatic checkout. Integrate without mixing historical and current FTS ranking."
-  state = "todo"
-  revision = 2
+  state = "reported"
+  revision = 41
 
 [[node]]
   id = "ingest"
   title = "Ingest and inspect all eight separate indexes"
   template = "step"
   parent = "M1"
-  needs = ["corpus", "interfaces", "history"]
+  needs = ["corpus", "interfaces", "history", "resolve"]
   body = "Run isolated pinned corpus ingestion; produce root/index/revision manifest, timings, memory/storage and per-language coverage. Exercise seed queries and entry-point overviews. Fix gaps; scan-success alone is insufficient."
   state = "todo"
-  revision = 2
+  revision = 32
 
 [[node]]
   id = "interfaces"
@@ -95,8 +95,8 @@ revision = 19
   parent = "M1"
   needs = ["contracts"]
   body = "Git-style freshness, racy-clean checks, exclusions and complete-walk deletion; SQLite/FTS5 active state, deterministic bounded queries, affected-scope invalidation and GC. Failed refresh preserves current index; no retained snapshot subsystem."
-  state = "todo"
-  revision = 2
+  state = "active"
+  revision = 47
 
 [[node]]
   id = "scenarios"
@@ -105,5 +105,15 @@ revision = 19
   parent = "M1"
   needs = ["corpus"]
   body = "Independent QA prepares reproducible disposable source/Git mutation fixtures and source-level oracle manifests while contracts finish. No product fixes or fabricated index passes. Covers same-size edits, deletes/renames, ambiguity/import changes, failure/publication setup, distinct roots, merges and ref moves."
-  state = "active"
-  revision = 15
+  state = "done"
+  revision = 46
+
+[[node]]
+  id = "resolve"
+  title = "Useful conservative symbol/file relationship linking"
+  template = "package"
+  parent = "M1"
+  needs = ["extract"]
+  body = "Extraction baseline leaves all calls/imports unresolved. Add tested static import-to-file/package links and useful scoped candidate call targets where evidence supports them; confirmed only with sound language rules. Keep dynamic/shadowed/ambiguous cases explicit. Validate before ingest acceptance; no compiler-wide semantic promise."
+  state = "todo"
+  revision = 32

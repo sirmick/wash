@@ -1,0 +1,285 @@
+{
+  "runs": [
+    {
+      "raw_report": "/tmp/sourcegraph-status-correction-1/verification.json",
+      "report": {
+        "canonical_sha256": "dd6ce951ec6c90fd651f9be4e5f8334afdb5bc2b3a82bd5fa9dde460ef52a608",
+        "check_count": 46,
+        "checkpoint_count": 31,
+        "checks": [
+          "identical canonical manifests across independent builds",
+          "canonical equality build 3",
+          "canonical equality build 4",
+          "canonical equality build 5",
+          "forced clean porcelain remains diagnostic",
+          "content oracle detects edit despite clean porcelain",
+          "porcelain excluded from canonical truth",
+          "unchanged complete source and Git state",
+          "touch changes mtime only",
+          "same size and restored mtime with different hash",
+          "same-size content delta preserved",
+          "rename changes definition syntax",
+          "delete removes path",
+          "deleted content delta preserved",
+          "caller source unchanged across deletion",
+          "same-name addition and parameter shadow",
+          "import redirected with unchanged call syntax",
+          "move preserves bytes with new path",
+          "exclusion changes eligibility without deleting bytes",
+          "independent checkout content delta preserved",
+          "independent checkout bytes remain baseline",
+          "two ordered merge parents and distinct parent deltas",
+          "fast-forward gains exactly one direct descendant",
+          "rewind removes reachable commit but retains object",
+          "rewrite produces new sibling and excludes old history",
+          "historical deleted path available only before",
+          "nonexistent path unavailable at both revisions",
+          "failed-refresh staging bytes and parse-error setup",
+          "failure and cancellation adapter requests explicit",
+          "all index runs marked BLOCKED",
+          "existing output refused",
+          "protected path refused /home/mcloonan/redoubt/new-fixture",
+          "protected path refused /home/mcloonan/wash/tmp/source-graph-corpus/new-fixture",
+          "Git connectivity failed_refresh/primary",
+          "Git connectivity fast_forward/primary",
+          "Git connectivity historical_deleted_path/primary",
+          "Git connectivity import_target/primary",
+          "Git connectivity independent_checkouts/primary",
+          "Git connectivity move_exclusion/primary",
+          "Git connectivity rename_delete/primary",
+          "Git connectivity rewind_rewrite/primary",
+          "Git connectivity same_name_shadow/primary",
+          "Git connectivity same_size_restored_mtime/primary",
+          "Git connectivity two_parent_merge/primary",
+          "Git connectivity unchanged_touch/primary",
+          "Git connectivity independent_checkouts/peer"
+        ],
+        "git_connectivity": [
+          {
+            "exit": 0,
+            "repo": "failed_refresh/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "fast_forward/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "historical_deleted_path/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "import_target/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "independent_checkouts/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "move_exclusion/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "rename_delete/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "rewind_rewrite/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "same_name_shadow/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "same_size_restored_mtime/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "two_parent_merge/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "unchanged_touch/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "independent_checkouts/peer",
+            "stderr": "",
+            "stdout": ""
+          }
+        ],
+        "index_acceptance": "BLOCKED; no adapter or integrated implementation",
+        "repeated_builds": 5,
+        "scenario_count": 12,
+        "status": "PASS"
+      }
+    },
+    {
+      "raw_report": "/tmp/sourcegraph-status-correction-2/verification.json",
+      "report": {
+        "canonical_sha256": "dd6ce951ec6c90fd651f9be4e5f8334afdb5bc2b3a82bd5fa9dde460ef52a608",
+        "check_count": 46,
+        "checkpoint_count": 31,
+        "checks": [
+          "identical canonical manifests across independent builds",
+          "canonical equality build 3",
+          "canonical equality build 4",
+          "canonical equality build 5",
+          "forced clean porcelain remains diagnostic",
+          "content oracle detects edit despite clean porcelain",
+          "porcelain excluded from canonical truth",
+          "unchanged complete source and Git state",
+          "touch changes mtime only",
+          "same size and restored mtime with different hash",
+          "same-size content delta preserved",
+          "rename changes definition syntax",
+          "delete removes path",
+          "deleted content delta preserved",
+          "caller source unchanged across deletion",
+          "same-name addition and parameter shadow",
+          "import redirected with unchanged call syntax",
+          "move preserves bytes with new path",
+          "exclusion changes eligibility without deleting bytes",
+          "independent checkout content delta preserved",
+          "independent checkout bytes remain baseline",
+          "two ordered merge parents and distinct parent deltas",
+          "fast-forward gains exactly one direct descendant",
+          "rewind removes reachable commit but retains object",
+          "rewrite produces new sibling and excludes old history",
+          "historical deleted path available only before",
+          "nonexistent path unavailable at both revisions",
+          "failed-refresh staging bytes and parse-error setup",
+          "failure and cancellation adapter requests explicit",
+          "all index runs marked BLOCKED",
+          "existing output refused",
+          "protected path refused /home/mcloonan/redoubt/new-fixture",
+          "protected path refused /home/mcloonan/wash/tmp/source-graph-corpus/new-fixture",
+          "Git connectivity failed_refresh/primary",
+          "Git connectivity fast_forward/primary",
+          "Git connectivity historical_deleted_path/primary",
+          "Git connectivity import_target/primary",
+          "Git connectivity independent_checkouts/primary",
+          "Git connectivity move_exclusion/primary",
+          "Git connectivity rename_delete/primary",
+          "Git connectivity rewind_rewrite/primary",
+          "Git connectivity same_name_shadow/primary",
+          "Git connectivity same_size_restored_mtime/primary",
+          "Git connectivity two_parent_merge/primary",
+          "Git connectivity unchanged_touch/primary",
+          "Git connectivity independent_checkouts/peer"
+        ],
+        "git_connectivity": [
+          {
+            "exit": 0,
+            "repo": "failed_refresh/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "fast_forward/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "historical_deleted_path/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "import_target/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "independent_checkouts/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "move_exclusion/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "rename_delete/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "rewind_rewrite/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "same_name_shadow/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "same_size_restored_mtime/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "two_parent_merge/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "unchanged_touch/primary",
+            "stderr": "",
+            "stdout": ""
+          },
+          {
+            "exit": 0,
+            "repo": "independent_checkouts/peer",
+            "stderr": "",
+            "stdout": ""
+          }
+        ],
+        "index_acceptance": "BLOCKED; no adapter or integrated implementation",
+        "repeated_builds": 5,
+        "scenario_count": 12,
+        "status": "PASS"
+      }
+    }
+  ],
+  "total_independent_builds": 10
+}
