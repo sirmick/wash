@@ -41,9 +41,31 @@ func definitionAt(f *model.FileFacts, name string, start, end int64) model.ID {
 	return ""
 }
 func fileMeta(f *model.FileFacts, m linkInfo) {
+	// Scope names participate in identity. Metadata is collected after lexical
+	// containment, so replace both the identity and every inbound scope link.
+	replaced := map[model.ID]model.ID{}
 	for i := range f.Scopes {
-		if f.Scopes[i].Kind == "file" {
-			f.Scopes[i].Name = encodeLink(m)
+		s := &f.Scopes[i]
+		if s.Kind == "file" {
+			old := s.ID
+			s.Name = encodeLink(m)
+			s.ID = model.ScopeID(f.File.Path, f.File.Content, f.Versions.Extractor, s.Kind, s.Name, s.Range)
+			replaced[old] = s.ID
+		}
+	}
+	for i := range f.Scopes {
+		if id, ok := replaced[f.Scopes[i].Parent]; ok {
+			f.Scopes[i].Parent = id
+		}
+	}
+	for i := range f.Definitions {
+		if id, ok := replaced[f.Definitions[i].Scope]; ok {
+			f.Definitions[i].Scope = id
+		}
+	}
+	for i := range f.References {
+		if id, ok := replaced[f.References[i].Scope]; ok {
+			f.References[i].Scope = id
 		}
 	}
 }
