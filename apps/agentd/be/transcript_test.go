@@ -1,6 +1,7 @@
 package agentd
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -387,5 +388,33 @@ func TestTranscriptRenumberStartsNewEpoch(t *testing.T) {
 	}
 	if events[0].Rev != 1 {
 		t.Fatalf("rev after renumber = %d, want 1", events[0].Rev)
+	}
+}
+
+func TestTerminalInputKeepsShellAndSkipsPolls(t *testing.T) {
+	withStateDir(t)
+	now := time.Unix(0, 0)
+	bindTranscript("acp:1", "stdin-test", launchRecord{Agent: "codex"}, "/tmp", now)
+	send := func(raw string) {
+		t.Helper()
+		var u acp.SessionUpdate
+		if err := json.Unmarshal([]byte(raw), &u); err != nil {
+			t.Fatal(err)
+		}
+		appendUpdate("acp:1", u, now)
+	}
+	send(`{"sessionUpdate":"tool_call","toolCallId":"shell","kind":"execute","title":"bash","status":"in_progress"}`)
+	send(`{"sessionUpdate":"tool_call_update","toolCallId":"shell","_meta":{"terminal_input":{"terminal_id":"shell","data":"pwd\n"}}}`)
+	send(`{"sessionUpdate":"tool_call_update","toolCallId":"shell","_meta":{"terminal_input":{"terminal_id":"shell","data":""}}}`)
+	send(`{"sessionUpdate":"tool_call_update","toolCallId":"shell","_meta":{"terminal_input":{"terminal_id":"shell","data":"ls\nexit\n"}}}`)
+	send(`{"sessionUpdate":"tool_call_update","toolCallId":"shell","status":"failed"}`)
+	waitForTranscriptWrites()
+	got, err := loadTranscript("stdin-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[0].Status != "failed" || got[0].Title != "bash" ||
+		got[1].ToolKind != "stdin" || got[1].Text != "pwd\n" || got[2].Text != "ls\nexit\n" || got[2].Status != "sent" {
+		t.Fatalf("unexpected transcript: %+v", got)
 	}
 }

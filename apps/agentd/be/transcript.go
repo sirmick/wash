@@ -301,13 +301,31 @@ func appendUpdate(key string, u acp.SessionUpdate, now time.Time) []agentproto.E
 		// A tool can produce an image too — a screenshot, a chart. Its
 		// content is nested one level deeper than a message's, which is
 		// why Images() unwraps.
-		var imgs []agentproto.Event
+		var events []agentproto.Event
 		for _, img := range u.Content.Images() {
 			if len(img.Data) > maxImageBytes {
 				log.Printf("agentd: image dropped key=%s mime=%s bytes=%d (over %d)", key, img.MimeType, len(img.Data), maxImageBytes)
 				continue
 			}
-			imgs = append(imgs, t.push(agentproto.Event{Kind: agentproto.EventImage, Mime: img.MimeType, Text: img.Data, AtMS: now.UnixMilli()}))
+			events = append(events, t.push(agentproto.Event{Kind: agentproto.EventImage, Mime: img.MimeType, Text: img.Data, AtMS: now.UnixMilli()}))
+		}
+		// Codex reports writes on the running shell's ID. Give each write
+		// its own row without taking over the shell's completion updates.
+		var meta struct {
+			Input *struct {
+				Data string `json:"data"`
+			} `json:"terminal_input"`
+		}
+		if len(u.Meta) > 0 && json.Unmarshal(u.Meta, &meta) == nil && meta.Input != nil {
+			if meta.Input.Data != "" {
+				events = append(events, t.push(agentproto.Event{
+					Kind: agentproto.EventTool, ToolKind: "stdin", Text: meta.Input.Data,
+					Status: "sent", AtMS: now.UnixMilli(),
+				}))
+			}
+			if u.Status == "" && u.Title == "" && u.Kind == "" && len(u.Content) == 0 && len(u.Locations) == 0 {
+				return events
+			}
 		}
 		id := u.ToolCallID
 		path, diff := toolPathAndDiff(u)
@@ -336,7 +354,7 @@ func appendUpdate(key string, u acp.SessionUpdate, now time.Time) []agentproto.E
 			t.touch(at)
 			// On disk too: a tool row stayed "pending" there for good.
 			persistEvent(t.key, *ev)
-			return append(imgs, *ev)
+			return append(events, *ev)
 		}
 		e := t.push(agentproto.Event{
 			Kind:     agentproto.EventTool,
@@ -352,7 +370,7 @@ func appendUpdate(key string, u acp.SessionUpdate, now time.Time) []agentproto.E
 		if id != "" {
 			t.toolAt[id] = len(t.events) - 1
 		}
-		return append(imgs, e)
+		return append(events, e)
 	}
 	return nil
 }

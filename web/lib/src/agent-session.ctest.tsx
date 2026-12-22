@@ -803,3 +803,15 @@ test('reference jumps reveal old messages without mounting the entire session', 
   fireEvent.click(getByText('Jump to latest'));
   expect(container.textContent).toContain('row 1099');
 });
+
+test('terminal input shows sent and expands to the original lines', async () => {
+  const text = 'pwd\nls\n';
+  const events: agentproto.Event[] = [{ seq: 1, kind: 'tool', tool_kind: 'stdin', text, status: 'sent', at_ms: 0 }];
+  const view = render(() => <AgentSession events={() => events} />);
+  await settle();
+  const row = view.getByTestId('agent-tool-row');
+  expect(row.textContent).toContain('pwd');
+  expect(row.textContent).toContain('sent');
+  row.click();
+  expect(view.getByTestId('agent-tool-full').textContent).toBe(text);
+});

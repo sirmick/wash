@@ -342,7 +342,7 @@ const ToolRow: Component<{ e: agentproto.Event }> = (p) => {
           flex: 1,
         }}
       >
-        {p.e.title || p.e.text || p.e.tool_id || ''}
+        {p.e.tool_kind === 'stdin' && !p.e.text?.trim() ? JSON.stringify(p.e.text) : p.e.title || p.e.text || p.e.tool_id || ''}
       </span>
       {/* The file, named separately from the title: an adapter's title is
           prose ("Edit file"), and the path is the part you click. */}
@@ -411,7 +411,9 @@ const ToolRow: Component<{ e: agentproto.Event }> = (p) => {
           {open() ? '▾' : '▸'} diff
         </button>
       </Show>
-      <Dot color={dotColor(p.e.status)} />
+      <Show when={p.e.tool_kind === 'stdin'} fallback={<Dot color={dotColor(p.e.status)} />}>
+        <span style={{ color: tokens.fgMuted, font: tokens.type.monoSm }}>sent</span>
+      </Show>
     </div>
 
     <Show when={full()}>
