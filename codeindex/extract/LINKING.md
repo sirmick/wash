@@ -1,6 +1,6 @@
 # Current relationship linking
 
-Extraction `tags-scopes-links-v3`, resolution `syntactic-links-v2`.
+Extraction `tags-scopes-links-v4`, resolution `syntactic-links-v3`.
 Only current batch facts participate. Every resolution replaces all relationships
 and lookup dependencies; no retained generations or cross-refresh mutable cache.
 Candidate edges require the shared query API's `IncludeCandidates` opt-in. The
@@ -53,7 +53,15 @@ Go imported-package exported functions add candidate targets. Receiver methods,
 function-valued variables, callbacks, generics and dynamic expressions remain
 unresolved. Parameter/local/import bindings suppress outer function matches.
 JS variable bindings conservatively suppress across their entire enclosing
-function (including block locals); assignments suppress the name file-wide;
+function (including block locals). For-in/of let/const bindings block within the
+loop scope; var bindings block within the enclosing function. Assignment-form loop
+targets and other assignments suppress the name file-wide. Destructuring targets
+are included. Named class expressions block their inner name within the class.
+Identifier `\uXXXX` and `\u{...}` escapes are decoded before binding comparison;
+unsupported identifier encodings conservatively suppress lexical calls file-wide;
+call-target expressions are not decoded as identifiers. Written source remains
+unchanged. Type identifiers found in binding traversals may conservatively block
+value-name candidates. As before,
 with/eval suppress lexical calls file-wide. This sacrifices recall. Optional calls
 and calls containing optional-chain syntax remain unresolved. Generator declarations
 and TS signatures block outer bindings but do not provide candidates. Parse-diagnostic
@@ -72,7 +80,9 @@ Commands from the codeindex module, with
 `GOMODCACHE=/tmp/codeindex-contract-modcache` and
 `GOCACHE=$WASH_RUNTIME_DIR/go-build`:
 
-- `go test ./...` passed (extract, model, overview at baseline a0ca952a plus this work).
+- `go test ./... -count=1` passed (extract, model, overview at baseline 398d10e5 plus this fix).
+- `go test ./extract -run 'TestJSShadowingReview|TestJSIdentifierUncertainty' -count=1` passed.
+- `go test -race ./extract -count=1` passed.
 - `go vet ./extract` passed.
 - `CODEINDEX_LINK_CORPUS=1 go test ./extract -run TestPinnedLinks -count=1 -v`
   passed. Sources read via immutable `git cat-file` objects, never owner worktree bytes.
@@ -82,6 +92,16 @@ Focused tests cover module aliases/package names, nearest/nested boundaries,
 duplicate basenames, build-ambiguous duplicate functions, missing/new/deleted
 imports, parameter/local/import shadowing, nested functions, dynamic calls,
 file-order equality and clean extraction versus reused-facts recomputation.
+The shadowing review regressions cover 24 scenarios in each of JavaScript,
+TypeScript and TSX. Each asserts no diagnostic recovery, exact candidate counts
+for the target and an unrelated neighboring function, no confirmed calls, reversed
+file order, and fresh extraction versus reused facts. The original independent
+review's five false-candidate probes now each emit one unresolved call and zero
+candidates, with zero diagnostics. Explicit-path import probes retain their prior
+behavior. Review probe source lives at
+`/home/mcloonan/wash/.wash/local/runtime/46d15ed2df3646c7843877eb428ea6a8/review/probe.go`.
+Output and rerun measurements are `shadow-probe.txt` and `shadow-pinned-links.txt`
+in this member's `WASH_RUNTIME_DIR`.
 These are package tests, not integrated database/query acceptance or precision QA.
 
 Pinned measurements select tracked regular .go/.js/.jsx/.ts/.tsx and go.mod files;
@@ -94,6 +114,6 @@ Go import can yield many candidate file links. No compiler precision is measured
 | Vite 9bf54fbb0d5b51cafc6032c589d466df2a3f1021 | 1697 | 7 | 1891 | 0 | 145 | 0 | 33375 | 3618 |
 
 Both runs had zero operational extraction failures. The final measured run took
-9.782s in Go's test report (Wash subtest 6.48s, Vite 3.28s), including per-object Git
+10.342s in Go's test report (Wash subtest 6.78s, Vite 3.55s), including per-object Git
 processes; this is not a standalone resolver benchmark. Independent baseline
 review and package review remain acceptance gates owned by the orchestrator.

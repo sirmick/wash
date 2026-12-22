@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	gts "github.com/odvcencio/gotreesitter"
 	"github.com/sirmick/wash/codeindex/model"
@@ -128,6 +129,45 @@ func goMetadata(f *model.FileFacts, src []byte) {
 	}
 }
 
+// jsIdentifier decodes identifier escapes, not string-literal escapes. The parser
+// validates syntax; unsupported encodings must never be compared as raw names.
+func jsIdentifier(raw string) (string, bool) {
+	var out strings.Builder
+	for i := 0; i < len(raw); {
+		if raw[i] != '\\' {
+			out.WriteByte(raw[i])
+			i++
+			continue
+		}
+		if i+2 > len(raw) || raw[i+1] != 'u' {
+			return "", false
+		}
+		i += 2
+		end := i + 4
+		braced := i < len(raw) && raw[i] == '{'
+		if braced {
+			i++
+			j := strings.IndexByte(raw[i:], '}')
+			if j < 1 || j > 6 {
+				return "", false
+			}
+			end = i + j
+		} else if end > len(raw) {
+			return "", false
+		}
+		n, err := strconv.ParseUint(raw[i:end], 16, 32)
+		if err != nil || !utf8.ValidRune(rune(n)) {
+			return "", false
+		}
+		out.WriteRune(rune(n))
+		i = end
+		if braced {
+			i++
+		}
+	}
+	return out.String(), true
+}
+
 type jsBinding struct {
 	name  string
 	scope *gts.Node
@@ -141,25 +181,50 @@ func jsMetadata(f *model.FileFacts, src []byte, root *gts.Node, lang *gts.Langua
 	imports := map[int64]linkInfo{}
 	unstable := map[string]bool{}
 	dynamic := false
+	identifier := func(raw string) string {
+		name, ok := jsIdentifier(raw)
+		if !ok {
+			dynamic = true
+		}
+		return name
+	}
+	functionScope := func(s *gts.Node) *gts.Node {
+		for s != nil {
+			switch s.Type(lang) {
+			case "program", "function_declaration", "function_expression", "generator_function_declaration", "generator_function", "arrow_function", "method_definition":
+				return s
+			}
+			s = scopes[s]
+		}
+		return nil
+	}
 	var walk func(*gts.Node, *gts.Node)
 	var names func(*gts.Node, *gts.Node)
 	names = func(n, s *gts.Node) {
 		if n == nil {
 			return
 		}
-		if n.Type(lang) == "identifier" || n.Type(lang) == "shorthand_property_identifier_pattern" {
-			bindings = append(bindings, jsBinding{n.Text(src), s, ""})
+		if n.Type(lang) == "identifier" || n.Type(lang) == "shorthand_property_identifier_pattern" || n.Type(lang) == "type_identifier" {
+			bindings = append(bindings, jsBinding{identifier(n.Text(src)), s, ""})
 			return
 		}
 		for i := 0; i < n.NamedChildCount(); i++ {
 			names(n.NamedChild(i), s)
 		}
 	}
+	markWrite := func(target *gts.Node) {
+		before := len(bindings)
+		names(target, nil)
+		for _, b := range bindings[before:] {
+			unstable[b.name] = true
+		}
+		bindings = bindings[:before]
+	}
 	walk = func(n, s *gts.Node) {
 		typ := n.Type(lang)
 		outer := s
 		switch typ {
-		case "program", "statement_block", "function_declaration", "function_expression", "generator_function_declaration", "generator_function", "arrow_function", "method_definition", "catch_clause", "for_statement", "for_in_statement":
+		case "program", "statement_block", "class", "function_declaration", "function_expression", "generator_function_declaration", "generator_function", "arrow_function", "method_definition", "catch_clause", "for_statement", "for_in_statement":
 			s = n
 			scopes[s] = outer
 		}
@@ -167,7 +232,7 @@ func jsMetadata(f *model.FileFacts, src []byte, root *gts.Node, lang *gts.Langua
 		case "function_declaration":
 			name := n.ChildByFieldName("name", lang)
 			if name != nil {
-				bindings = append(bindings, jsBinding{name.Text(src), outer, definitionAt(f, name.Text(src), int64(n.StartByte()), int64(n.EndByte()))})
+				bindings = append(bindings, jsBinding{identifier(name.Text(src)), outer, definitionAt(f, name.Text(src), int64(n.StartByte()), int64(n.EndByte()))})
 			}
 		case "generator_function_declaration", "function_signature":
 			names(n.ChildByFieldName("name", lang), outer)
@@ -177,24 +242,30 @@ func jsMetadata(f *model.FileFacts, src []byte, root *gts.Node, lang *gts.Langua
 			names(n.ChildByFieldName("name", lang), s)
 		case "variable_declarator":
 			// Conservative function-wide suppression also covers var hoisting.
-			bs := s
-			for bs != nil && bs.Type(lang) != "program" && bs.Type(lang) != "function_declaration" && bs.Type(lang) != "function_expression" && bs.Type(lang) != "arrow_function" && bs.Type(lang) != "method_definition" {
-				bs = scopes[bs]
+			names(n.ChildByFieldName("name", lang), functionScope(s))
+		case "class":
+			names(n.ChildByFieldName("name", lang), s)
+		case "for_in_statement":
+			target := n.ChildByFieldName("left", lang)
+			kind := n.ChildByFieldName("kind", lang)
+			if kind == nil {
+				markWrite(target)
+			} else {
+				switch kind.Text(src) {
+				case "let", "const":
+					names(target, s)
+				case "var":
+					names(target, functionScope(s))
+				default:
+					dynamic = true
+				}
 			}
-			names(n.ChildByFieldName("name", lang), bs)
 		case "assignment_expression", "augmented_assignment_expression", "update_expression":
 			target := n.ChildByFieldName("left", lang)
 			if target == nil {
 				target = n.ChildByFieldName("argument", lang)
 			}
-			if target != nil {
-				before := len(bindings)
-				names(target, nil)
-				for _, b := range bindings[before:] {
-					unstable[b.name] = true
-				}
-				bindings = bindings[:before]
-			}
+			markWrite(target)
 		case "with_statement":
 			dynamic = true
 		case "import_statement":
@@ -219,7 +290,7 @@ func jsMetadata(f *model.FileFacts, src []byte, root *gts.Node, lang *gts.Langua
 			target := n.ChildByFieldName("function", lang)
 			if target != nil && !strings.Contains(n.Text(src), "?.") {
 				nodes[int64(target.StartByte())] = s
-				if target.Text(src) == "eval" {
+				if target.Type(lang) == "identifier" && identifier(target.Text(src)) == "eval" {
 					dynamic = true
 				}
 			}
@@ -236,13 +307,13 @@ func jsMetadata(f *model.FileFacts, src []byte, root *gts.Node, lang *gts.Langua
 			if im, ok := imports[r.Range.Start.Byte]; ok {
 				m = im
 			}
-		} else if r.Receiver == "" && !unstable[r.WrittenTarget] && !dynamic {
+		} else if name, ok := jsIdentifier(r.WrittenTarget); ok && r.Receiver == "" && !unstable[name] && !dynamic {
 			for s := nodes[r.Range.Start.Byte]; s != nil; s = scopes[s] {
 				found := false
 				var ids []model.ID
 				blocked := false
 				for _, b := range bindings {
-					if b.scope == s && b.name == r.WrittenTarget {
+					if b.scope == s && b.name == name {
 						found = true
 						if b.id == "" {
 							blocked = true

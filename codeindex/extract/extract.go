@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 )
 
-const Version = "tags-scopes-links-v3"
+const Version = "tags-scopes-links-v4"
 const GrammarVersion = "gotreesitter-da7c6cf2afe6"
-const ResolverVersion = "syntactic-links-v2"
+const ResolverVersion = "syntactic-links-v3"
 
 type Extractor struct {
 	queryBudget int
