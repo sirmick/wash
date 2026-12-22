@@ -7,10 +7,9 @@ import (
 	"github.com/sirmick/wash/codeindex/model"
 	"path"
 	"sort"
-	"strings"
 )
 
-const Version = "overview-v2"
+const Version = "overview-v3"
 
 // Build is pure and leaves root/revision metadata to the caller. Component IDs use
 // domain overview.component and tuple (version, file ID, kind, declared name).
@@ -139,7 +138,10 @@ func Build(files []model.FileFacts) model.OverviewResult {
 				case "go":
 					if goTop[d.Range.Start.Byte] {
 						kind = "go-main"
-						condition = build
+						condition = joinConditions(build, "build configuration not evaluated")
+						if tags := filenameBuildTags(string(f.File.Path)); tags != "" {
+							condition = joinConditions(condition, "filename build tags="+tags+" ("+FilenamePlatformVersion+"; not evaluated)")
+						}
 					}
 				case "rust":
 					if !noMain && rustTop[d.Range.Start.Byte] && len(targets[string(f.File.Path)]) > 0 {
@@ -158,14 +160,22 @@ func Build(files []model.FileFacts) model.OverviewResult {
 				kind = "rust-start-candidate"
 				condition = "no_main; linker target not evaluated"
 			}
-			p := "/" + string(f.File.Path) + "/"
-			if kind != "" && (strings.HasSuffix(string(f.File.Path), "_test.go") || strings.Contains(p, "/tests/") || strings.Contains(p, "/test/") || strings.Contains(p, "/examples/") || strings.Contains(p, "/example/")) {
-				kind += "-test-example-candidate"
-				condition += "; test/example source"
-			}
+
 			if kind != "" {
+				role := entryRole(string(f.File.Path))
+				method := "declared-syntax"
+				basis := "unclassified"
+				if role != "unknown" {
+					basis = "path-heuristic"
+					method += "+path-role-heuristic"
+					kind += "-test-example-candidate"
+				}
+				condition = joinConditions(condition, "role="+role, "role_basis="+basis)
+				if f.File.Language == "go" && filenameBuildTags(string(f.File.Path)) != "" {
+					method += "+filename-build-tags"
+				}
 				sort.Slice(ev, func(i, j int) bool { return ev[i] < ev[j] })
-				out.EntryPoints = append(out.EntryPoints, model.EntryPoint{Definition: d.ID, Kind: kind, Condition: condition, Provenance: model.Provenance{Method: "declared-syntax", Version: Version, Evidence: ev}})
+				out.EntryPoints = append(out.EntryPoints, model.EntryPoint{Definition: d.ID, Kind: kind, Condition: condition, Provenance: model.Provenance{Method: method, Version: Version, Evidence: ev}})
 			}
 		}
 	}

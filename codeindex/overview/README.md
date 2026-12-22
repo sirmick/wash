@@ -26,3 +26,27 @@ labeled candidates. C/C++ main and Rust _start remain candidates because target
 selection is not known. Evidence includes the source file and applicable Cargo
 manifest in addition to the definition. Source syntax errors conservatively
 suppress Rust/Go entrypoint classification.
+
+V3 role and filename conditions (no model/API changes):
+
+- Every entry includes `role=example`, `role=test-helper`, or `role=unknown` in
+  Condition. No entry is automatically labeled primary. Recognized `example/`
+  and `examples/` path segments imply an example candidate; `test/`, `tests/`,
+  `e2e/fixtures/`, or a `_test.go` suffix imply a test helper candidate. Test helper
+  takes precedence. These are path heuristics, not compiler or product intent.
+- Recognized roles include `role_basis=path-heuristic` and provenance method
+  `declared-syntax+path-role-heuristic`; file evidence identifies the path.
+  Unknown roles use `role_basis=unclassified`. Existing candidate Kind suffixes
+  remain, while Condition separates examples from helpers explicitly.
+- Go filename suffixes use fixed Go 1.26 known OS/architecture name sets, version
+  `go1.26-known-platforms-v1`, including retired names recognized by Go's filename
+  rules. They preserve `_GOOS`, `_GOARCH`, `_GOOS_GOARCH` and optional `_test`
+  constraints as `filename build tags=...`; the provenance method adds
+  `+filename-build-tags`. These are tag expressions, not GOOS equality (e.g.
+  Android can satisfy the linux tag). Unknown suffixes, including `unix`, are not
+  platform names. Explicit build comments are retained alongside filename tags.
+- Build conditions are never evaluated against the host. Results remain ordered
+  by definition ID, so file arrival order cannot affect role/condition output.
+
+`roles-review-check.txt` records pinned corpus assertions for all three Wash
+paths, filename and role regression tests, and existing manifest/entry assertions.

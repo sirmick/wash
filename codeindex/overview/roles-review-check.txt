@@ -1,0 +1,110 @@
+=== RUN   TestFilenameBuildTags
+=== RUN   TestFilenameBuildTags/main_linux.go
+=== RUN   TestFilenameBuildTags/main_windows_amd64.go
+=== RUN   TestFilenameBuildTags/main_arm64.go
+=== RUN   TestFilenameBuildTags/main_linux_riscv64_test.go
+=== RUN   TestFilenameBuildTags/main_amd64_test.go
+=== RUN   TestFilenameBuildTags/main_plan9.go
+=== RUN   TestFilenameBuildTags/main_hurd.go
+=== RUN   TestFilenameBuildTags/main_amd64p32.go
+=== RUN   TestFilenameBuildTags/main_unix.go
+=== RUN   TestFilenameBuildTags/main_custom.go
+=== RUN   TestFilenameBuildTags/main_linux_custom.go
+=== RUN   TestFilenameBuildTags/main_mylinux.go
+=== RUN   TestFilenameBuildTags/main_AMD64.go
+=== RUN   TestFilenameBuildTags/linux.go
+=== RUN   TestFilenameBuildTags/linux/main.go
+=== RUN   TestFilenameBuildTags/main_linux.txt
+=== RUN   TestFilenameBuildTags/_main_linux.go
+=== RUN   TestFilenameBuildTags/.main_linux.go
+=== RUN   TestFilenameBuildTags/main_test.go
+=== RUN   TestFilenameBuildTags/main.go
+=== RUN   TestFilenameBuildTags/main_amd64_linux.go
+--- PASS: TestFilenameBuildTags (0.00s)
+    --- PASS: TestFilenameBuildTags/main_linux.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_windows_amd64.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_arm64.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_linux_riscv64_test.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_amd64_test.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_plan9.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_hurd.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_amd64p32.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_unix.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_custom.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_linux_custom.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_mylinux.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_AMD64.go (0.00s)
+    --- PASS: TestFilenameBuildTags/linux.go (0.00s)
+    --- PASS: TestFilenameBuildTags/linux/main.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_linux.txt (0.00s)
+    --- PASS: TestFilenameBuildTags/_main_linux.go (0.00s)
+    --- PASS: TestFilenameBuildTags/.main_linux.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_test.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main.go (0.00s)
+    --- PASS: TestFilenameBuildTags/main_amd64_linux.go (0.00s)
+=== RUN   TestFilenameAndExplicitConstraints
+--- PASS: TestFilenameAndExplicitConstraints (0.00s)
+=== RUN   TestEntryRolesAndOrder
+--- PASS: TestEntryRolesAndOrder (0.00s)
+=== RUN   TestDeclarations
+--- PASS: TestDeclarations (0.01s)
+=== RUN   TestPinnedCorpus
+=== RUN   TestPinnedCorpus/wash
+    overview_test.go:88: cmd/wash/main.go bytes=7919 defs=8 refs=86 diagnostics=0
+    overview_test.go:88: examples/go-about/main.go bytes=2150 defs=1 refs=9 diagnostics=0
+    overview_test.go:88: e2e/fixtures/acp-fake/main.go bytes=27655 defs=19 refs=305 diagnostics=0
+    overview_test.go:88: go.mod bytes=524 defs=0 refs=0 diagnostics=0
+    overview_test.go:91: components=[argv0-dispatch:cmd/wash/main.go go-module:github.com/sirmick/wash] entrypoints=3
+    overview_test.go:137: entry=examples/go-about/main.go kind=go-main-test-example-candidate condition="build configuration not evaluated; role=example; role_basis=path-heuristic" method=declared-syntax+path-role-heuristic
+    overview_test.go:137: entry=e2e/fixtures/acp-fake/main.go kind=go-main-test-example-candidate condition="build configuration not evaluated; role=test-helper; role_basis=path-heuristic" method=declared-syntax+path-role-heuristic
+    overview_test.go:137: entry=cmd/wash/main.go kind=go-main condition="//go:build multicall; build configuration not evaluated; role=unknown; role_basis=unclassified" method=declared-syntax
+=== RUN   TestPinnedCorpus/redoubt
+    overview_test.go:88: Cargo.toml bytes=8399 defs=0 refs=0 diagnostics=0
+    overview_test.go:88: kernel/src/main.rs bytes=8145 defs=4 refs=49 diagnostics=0
+    overview_test.go:88: libs/wire/elixir/lib/wire.ex bytes=9237 defs=23 refs=161 diagnostics=0
+    overview_test.go:88: tools/testbench/src/userland.exs bytes=1632 defs=0 refs=9 diagnostics=0
+    overview_test.go:91: components=[rust-workspace:. rust-no-main:kernel/src/main.rs] entrypoints=0
+=== RUN   TestPinnedCorpus/flask
+    overview_test.go:88: pyproject.toml bytes=6424 defs=0 refs=0 diagnostics=0
+    overview_test.go:88: src/flask/cli.py bytes=36756 defs=42 refs=274 diagnostics=0
+    overview_test.go:91: components=[python-console-script:flask -> flask.cli:main python-project:Flask] entrypoints=0
+=== RUN   TestPinnedCorpus/ripgrep
+    overview_test.go:88: Cargo.toml bytes=3205 defs=0 refs=0 diagnostics=0
+    overview_test.go:88: crates/core/main.rs bytes=18867 defs=11 refs=182 diagnostics=0
+    overview_test.go:91: components=[rust-workspace:. rust-package:. rust-bin:rg -> crates/core/main.rs] entrypoints=1
+=== RUN   TestPinnedCorpus/curl
+    overview_test.go:88: CMakeLists.txt bytes=96736 defs=4 refs=0 diagnostics=0
+    overview_test.go:88: src/CMakeLists.txt bytes=6480 defs=0 refs=0 diagnostics=0
+    overview_test.go:88: lib/CMakeLists.txt bytes=15324 defs=0 refs=0 diagnostics=0
+    overview_test.go:88: src/tool_main.c bytes=5870 defs=3 refs=43 diagnostics=1
+    overview_test.go:88: lib/easy.c bytes=42422 defs=115 refs=318 diagnostics=1
+    overview_test.go:91: components=[add_library:${LIB_SHARED} add_executable:${EXE_NAME} add_library:curlu add_library:${PROJECT_NAME}::${LIB_STATIC} add_library:curltool add_library:${LIB_NAME} add_library:${LIB_OBJECT} add_library:${LIB_STATIC} add_library:${PROJECT_NAME}::${LIB_NAME} add_library:${PROJECT_NAME}::${LIB_SHARED} add_executable:${PROJECT_NAME}::${EXE_NAME} add_executable:curlinfo add_library:CURL::OpenSSL_Crypto add_library:CURL::win32_winsock add_library:CURL::ZLIB] entrypoints=1
+=== RUN   TestPinnedCorpus/fmt
+    overview_test.go:88: CMakeLists.txt bytes=22885 defs=5 refs=0 diagnostics=0
+    overview_test.go:88: include/fmt/format.h bytes=177536 defs=138 refs=1064 diagnostics=1
+    overview_test.go:91: components=[add_library:fmt::fmt-c add_library:fmt-c add_library:fmt-header-only add_library:fmt::${target} add_library:${name} add_library:fmt] entrypoints=0
+=== RUN   TestPinnedCorpus/vite
+    overview_test.go:88: packages/vite/package.json bytes=5217 defs=0 refs=0 diagnostics=0
+    overview_test.go:88: packages/vite/src/node/cli.ts bytes=15044 defs=8 refs=156 diagnostics=0
+    overview_test.go:91: components=[npm-package:vite npm-bin:vite -> bin/vite.js] entrypoints=0
+=== RUN   TestPinnedCorpus/prometheus
+    overview_test.go:88: cmd/prometheus/main.go bytes=95917 defs=71 refs=959 diagnostics=0
+    overview_test.go:88: go.mod bytes=13153 defs=0 refs=0 diagnostics=0
+    overview_test.go:91: components=[go-module:github.com/prometheus/prometheus] entrypoints=1
+--- PASS: TestPinnedCorpus (0.65s)
+    --- PASS: TestPinnedCorpus/wash (0.11s)
+    --- PASS: TestPinnedCorpus/redoubt (0.14s)
+    --- PASS: TestPinnedCorpus/flask (0.02s)
+    --- PASS: TestPinnedCorpus/ripgrep (0.02s)
+    --- PASS: TestPinnedCorpus/curl (0.09s)
+    --- PASS: TestPinnedCorpus/fmt (0.07s)
+    --- PASS: TestPinnedCorpus/vite (0.11s)
+    --- PASS: TestPinnedCorpus/prometheus (0.09s)
+=== RUN   TestCommentedDeclarations
+--- PASS: TestCommentedDeclarations (0.00s)
+=== RUN   TestRustTargetsAndNesting
+--- PASS: TestRustTargetsAndNesting (0.00s)
+=== RUN   TestGoBuildAndTestCandidates
+--- PASS: TestGoBuildAndTestCandidates (0.00s)
+PASS
+ok  	github.com/sirmick/wash/codeindex/overview	0.676s

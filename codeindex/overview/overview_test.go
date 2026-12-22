@@ -67,7 +67,7 @@ func TestPinnedCorpus(t *testing.T) {
 	for _, tc := range []struct {
 		repo  string
 		paths []string
-	}{{"wash", []string{"cmd/wash/main.go", "go.mod"}}, {"redoubt", []string{"Cargo.toml", "kernel/src/main.rs", "libs/wire/elixir/lib/wire.ex", "tools/testbench/src/userland.exs"}}, {"flask", []string{"pyproject.toml", "src/flask/cli.py"}}, {"ripgrep", []string{"Cargo.toml", "crates/core/main.rs"}}, {"curl", []string{"CMakeLists.txt", "src/CMakeLists.txt", "lib/CMakeLists.txt", "src/tool_main.c", "lib/easy.c"}}, {"fmt", []string{"CMakeLists.txt", "include/fmt/format.h"}}, {"vite", []string{"packages/vite/package.json", "packages/vite/src/node/cli.ts"}}, {"prometheus", []string{"cmd/prometheus/main.go", "go.mod"}}} {
+	}{{"wash", []string{"cmd/wash/main.go", "examples/go-about/main.go", "e2e/fixtures/acp-fake/main.go", "go.mod"}}, {"redoubt", []string{"Cargo.toml", "kernel/src/main.rs", "libs/wire/elixir/lib/wire.ex", "tools/testbench/src/userland.exs"}}, {"flask", []string{"pyproject.toml", "src/flask/cli.py"}}, {"ripgrep", []string{"Cargo.toml", "crates/core/main.rs"}}, {"curl", []string{"CMakeLists.txt", "src/CMakeLists.txt", "lib/CMakeLists.txt", "src/tool_main.c", "lib/easy.c"}}, {"fmt", []string{"CMakeLists.txt", "include/fmt/format.h"}}, {"vite", []string{"packages/vite/package.json", "packages/vite/src/node/cli.ts"}}, {"prometheus", []string{"cmd/prometheus/main.go", "go.mod"}}} {
 		t.Run(tc.repo, func(t *testing.T) {
 			head, err := exec.Command("git", "-C", filepath.Join(root, tc.repo), "rev-parse", "HEAD").Output()
 			if err != nil || strings.TrimSpace(string(head)) != pins[tc.repo] {
@@ -89,18 +89,22 @@ func TestPinnedCorpus(t *testing.T) {
 			}
 			o := Build(fs)
 			t.Logf("components=%+v entrypoints=%d", componentNames(o), len(o.EntryPoints))
-			expected := map[string]int{"wash": 1, "redoubt": 0, "flask": 0, "ripgrep": 1, "curl": 1, "fmt": 0, "vite": 0, "prometheus": 1}
+			expected := map[string]int{"wash": 3, "redoubt": 0, "flask": 0, "ripgrep": 1, "curl": 1, "fmt": 0, "vite": 0, "prometheus": 1}
 			if len(o.EntryPoints) != expected[tc.repo] {
 				t.Fatalf("%s entrypoint count=%d want=%d", tc.repo, len(o.EntryPoints), expected[tc.repo])
 			}
 			expectedPath := map[string]model.Path{"wash": "cmd/wash/main.go", "ripgrep": "crates/core/main.rs", "curl": "src/tool_main.c", "prometheus": "cmd/prometheus/main.go"}
 			for _, entry := range o.EntryPoints {
 				found := false
+				var entryPath model.Path
+				var fileID model.ID
 				for _, f := range fs {
 					for _, d := range f.Definitions {
 						if entry.Definition == d.ID {
 							found = true
-							if d.Name != "main" || f.File.Path != expectedPath[tc.repo] {
+							entryPath = f.File.Path
+							fileID = f.File.ID
+							if d.Name != "main" || (tc.repo != "wash" && f.File.Path != expectedPath[tc.repo]) {
 								t.Fatalf("wrong entrypoint %s %s", f.File.Path, d.Name)
 							}
 						}
@@ -109,8 +113,28 @@ func TestPinnedCorpus(t *testing.T) {
 				if !found {
 					t.Fatal("entrypoint has no definition")
 				}
-				if tc.repo == "wash" && !strings.Contains(entry.Condition, "multicall") {
+				if tc.repo == "wash" && entryPath == "cmd/wash/main.go" && !strings.Contains(entry.Condition, "//go:build multicall") {
 					t.Fatalf("lost Wash build constraint: %+v", entry)
+				}
+				if tc.repo == "wash" {
+					roles := map[model.Path]string{"cmd/wash/main.go": "unknown", "examples/go-about/main.go": "example", "e2e/fixtures/acp-fake/main.go": "test-helper"}
+					role, ok := roles[entryPath]
+					if !ok || !strings.Contains(entry.Condition, "role="+role) {
+						t.Fatalf("wrong Wash role: %s %+v", entryPath, entry)
+					}
+					if role != "unknown" && !strings.Contains(entry.Provenance.Method, "path-role-heuristic") {
+						t.Fatalf("missing Wash heuristic provenance: %+v", entry)
+					}
+					hasFile := false
+					for _, id := range entry.Provenance.Evidence {
+						if id == fileID {
+							hasFile = true
+						}
+					}
+					if !hasFile {
+						t.Fatal("missing file/path evidence")
+					}
+					t.Logf("entry=%s kind=%s condition=%q method=%s", entryPath, entry.Kind, entry.Condition, entry.Provenance.Method)
 				}
 			}
 			wanted := map[string][]string{"wash": {"argv0-dispatch:cmd/wash/main.go"}, "redoubt": {"rust-no-main:kernel/src/main.rs", "rust-workspace:."}, "flask": {"python-console-script:flask -> flask.cli:main"}, "ripgrep": {"rust-bin:rg -> crates/core/main.rs"}, "curl": {"add_executable:${EXE_NAME}", "add_library:${LIB_STATIC}"}, "fmt": {"add_library:fmt"}, "vite": {"npm-bin:vite -> bin/vite.js"}, "prometheus": {"go-module:github.com/prometheus/prometheus"}}
