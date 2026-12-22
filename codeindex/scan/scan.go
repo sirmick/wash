@@ -181,10 +181,13 @@ func (s *Scanner) Scan(ctx context.Context, r model.ScanRequest, emit func(model
 					file.Close()
 					return fail(model.IOFailure, "source changed before read")
 				}
-				content, e = io.ReadAll(file)
+				content, e = readContent(ctx, file)
 				after, e2 := file.Stat()
 				file.Close()
 				live, e3 := os.Lstat(full)
+				if ctx.Err() != nil {
+					return fail(model.Canceled, "scan canceled")
+				}
 				if e != nil || e2 != nil || e3 != nil {
 					return fail(model.IOFailure, "source read failed")
 				}
@@ -211,8 +214,43 @@ func (s *Scanner) Scan(ctx context.Context, r model.ScanRequest, emit func(model
 		}
 		inv.Files = append(inv.Files, f)
 		recorded = true
-		return emit(model.FileInput{File: f, Content: content, Versions: s.options.Versions})
+		if e := emit(model.FileInput{File: f, Content: content, Versions: s.options.Versions}); e != nil {
+			if ctx.Err() != nil {
+				return fail(model.Canceled, "scan canceled")
+			}
+			return e
+		}
+		if ctx.Err() != nil {
+			return fail(model.Canceled, "scan canceled")
+		}
+		return nil
 	})
+	if ctx.Err() != nil {
+		err = fail(model.Canceled, "scan canceled")
+	}
 	inv.Complete = err == nil
 	return
+}
+
+func readContent(ctx context.Context, r io.Reader) ([]byte, error) {
+	out := make([]byte, 0)
+	buf := make([]byte, 64*1024)
+	for {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		n, e := r.Read(buf)
+		if n > 0 {
+			out = append(out, buf[:n]...)
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if e == io.EOF {
+			return out, nil
+		}
+		if e != nil {
+			return nil, e
+		}
+	}
 }

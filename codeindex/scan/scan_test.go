@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"github.com/sirmick/wash/codeindex/model"
 	"os"
 	"path/filepath"
@@ -95,5 +96,29 @@ func TestAbortAndPatterns(t *testing.T) {
 		if excluded(tc.p, tc.n) != tc.yes {
 			t.Fatal(tc)
 		}
+	}
+}
+
+func TestReviewedFinalCallbackCancellation(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "a"), []byte("text"), 0600)
+	cc, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	inv, e := New(Options{}).Scan(cc, model.ScanRequest{Root: root}, func(model.FileInput) error { cancel(); return nil })
+	var a *model.APIError
+	if !errors.As(e, &a) || a.Code != model.Canceled || inv.Complete {
+		t.Fatalf("Complete=%v error=%v", inv.Complete, e)
+	}
+}
+
+type cancelReader struct{ cancel context.CancelFunc }
+
+func (r cancelReader) Read(b []byte) (int, error) { r.cancel(); copy(b, "text"); return 4, nil }
+func TestReviewedReadCancellation(t *testing.T) {
+	cc, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, e := readContent(cc, cancelReader{cancel})
+	if !errors.Is(e, context.Canceled) {
+		t.Fatal(e)
 	}
 }
