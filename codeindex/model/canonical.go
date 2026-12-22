@@ -42,6 +42,10 @@ func ManifestDigest(m Manifest) (Digest, error) {
 	return HashContent(b), nil
 }
 
+// MaxRelatedDepth is the shared traversal bound for core, CLI and MCP validation.
+// A requested depth of zero selects the default single hop.
+const MaxRelatedDepth = 32
+
 // ValidatePage enforces common bounds; zero limit means 50, maximum is 500.
 func ValidatePage(q Query, p PageRequest) error {
 	if p.Limit < 0 || p.Limit > 500 {
