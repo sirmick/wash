@@ -140,3 +140,15 @@ invalid ref rejection, deleted-path Inspect selection and bounds, and history ba
 parent-order/completeness round-trip. Those tests do not exercise a Git provider,
 SQLite publication, merge/replacement, history ranking, actual context expansion
 or corpus coverage; the corresponding engine owners must supply runtime tests.
+
+Incremental-history clarification: collection/batches carry BaseRefs and Policy;
+merge supports changed tips only with store-verified fast-forward ancestry, and
+requires replacement when evidence is missing or scope/policy changes. MaxCommits
+and Coverage.Bounded distinguish completed bounded collection from complete history.
+Historical Inspect selectors/results include exact commit, parent ordinal and side
+for verified citations. Re-ran `GOWORK=off CGO_ENABLED=0 go test -count=1 -v ./...`
+(PASS, 13 top-level tests) and `GOWORK=off go vet ./...` (PASS), with the same scratch
+cache. New/extended tests preserve delta base/new tips, bounded coverage flags and
+historical citation provenance through JSON, and reject invalid selector sides.
+These tests validate contracts/serialization; runtime ancestry verification and
+atomic history publication remain store implementation requirements.

@@ -41,7 +41,7 @@ func TestRefNamesLosslessAndDistinct(t *testing.T) {
 func TestHistoricalInspectDeletedFile(t *testing.T) {
 	blob := strings.Repeat("a", 40)
 	change := Change{Commit: strings.Repeat("b", 40), ParentOrdinal: 0, Path: "gone/猫.go", Kind: Deleted, BeforeBlob: blob}
-	request := InspectRequest{Query: Query{Root: "/checkout", Revision: "r1"}, Historical: &HistoricalSource{Blob: change.BeforeBlob, Path: change.Path, StartByte: 3}, MaxBytes: 128, ContextLines: 2}
+	request := InspectRequest{Query: Query{Root: "/checkout", Revision: "r1"}, Historical: &HistoricalSource{Commit: change.Commit, ParentOrdinal: change.ParentOrdinal, Side: BeforeChange, Blob: change.BeforeBlob, Path: change.Path, StartByte: 3}, MaxBytes: 128, ContextLines: 2}
 	if err := request.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -56,6 +56,20 @@ func TestHistoricalInspectDeletedFile(t *testing.T) {
 	if err = (BlobRequest{Root: "/checkout", ObjectID: blob, StartByte: 3, MaxBytes: 128, ContextLines: 2}).Validate(); err != nil {
 		t.Fatal(err)
 	}
+	result := InspectResult{Location: Location{Path: change.Path, GitObject: blob}, Historical: request.Historical, Excerpt: Text("old bytes")}
+	resultWire, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded InspectResult
+	if err = json.Unmarshal(resultWire, &decoded); err != nil || decoded.Historical.Commit != change.Commit || decoded.Historical.Side != BeforeChange || decoded.Historical.ParentOrdinal != 0 {
+		t.Fatalf("lost citation provenance: %s %v", resultWire, err)
+	}
+	request.Historical.Side = "unknown"
+	if request.Validate() == nil {
+		t.Fatal("allowed missing provenance")
+	}
+	request.Historical.Side = BeforeChange
 	request.ID = "current-symbol"
 	if request.Validate() == nil {
 		t.Fatal("allowed current and historical selectors")
@@ -91,5 +105,21 @@ func TestHistoryBatchRoundTripPreservesParentOrder(t *testing.T) {
 	}
 	if !got.TraversalComplete || got.Coverage.Complete || got.Commits[0].Parents[0] != "z-parent" || got.Changes[0].ParentOrdinal != 1 || got.Mode != HistoryReplace {
 		t.Fatalf("lost history semantics: %s", wire)
+	}
+}
+
+func TestIncrementalHistoryWireKeepsBaseAndNewTips(t *testing.T) {
+	oldTip, newTip := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	batch := HistoryBatch{Mode: HistoryMerge, BaseRefs: []RefTarget{{"HEAD", oldTip}}, Policy: "reachable-v1", TraversalComplete: true, Coverage: HistoryCoverage{Refs: []RefTarget{{"HEAD", newTip}}, Bounded: true, Complete: false}, Commits: []Commit{{ObjectID: newTip, Parents: []string{oldTip}}}}
+	b, err := json.Marshal(batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got HistoryBatch
+	if err = json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.BaseRefs[0].ObjectID != oldTip || got.Coverage.Refs[0].ObjectID != newTip || got.Commits[0].Parents[0] != oldTip || got.Coverage.Complete || !got.Coverage.Bounded || !got.TraversalComplete || got.Policy != "reachable-v1" {
+		t.Fatalf("lost delta/coverage distinction: %s", b)
 	}
 }

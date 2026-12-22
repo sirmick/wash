@@ -194,14 +194,19 @@ inventory accounting; do not skip enumeration and invent an exact file denominat
 ## Atomic history ingestion
 
 HistoryCollectRequest is an ingestion request, not a HistoryRequest page. Collect
-captures each requested ref's exact object ID before walking and returns a
+uses BaseRefs to stop at previously stored tips during delta collection,
+captures each requested ref's exact new object ID before walking and returns a
 HistoryBatch with commits, complete ordered parents, all parent-relative changes
 for included commits, and coverage. Commit.Message supplies historical FTS text;
 there is no adapter-maintained parallel document corpus. TraversalComplete means
 the requested walk completed, not that every ancestor is available. Coverage.Complete
-requires no missing/shallow boundary; known shallow/missing history may produce a
-successful batch with Complete=false and explicit MissingObjects. Cancellation,
-I/O or resource-limited traversal returns an error and never a publishable batch.
+requires no missing/shallow/bounded boundary. MaxCommits=0 means unlimited; a
+positive limit deliberately bounds collection, a negative limit is invalid.
+Reaching that declared bound may return TraversalComplete=true, Bounded=true and
+Complete=false. Known shallow/missing history likewise returns Complete=false and
+explicit MissingObjects. Stopping at a BaseRefs boundary cannot by itself prove
+ancestry completeness; the store combines validated cached ancestry. Cancellation,
+I/O or unplanned resource failure returns an error, never a publishable batch.
 Pagination and query truncation do not establish ingestion completeness.
 
 Store.PublishHistory(ctx, root, expectedRevision, batch) is the sole publication
@@ -214,31 +219,53 @@ revision, malformed/incomplete batch or any failure changes nothing. Identical
 logical data keeps the existing revision; changed history changes it. No historical
 query can observe partially published commits, changes or ranking corpus.
 
-Mode is required: merge only accepts exactly the existing selected ref names and
-object targets (or an empty prior history scope). It unions commits by object ID
-and changes by (commit, parent ordinal, raw path), rejecting conflicting immutable
-records. It never treats omitted rows as deletions; existing completeness may not
-be downgraded for identical scope. Replace supplies the whole retained reachable
-set for its captured refs, including available records behind explicit shallow
-boundaries; it atomically replaces scope, records, coverage and historical FTS.
-Ref moves/rewrites or changed selected roots require replace, so unreachable cached
-rows cannot remain query-visible or influence ranking. Previously cached immutable
-objects may remain physically until GC, but do not enter the retained corpus.
-The collector may reuse cached objects internally; the batch still describes the
-complete replacement set. These are correctness-first batch interfaces; bounded
-staging may be added without changing these semantics. Source Publication.Commit
-must preserve the published history scope/coverage and cannot mutate it through
+Policy names the versioned retention strategy (empty means reachable-v1); it is
+recorded with retained history. MaxCommits is a per-collection budget, not a hidden
+retention policy or time cutoff. Mode is required. For merge, BaseRefs must exactly
+match the current stored ref targets (empty only for initial history); selected
+ref names and normalized Policy must be unchanged. A target may remain unchanged
+or advance by verified fast-forward. For each moved target, the store must prove
+the old tip is an ancestor of the new tip using exact immutable parent edges in
+validated batch records plus cached records. It must not trust a provider boolean,
+commit timestamp or ref spelling. Unknown ancestry or non-fast-forward yields
+invalid_argument with an explicit replacement-required message; stale expected
+revision still yields stale_revision. With no prior history, initial merge establishes
+the captured scope without BaseRefs.
+
+Merge unions commits by object ID and changes by (commit, parent ordinal, raw
+path), rejecting conflicting immutable records and incomplete per-commit change
+sets. It never interprets omitted rows as deletion. A collector can send only new
+commits/changes back to BaseRefs, so a fast-forward does not require retransmitting
+all old commits. Store computes retained coverage from the union: preserve missing,
+shallow or bounded incompleteness unless validated parent closure proves it has
+been filled. Never infer Complete from TraversalComplete or a successful merge.
+Complete is true only when all selected roots and their ancestors/changes are
+accounted for; collecting a bounded delta does not alone establish this.
+
+Changed policy, added/removed ref names or a ref rewrite requires replace. Replace
+supplies the whole retained set for the newly declared scope, including available
+records within declared bounds/shallow boundaries; it atomically replaces scope,
+records, coverage and historical FTS. Complete=false explicitly exposes any bound.
+Unreachable cached rows cannot remain query-visible or influence ranking. Cached
+immutable objects may remain physically until GC but do not enter the retained
+corpus. The collector may reuse objects internally; a replacement batch still
+describes its entire retained set. These are correctness-first batch interfaces;
+bounded disk staging may be added without changing their publication semantics.
+Source Publication.Commit must preserve the published history scope/coverage and cannot mutate it through
 Manifest.Refs/HistoryPolicy; a mismatching source manifest is rejected.
 
 ## Exact historical source through Inspect
 
-InspectRequest selects exactly one current ID or HistoricalSource{Blob, Path,
-StartByte}. Blob is a full lowercase 40/64-hex Git object ID, never a ref or revspec.
-The store verifies that the blob/path pair is retained as BeforeBlob or AfterBlob
-in a visible history Change in the query's read transaction; otherwise not_found.
+InspectRequest selects exactly one current ID or HistoricalSource{Commit,
+ParentOrdinal, Side, Blob, Path, StartByte}. Commit and Blob are full lowercase
+40/64-hex Git object IDs, never refs/revspecs. Side is before or after; ParentOrdinal
+is the zero-based parent number, or -1 for a root commit. The store verifies the
+exact (commit, parent ordinal, path) Change belongs to retained history in this root
+and that Blob equals its selected BeforeBlob/AfterBlob; otherwise not_found. Empty
+before/after sides (such as before an add) have no source and return not_found.
 Thus a deleted path is inspectable with its deletion Change.BeforeBlob and Path,
-even though no current file/definition exists. This selects bytes, not an old
-symbol graph. CLI/MCP use the same selector without resetting a checkout.
+with that change's commit, parent ordinal and side=before, even though no current
+file/definition exists. This selects bytes, not an old symbol graph. CLI/MCP use the same selector without resetting a checkout.
 
 Core invokes HistoryProvider.ReadBlob with the exact object, offset and limits.
 The provider verifies object type is blob, returns exact bytes plus full-content
@@ -253,8 +280,9 @@ Truncated whenever the requested window exceeds the returned window. Provider
 implementations may stream to calculate positions/hash while bounding returned
 bytes and memory; MaxBytes does not promise constant Git I/O.
 
-InspectResult.Location carries Path, exact GitObject and full-content hash;
-Excerpt/ExcerptRange describe the returned window. Historical inspection does not
+InspectResult.Historical repeats the verified commit, parent ordinal, side, blob,
+path and requested offset for exact citations. InspectResult.Location carries
+Path, exact GitObject and full-content hash; Excerpt/ExcerptRange describe the returned window. Historical inspection does not
 emit a current File/Definition/Reference or claim that a live location is accurate.
 It neither enriches history nor advances revision. ReadBlob itself is an internal
 capability; core performs the retained-history authorization before calling it.
