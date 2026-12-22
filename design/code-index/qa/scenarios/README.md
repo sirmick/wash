@@ -13,7 +13,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 design/code-index/qa/scenarios/build.py \
   --root "$WASH_FIXTURES/scenarios-run-1"
 ```
 
-The verifier performs two independent builds and compares complete canonical
+The verifier performs three independent builds by default (`--repeats N`, minimum 2) and compares complete canonical
 manifests, then checks expected transitions and Git connectivity. It writes its
 report beneath the supplied root. A successful build is not an index acceptance
 result: every checkpoint defaults to **BLOCKED** without an adapter.
@@ -23,17 +23,21 @@ Each scenario contains a live `primary/` repo, optional `peer/`, `manifest.json`
 31 checkpoints across 12 scenarios, with relative root names and no scratch paths.
 Before/intermediate/after manifests capture SHA-256, size, mode, nanosecond mtime,
 source syntax, eligibility, HEAD/tree/refs, ordered parents, parent-relative changes,
-known-object presence and historical path probes. Recipes preserve every source
+known-object presence and historical path probes. Canonical schema v2 uses
+`git.working_tree_changes`, computed from actual file bytes/modes against HEAD blobs;
+it bypasses Git index stat-cache decisions. Recipes preserve every source
 version needed to replay transitions. Re-run into a new root to inspect earlier
 live states via the adapter; the final tree alone does not preserve uncommitted states.
 
-Metadata observations retain actual ctime, inode and device separately. These fields
+Metadata observations retain actual ctime, inode and device separately, plus exact
+raw porcelain output under `roots.NAME.git_status_porcelain` (file metadata is under
+`roots.NAME.files`). Git status is diagnostic only: restored mtimes and real stat-cache
+timing can report differing cleanliness for identical changed bytes. These fields
 are intentionally excluded from reproducibility equality: an in-place same-size
 edit restores mtime but does not promise to restore ctime. Commit author/committer,
 identity, timestamp, branch, SHA-1 object format and source mtimes are fixed. Git
-system/global config and hooks/signing are disabled for fixture operations. Canonical
-status includes original porcelain spacing. Git/Python version can still affect
-formatting: this run establishes repeatability on the recorded toolchain, not across
+system/global config and hooks/signing are disabled for fixture operations. Raw diagnostic status preserves original porcelain spacing and trailing newline. Git/Python version can still affect
+formatting: repeated builds establish repeatability on the recorded toolchain, not across
 all versions. Only Python stdlib and system Git are needed; no network or inference.
 
 ## Index adapter contract

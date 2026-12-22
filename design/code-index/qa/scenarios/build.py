@@ -111,6 +111,24 @@ class Fixture:
             observed.append({'path':rel,'inode':s.st_ino,'device':s.st_dev,'ctime_ns':s.st_ctime_ns,'mtime_ns':s.st_mtime_ns,'size':s.st_size})
         def out(*args):return self.git(*args,root=root).stdout.decode().rstrip('\n')
         head=out('rev-parse','HEAD')
+        # Compare actual bytes to committed blobs, bypassing Git's index stat cache.
+        head_files={}
+        for entry in self.git('ls-tree','-rz',head,root=root).stdout.split(b'\0'):
+            if not entry:
+                continue
+            metadata,path=entry.split(b'\t',1)
+            mode,kind,oid=metadata.decode().split()
+            if kind != 'blob' or mode not in ('100644','100755'):
+                raise ValueError('Fixture oracle supports regular source files only')
+            data=self.git('cat-file','blob',oid,root=root).stdout
+            head_files[path.decode()]={'sha256':digest(data),'mode':mode}
+        live_files={f['path']:{'sha256':f['sha256'],'mode':'100755' if f['mode'] & 0o111 else '100644'} for f in files}
+        content_changes=[]
+        for path in sorted(head_files.keys() | live_files.keys()):
+            before,after=head_files.get(path),live_files.get(path)
+            if before != after:
+                content_changes.append({'path':path,'kind':'added' if before is None else 'deleted' if after is None else 'modified','before':before,'after':after})
+        raw_status=self.git('status','--porcelain=v1','--untracked-files=all',root=root).stdout.decode()
         history=[]
         for line in out('rev-list','--parents','HEAD').splitlines():
             oid,*parents=line.split()
@@ -126,9 +144,9 @@ class Fixture:
                 probes.append({'commit':rev,'path':path,'available':result.returncode==0,'sha256':digest(result.stdout) if result.returncode==0 else None})
         return {'files':files,'git':{'head':head,'tree':out('rev-parse','HEAD^{tree}'),
                 'refs':out('for-each-ref','--format=%(refname) %(objectname)').splitlines(),
-                'status':out('status','--porcelain=v1','--untracked-files=all').splitlines(),
+                'working_tree_changes':content_changes,
                 'history':history,'known_objects_present':[{'commit':c,'present':self.git('cat-file','-e',c+'^{commit}',root=root,check=False).returncode==0} for c in self.commits],
-                'path_probes':probes}},observed
+                'path_probes':probes}},{'files':observed,'git_status_porcelain':raw_status}
 
     def checkpoint(self,step):
         states={}
@@ -195,7 +213,7 @@ def build(root,adapter=None):
     recipes=json.loads(recipe_data)
     root.mkdir(parents=True)
     scenarios=[Fixture(root,r,recipes['base_files'],adapter).run() for r in recipes['scenarios']]
-    result={'schema_version':1,'recipes_sha256':digest(recipe_data),'scope':'syntax/source facts only; no inferred resolved edges',
+    result={'schema_version':2,'recipes_sha256':digest(recipe_data),'scope':'syntax/source facts only; no inferred resolved edges',
             'mtime_epoch_ns':EPOCH_NS,'scenarios':scenarios}
     save(root/'canonical.json',result)
     return result

@@ -1,5 +1,9 @@
 # Mutation/history preparation report
 
+**Superseded reproducibility verdict:** the orchestrator found a Git-status race
+after this initial run. See `CORRECTION_REPORT.md` and `git-status-race-evidence.json`.
+The original observations below remain as historical evidence, not the current verdict.
+
 **PASS: fixture preparation. BLOCKED: actual index acceptance.** Work starts from
 clean preparation commit `ff361960ca22a210dc0da7945e96d88b718e9dae`; only
 `design/code-index/qa/scenarios/**` is changed. No pinned corpus or owner tree was

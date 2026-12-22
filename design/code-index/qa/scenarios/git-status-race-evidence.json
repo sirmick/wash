@@ -1,0 +1,459 @@
+{
+  "failing_commit": "8b001d3d6bf8e0346edea1fd795ba1293bbaa054",
+  "reported_exit": 1,
+  "difference_path": "/scenarios/6/checkpoints/1/roots/primary/git/status",
+  "only_difference_verified": true,
+  "source_facts_equal": true,
+  "originals": [
+    {
+      "path": "/tmp/sourcegraph-orchestrator-scenarios-1/first/canonical.json",
+      "sha256": "a41b51efa42d8424f058ad8c1ada4a73cfa845c9ca664a1bb1d3347f2f413feb",
+      "checkpoint": {
+        "exclude_patterns": [],
+        "expect": [
+          "Primary working-tree hash changes with same HEAD; peer remains at baseline. Each checkout needs separate root/index identity."
+        ],
+        "id": "diverged",
+        "refresh_request": "normal",
+        "roots": {
+          "peer": {
+            "files": [
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "sha256": "7c810518eb232e45e0660cc9809fd58ab2249bc8fc75fd2aa5b543b38bd5baa6",
+                "size": 55,
+                "syntax": {
+                  "calls": [
+                    {
+                      "line": 4,
+                      "text": "value"
+                    }
+                  ],
+                  "definitions": [
+                    {
+                      "line": 3,
+                      "name": "run",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": [
+                    "from alpha import value"
+                  ]
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "sha256": "0397240570f7c6cac382b04ed7a2ae6e29d5faea121c3e854e6b3c16ac5be8c2",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              }
+            ],
+            "git": {
+              "head": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+              "history": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "parent_changes": [],
+                  "parents": [],
+                  "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+                }
+              ],
+              "known_objects_present": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "present": true
+                }
+              ],
+              "path_probes": [
+                {
+                  "available": true,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "alpha.py",
+                  "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                },
+                {
+                  "available": false,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "never.py",
+                  "sha256": null
+                }
+              ],
+              "refs": [
+                "refs/heads/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                "refs/remotes/origin/HEAD 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                "refs/remotes/origin/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418"
+              ],
+              "status": [],
+              "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+            }
+          },
+          "primary": {
+            "files": [
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "sha256": "01e0e0c901b581c837a822bac0404836d2d32872342fbfbb324d884733c9fa82",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "sha256": "7c810518eb232e45e0660cc9809fd58ab2249bc8fc75fd2aa5b543b38bd5baa6",
+                "size": 55,
+                "syntax": {
+                  "calls": [
+                    {
+                      "line": 4,
+                      "text": "value"
+                    }
+                  ],
+                  "definitions": [
+                    {
+                      "line": 3,
+                      "name": "run",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": [
+                    "from alpha import value"
+                  ]
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "sha256": "0397240570f7c6cac382b04ed7a2ae6e29d5faea121c3e854e6b3c16ac5be8c2",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              }
+            ],
+            "git": {
+              "head": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+              "history": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "parent_changes": [],
+                  "parents": [],
+                  "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+                }
+              ],
+              "known_objects_present": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "present": true
+                }
+              ],
+              "path_probes": [
+                {
+                  "available": true,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "alpha.py",
+                  "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                },
+                {
+                  "available": false,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "never.py",
+                  "sha256": null
+                }
+              ],
+              "refs": [
+                "refs/heads/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418"
+              ],
+              "status": [
+                " M alpha.py"
+              ],
+              "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-orchestrator-scenarios-1/second/canonical.json",
+      "sha256": "1f0f01751075e52c9700846fec8af64a0906537b32f6f47fb23856caf44c6c8c",
+      "checkpoint": {
+        "exclude_patterns": [],
+        "expect": [
+          "Primary working-tree hash changes with same HEAD; peer remains at baseline. Each checkout needs separate root/index identity."
+        ],
+        "id": "diverged",
+        "refresh_request": "normal",
+        "roots": {
+          "peer": {
+            "files": [
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "sha256": "7c810518eb232e45e0660cc9809fd58ab2249bc8fc75fd2aa5b543b38bd5baa6",
+                "size": 55,
+                "syntax": {
+                  "calls": [
+                    {
+                      "line": 4,
+                      "text": "value"
+                    }
+                  ],
+                  "definitions": [
+                    {
+                      "line": 3,
+                      "name": "run",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": [
+                    "from alpha import value"
+                  ]
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "sha256": "0397240570f7c6cac382b04ed7a2ae6e29d5faea121c3e854e6b3c16ac5be8c2",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              }
+            ],
+            "git": {
+              "head": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+              "history": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "parent_changes": [],
+                  "parents": [],
+                  "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+                }
+              ],
+              "known_objects_present": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "present": true
+                }
+              ],
+              "path_probes": [
+                {
+                  "available": true,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "alpha.py",
+                  "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                },
+                {
+                  "available": false,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "never.py",
+                  "sha256": null
+                }
+              ],
+              "refs": [
+                "refs/heads/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                "refs/remotes/origin/HEAD 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                "refs/remotes/origin/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418"
+              ],
+              "status": [],
+              "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+            }
+          },
+          "primary": {
+            "files": [
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "sha256": "01e0e0c901b581c837a822bac0404836d2d32872342fbfbb324d884733c9fa82",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "sha256": "7c810518eb232e45e0660cc9809fd58ab2249bc8fc75fd2aa5b543b38bd5baa6",
+                "size": 55,
+                "syntax": {
+                  "calls": [
+                    {
+                      "line": 4,
+                      "text": "value"
+                    }
+                  ],
+                  "definitions": [
+                    {
+                      "line": 3,
+                      "name": "run",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": [
+                    "from alpha import value"
+                  ]
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "sha256": "0397240570f7c6cac382b04ed7a2ae6e29d5faea121c3e854e6b3c16ac5be8c2",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              }
+            ],
+            "git": {
+              "head": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+              "history": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "parent_changes": [],
+                  "parents": [],
+                  "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+                }
+              ],
+              "known_objects_present": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "present": true
+                }
+              ],
+              "path_probes": [
+                {
+                  "available": true,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "alpha.py",
+                  "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                },
+                {
+                  "available": false,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "never.py",
+                  "sha256": null
+                }
+              ],
+              "refs": [
+                "refs/heads/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418"
+              ],
+              "status": [],
+              "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
