@@ -76,3 +76,16 @@ retains missing blob evidence until authoritative replacement. Source validation
 and schema migration can reject formerly accepted invalid indexes; rebuild those.
 No process-kill test, actual corpus memory acceptance or native ARM64/RISC-V64
 execution is claimed by this follow-up. Independent re-review remains required.
+
+## Navigation composition follow-up
+
+The narrow authorized model extension adds optional InspectResult.Component and
+Commit and changes Location to *Location/omitempty. Existing readable-text and
+historical-selector model tests were adapted to pointer construction. Source
+Search chunk-ID inspection was already covered by TestSearchHitCanBeInspected;
+new tests exercise all 60 Overview components across two pages, History and
+history-Search commit IDs, exact node payloads, omitted JSON locations for non-file
+nodes, and removal after history replacement. Run `go test -race ... ./model
+./scan ./store` for this follow-up. Open is implemented by the orchestrator's
+adapter outside this checkout; its owner was notified to reject nil Location
+before HostOpener, and that integration must be checked there.

@@ -83,3 +83,22 @@ explicit authoritative replacement. Source errors retain error dispositions for 
 walk; the partial inventory is never an exhaustive denominator. Stable-read race fault injection and
 process-kill recovery have not been tested. No native ARM64/RISC-V64 execution is
 claimed. Independent package review and integrated corpus QA remain required.
+
+Inspect is composable with source Search, Overview and History results. Chunk IDs
+returned by source Search yield the exact chunk Location.Range plus its File and
+bounded indexed excerpt. Every Overview Component.ID is inspectable, including
+components after the first page; the same pure builder supplies its fields and
+diagnostics. History commit ObjectID and history Search ID select the retained
+Commit metadata. Components and commits have no invented file location:
+InspectResult.Location is now `*model.Location` with `omitempty`; their optional
+Component/Commit fields carry the selected node. Current source and historical
+blob results continue to supply Location. Commit inspection does not enrich
+history or substitute a current file; replaced/unretained commit IDs return
+not_found. Component Files/Evidence IDs lead to separate source inspections.
+
+Open adapters must reject a nil InspectResult.Location before invoking HostOpener,
+then pass the dereferenced real Location. Components and commits are inspectable
+nodes, not implicit file-open requests. No new operation or host capability was
+introduced. Component inspection rebuilds the full pure overview and therefore
+retains its current all-facts memory limitation; commit lookup uses SQLite JSON
+selection of the retained commit and decodes only that commit into Go.

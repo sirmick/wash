@@ -80,30 +80,10 @@ func (s *snapshot) Overview(ctx context.Context, r model.OverviewRequest) (model
 	if e != nil {
 		return out, e
 	}
-	fs, e := rowsFacts(ctx, s.tx, "files")
+	out, e = s.buildOverview(ctx)
 	if e != nil {
-		return out, e
+		return model.OverviewResult{}, e
 	}
-	out.Meta = s.meta()
-	out.Components = []model.Component{}
-	out.EntryPoints = []model.EntryPoint{}
-	if s.s.options.OverviewBuilder != nil {
-		var graph model.ResolutionResult
-		if e = loadPayload(ctx, s.tx, "resolution", &graph); e != nil {
-			return model.OverviewResult{}, e
-		}
-		built, err := s.s.options.OverviewBuilder(fs, graph)
-		if err != nil {
-			return model.OverviewResult{}, classifyContext(ctx, err)
-		}
-		if ctx.Err() != nil {
-			return model.OverviewResult{}, classify(ctx.Err())
-		}
-		out.Components, out.EntryPoints = built.Components, built.EntryPoints
-		out.Diagnostics = mergeDiagnostics(out.Diagnostics, built.Diagnostics)
-	}
-	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].ID < out.Components[j].ID })
-	sort.Slice(out.EntryPoints, func(i, j int) bool { return out.EntryPoints[i].Definition < out.EntryPoints[j].Definition })
 	a, b := bounds(len(out.Components), off, n)
 	out.Page = next(s.st.Revision, key, b, len(out.Components))
 	out.Components = out.Components[a:b]
@@ -234,7 +214,7 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 			return model.InspectResult{}, api(model.Internal, "blob provider returned wrong object")
 		}
 		out.Historical = h
-		out.Location = model.Location{Root: s.st.Root, Path: h.Path, GitObject: h.Blob, Content: b.Content}
+		out.Location = &model.Location{Root: s.st.Root, Path: h.Path, GitObject: h.Blob, Content: b.Content}
 		out.Excerpt = model.Text(b.Bytes)
 		out.ExcerptRange = &b.Range
 		out.Truncated = b.Truncated
@@ -244,7 +224,7 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 	var kind string
 	e := s.tx.QueryRowContext(ctx, "SELECT files.record,fact_index.data,fact_index.kind,files.source FROM fact_index JOIN files ON files.path=fact_index.path WHERE fact_index.id=?", string(r.ID)).Scan(&record, &data, &kind, &src)
 	if errors.Is(e, sql.ErrNoRows) {
-		return model.InspectResult{}, api(model.NotFound, "fact not found")
+		return s.inspectNode(ctx, r)
 	}
 	if e != nil {
 		return model.InspectResult{}, classifyContext(ctx, e)
@@ -274,7 +254,7 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 		selected = &out.Reference.Range
 	}
 	out.File = file
-	out.Location = model.Location{Root: s.st.Root, Path: file.Path, Content: file.Content, Range: selected}
+	out.Location = &model.Location{Root: s.st.Root, Path: file.Path, Content: file.Content, Range: selected}
 	a, b := int64(0), int64(len(src))
 	if selected != nil {
 		a, b = selected.Start.Byte, selected.End.Byte
@@ -494,4 +474,59 @@ func mergeDiagnostics(a, b []model.Diagnostic) []model.Diagnostic {
 		}
 	}
 	return out
+}
+
+// buildOverview is unpaged so Inspect can reach any component returned on any page.
+func (s *snapshot) buildOverview(ctx context.Context) (model.OverviewResult, error) {
+	out := model.OverviewResult{Meta: s.meta(), Components: []model.Component{}, EntryPoints: []model.EntryPoint{}}
+	if s.s.options.OverviewBuilder != nil {
+		fs, e := rowsFacts(ctx, s.tx, "files")
+		if e != nil {
+			return model.OverviewResult{}, e
+		}
+		var graph model.ResolutionResult
+		if e = loadPayload(ctx, s.tx, "resolution", &graph); e != nil {
+			return model.OverviewResult{}, e
+		}
+		built, e := s.s.options.OverviewBuilder(fs, graph)
+		if e != nil {
+			return model.OverviewResult{}, classifyContext(ctx, e)
+		}
+		if ctx.Err() != nil {
+			return model.OverviewResult{}, classify(ctx.Err())
+		}
+		out.Components = append([]model.Component{}, built.Components...)
+		out.EntryPoints = append([]model.EntryPoint{}, built.EntryPoints...)
+		out.Diagnostics = mergeDiagnostics(out.Diagnostics, built.Diagnostics)
+	}
+	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].ID < out.Components[j].ID })
+	sort.Slice(out.EntryPoints, func(i, j int) bool { return out.EntryPoints[i].Definition < out.EntryPoints[j].Definition })
+	return out, nil
+}
+func (s *snapshot) inspectNode(ctx context.Context, r model.InspectRequest) (model.InspectResult, error) {
+	if oid(string(r.ID)) {
+		var raw []byte
+		e := s.tx.QueryRowContext(ctx, `SELECT value FROM payloads,json_each(payloads.data,'$.commits') WHERE payloads.name='history' AND json_extract(value,'$.object_id')=?`, string(r.ID)).Scan(&raw)
+		if e == nil {
+			var commit model.Commit
+			if e = json.Unmarshal(raw, &commit); e != nil {
+				return model.InspectResult{}, classifyContext(ctx, e)
+			}
+			return model.InspectResult{Meta: s.meta(), Commit: &commit}, nil
+		}
+		if !errors.Is(e, sql.ErrNoRows) {
+			return model.InspectResult{}, classifyContext(ctx, e)
+		}
+	}
+	overview, e := s.buildOverview(ctx)
+	if e != nil {
+		return model.InspectResult{}, e
+	}
+	for _, component := range overview.Components {
+		if component.ID == r.ID {
+			c := component
+			return model.InspectResult{Meta: overview.Meta, Component: &c}, nil
+		}
+	}
+	return model.InspectResult{}, api(model.NotFound, "fact not found")
 }

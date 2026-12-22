@@ -56,7 +56,7 @@ func TestHistoricalInspectDeletedFile(t *testing.T) {
 	if err = (BlobRequest{Root: "/checkout", ObjectID: blob, StartByte: 3, MaxBytes: 128, ContextLines: 2}).Validate(); err != nil {
 		t.Fatal(err)
 	}
-	result := InspectResult{Location: Location{Path: change.Path, GitObject: blob}, Historical: request.Historical, Excerpt: Text("old bytes")}
+	result := InspectResult{Location: &Location{Path: change.Path, GitObject: blob}, Historical: request.Historical, Excerpt: Text("old bytes")}
 	resultWire, err := json.Marshal(result)
 	if err != nil {
 		t.Fatal(err)
