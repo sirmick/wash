@@ -89,3 +89,10 @@ nodes, and removal after history replacement. Run `go test -race ... ./model
 ./scan ./store` for this follow-up. Open is implemented by the orchestrator's
 adapter outside this checkout; its owner was notified to reject nil Location
 before HostOpener, and that integration must be checked there.
+
+The new assigned completion adds explicit non-file root mismatch, stale revision,
+old-reader/new-publication scope, and file/definition/reference compatibility
+regressions. API.md documents composable IDs, optional Location, and invalid_argument
+for Open on a non-file node. The adapters member received this exact requirement
+directly. This checkout still has no Open adapter, so adapter enforcement is an
+integration check, not a claimed local test result.

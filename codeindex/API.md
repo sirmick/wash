@@ -286,3 +286,25 @@ Path, exact GitObject and full-content hash; Excerpt/ExcerptRange describe the r
 emit a current File/Definition/Reference or claim that a live location is accurate.
 It neither enriches history nor advances revision. ReadBlob itself is an internal
 capability; core performs the retained-history authorization before calling it.
+
+## Composable inspection
+
+Inspect accepts current file, definition, reference and text-chunk IDs, Overview
+component IDs, and retained Git commit object IDs returned by History or history
+Search. A source search hit's chunk ID retains its exact chunk Location.Range and
+file context. Components are available beyond the first Overview page; inspection
+uses the same deterministic overview builder and preserves its diagnostics.
+
+InspectResult has optional Component and Commit fields. Location is now optional
+(`*Location`, omitted from JSON when nil). Components and commits have no actual
+file location, so their inspection returns the selected node and snapshot metadata
+without inventing a path. Their Files/Evidence IDs or parent/change records enable
+further explicit navigation. Current source and HistoricalSource inspections
+continue to return a real Location and preserve existing excerpt/range semantics.
+A commit inspection reads retained metadata only; it does not enrich history or
+select a historical source blob implicitly. Root/revision checks apply to every
+node kind, and removed history commits are not visible in newer snapshots.
+
+Open rejects non-file nodes with invalid_argument when inspection has no Location;
+it must not invoke HostOpener or fabricate a file path. Adapters forward these
+shared results and errors without implementing a separate node lookup operation.

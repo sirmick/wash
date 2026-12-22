@@ -127,3 +127,98 @@ func TestChunkInspectionPreservesExactSelectedRange(t *testing.T) {
 		t.Fatalf("chunk range lost: %+v %v", r, e)
 	}
 }
+
+func TestNonFileInspectionRootRevisionAndSnapshotScope(t *testing.T) {
+	s, root := fixture(t)
+	rev := publish(t, s, root, "", "old text")
+	s.options.OverviewBuilder = func(fs []model.FileFacts, _ model.ResolutionResult) (model.OverviewResult, error) {
+		return model.OverviewResult{Components: []model.Component{{ID: "component", Name: string(fs[0].Chunks[0].Text), Kind: "package", Files: []model.ID{fs[0].File.ID}}}}, nil
+	}
+	id := strings.Repeat("a", 40)
+	batch := model.HistoryBatch{Mode: model.HistoryReplace, TraversalComplete: true, Coverage: model.HistoryCoverage{Refs: []model.RefTarget{{Name: "HEAD", ObjectID: id}}}, Commits: []model.Commit{{ObjectID: id, Message: model.Text("retained")}}}
+	rev, e := s.PublishHistory(ctx, root, rev, batch)
+	if e != nil {
+		t.Fatal(e)
+	}
+	q := model.Query{Root: root.AbsolutePath, Revision: rev}
+	old, e := s.Snapshot(ctx, q)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer old.Close()
+	for _, node := range []model.ID{"component", model.ID(id)} {
+		r, e := old.Inspect(ctx, model.InspectRequest{Query: q, ID: node})
+		if e != nil || r.Root != root || r.Revision != rev || r.Location != nil {
+			t.Fatalf("scope metadata %+v %v", r, e)
+		}
+		_, e = old.Inspect(ctx, model.InspectRequest{Query: model.Query{Root: t.TempDir(), Revision: rev}, ID: node})
+		code(t, e, model.InvalidArgument)
+		_, e = old.Inspect(ctx, model.InspectRequest{Query: model.Query{Root: root.AbsolutePath, Revision: "wrong"}, ID: node})
+		code(t, e, model.StaleRevision)
+	}
+	// Old readers retain their nodes; subsequent snapshots cannot select their revision.
+	batch.Commits[0].ObjectID = strings.Repeat("b", 40)
+	batch.Coverage.Refs[0].ObjectID = batch.Commits[0].ObjectID
+	newer, e := s.PublishHistory(ctx, root, rev, batch)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if newer == rev {
+		t.Fatal("history mutation did not advance revision")
+	}
+	_, e = s.Snapshot(ctx, q)
+	code(t, e, model.StaleRevision)
+	for _, node := range []model.ID{"component", model.ID(id)} {
+		r, e := old.Inspect(ctx, model.InspectRequest{Query: q, ID: node})
+		if e != nil || r.Revision != rev {
+			t.Fatal("in-flight reader changed nodes", e)
+		}
+	}
+	current, e := s.Snapshot(ctx, model.Query{Root: root.AbsolutePath, Revision: newer})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer current.Close()
+	_, e = current.Inspect(ctx, model.InspectRequest{Query: model.Query{Root: root.AbsolutePath, Revision: newer}, ID: model.ID(id)})
+	code(t, e, model.NotFound)
+}
+
+func TestFileDefinitionAndReferenceLocationsSurviveOptionalLocation(t *testing.T) {
+	s, root := fixture(t)
+	in, f := input("a.txt", "call Target()\n")
+	rg, _ := model.RangeFor(in.Content, 5, 11)
+	d := model.Definition{File: f.File.ID, Name: "Target", Kind: "function", Range: rg}
+	d.ID = model.DefinitionID(f.File.Path, f.File.Content, "", d.Name, d.Kind, rg)
+	ref := model.Reference{File: f.File.ID, WrittenTarget: "Target", Kind: model.Calls, Range: rg}
+	ref.ID = model.ReferenceID(f.File.Path, f.File.Content, "", string(ref.Kind), ref.WrittenTarget, rg)
+	f.Definitions = []model.Definition{d}
+	f.References = []model.Reference{ref}
+	p, e := s.Begin(ctx, root, "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = p.Put(ctx, in, f); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = p.Commit(ctx, manifest(f), model.ResolutionResult{}); e != nil {
+		t.Fatal(e)
+	}
+	q := model.Query{Root: root.AbsolutePath}
+	v, e := s.Snapshot(ctx, q)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer v.Close()
+	for _, id := range []model.ID{f.File.ID, d.ID, ref.ID} {
+		r, e := v.Inspect(ctx, model.InspectRequest{Query: q, ID: id})
+		if e != nil || r.Location == nil || r.Location.Path != f.File.Path || r.Location.Content != f.File.Content || r.File == nil {
+			t.Fatalf("source location missing %+v %v", r, e)
+		}
+		if id == d.ID && (r.Definition == nil || *r.Location.Range != rg) {
+			t.Fatal("definition changed")
+		}
+		if id == ref.ID && (r.Reference == nil || *r.Location.Range != rg) {
+			t.Fatal("reference changed")
+		}
+	}
+}
