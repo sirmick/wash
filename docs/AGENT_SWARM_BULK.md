@@ -520,8 +520,10 @@ project root; created if missing). Each thread is `<qa_dir>/<thread>.md`: a mark
 naming the thread, a checkpoint (the thread as one line of JSON, second in the file so
 `tail` reads only events), and the thread as Markdown (every event with its ID and time).
 `view=qa thread_id` takes `last:N` for the newest events without knowing an event id.
-A file is written only when its thread changes, so a
-resolved thread stops changing and a commit's diff shows only the threads it touched.
+Wash skips unchanged files. If a checkout removes the QA directory, the next sync
+recreates it and restores threads held in the workspace store. These files can appear
+as untracked on the new branch. Archived threads with only a header in the store
+still depend on their original files.
 Paths under the home directory and the project root are written as `~` and `.`. No agent
 edits those files or commits per reply.
 

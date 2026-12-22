@@ -35,6 +35,11 @@ func qaFileKey(q swarm.QAThread) string { return fmt.Sprintf("%d/%s", q.Revision
 // not carry this thread's marker is someone's document and is left alone, as
 // is anything that is not a regular file.
 func writeQAThreadFile(dir, id string, content []byte) error {
+	// A branch switch can remove the configured directory along with
+	// its tracked threads. Recreate it just as workspace setup does.
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err

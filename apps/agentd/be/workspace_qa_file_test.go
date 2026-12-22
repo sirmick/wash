@@ -114,6 +114,18 @@ func TestQADirWritesOneFilePerThreadAndRecovers(t *testing.T) {
 	if !os.SameFile(before, after) || !before.ModTime().Equal(after.ModTime()) {
 		t.Fatal("an unchanged thread was rewritten")
 	}
+	// A checkout can remove the entire QA directory between syncs.
+	other := readThread(t, qa, "other")
+	if err := os.RemoveAll(qa); err != nil {
+		t.Fatal(err)
+	}
+	ws.syncQADocuments()
+	if st := ws.qaDocumentStatus(s.View("lead")); st.State != "saved" {
+		t.Fatalf("missing directory was not recovered: %+v", st)
+	}
+	if readThread(t, qa, "q") != text || readThread(t, qa, "other") != other {
+		t.Fatal("directory recovery changed QA history")
+	}
 	// A restarted backend rebuilds a missing file from the store alone.
 	if err = os.Remove(filepath.Join(qa, "q.md")); err != nil {
 		t.Fatal(err)
