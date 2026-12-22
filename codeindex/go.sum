@@ -1,0 +1,4 @@
+github.com/odvcencio/gotreesitter v1.0.0-rc.4.0.20261222111326-da7c6cf2afe6 h1:z9dLQKwu2Gprg+tHpBvp+6sdMcw+nbLrw/N/tv+qU2I=
+github.com/odvcencio/gotreesitter v1.0.0-rc.4.0.20261222111326-da7c6cf2afe6/go.mod h1:hBVkghd0paaYAVwd2087vfwdeU984bQbMo9LvpE0moo=
+modernc.org/sqlite v1.46.1 h1:eFJ2ShBLIEnUWlLy12raN0Z1plqmFX9Qe3rjQTKt6sU=
+modernc.org/sqlite v1.46.1/go.mod h1:CzbrU2lSB1DKUusvwGz7rqEKIq+NUd8GWuBBZDs9/nA=

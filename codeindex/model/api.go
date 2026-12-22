@@ -1,0 +1,323 @@
+package model
+
+import "context"
+
+type ErrorCode string
+
+const (
+	InvalidArgument      ErrorCode = "invalid_argument"
+	NotFound             ErrorCode = "not_found"
+	NotIndexed           ErrorCode = "not_indexed"
+	StaleRevision        ErrorCode = "stale_revision"
+	Busy                 ErrorCode = "busy"
+	Canceled             ErrorCode = "canceled"
+	ResourceExhausted    ErrorCode = "resource_exhausted"
+	HostUnavailable      ErrorCode = "host_unavailable"
+	UnsupportedOperation ErrorCode = "unsupported"
+	IOFailure            ErrorCode = "io_failure"
+	Internal             ErrorCode = "internal"
+)
+
+type APIError struct {
+	Code            ErrorCode `json:"code"`
+	Message         string    `json:"message"`
+	Retryable       bool      `json:"retryable"`
+	CurrentRevision Revision  `json:"current_revision,omitempty"`
+}
+
+func (e *APIError) Error() string { return string(e.Code) + ": " + e.Message }
+
+// Query binds every answer to one root and one read transaction. Empty Revision selects current.
+type Query struct {
+	Root     string   `json:"root"`
+	Revision Revision `json:"revision,omitempty"`
+}
+type PageRequest struct {
+	Limit  int    `json:"limit,omitempty"`
+	Cursor string `json:"cursor,omitempty"`
+}
+type Page struct {
+	NextCursor string `json:"next_cursor,omitempty"`
+	Truncated  bool   `json:"truncated"`
+}
+type Meta struct {
+	Root        Root         `json:"root"`
+	Revision    Revision     `json:"revision"`
+	Coverage    []Coverage   `json:"coverage"`
+	Diagnostics []Diagnostic `json:"diagnostics"`
+}
+type Location struct {
+	Root      Root   `json:"root"`
+	Path      Path   `json:"path"`
+	Range     *Range `json:"range,omitempty"`
+	Content   Digest `json:"content,omitempty"`
+	GitObject string `json:"git_object,omitempty"`
+}
+type OverviewRequest struct {
+	Query
+	PageRequest
+}
+type Component struct {
+	ID       ID     `json:"id"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Files    []ID   `json:"files"`
+	Evidence []ID   `json:"evidence"`
+}
+type EntryPoint struct {
+	Definition ID         `json:"definition"`
+	Kind       string     `json:"kind"`
+	Condition  string     `json:"condition,omitempty"`
+	Provenance Provenance `json:"provenance"`
+}
+type OverviewResult struct {
+	Meta
+	Page
+	Components  []Component  `json:"components"`
+	EntryPoints []EntryPoint `json:"entry_points"`
+}
+type InspectRequest struct {
+	Query
+	ID       ID  `json:"id"`
+	MaxBytes int `json:"max_bytes,omitempty"`
+}
+type InspectResult struct {
+	Meta
+	Location     Location    `json:"location"`
+	File         *FileRecord `json:"file,omitempty"`
+	Definition   *Definition `json:"definition,omitempty"`
+	Reference    *Reference  `json:"reference,omitempty"`
+	Excerpt      []byte      `json:"excerpt"`
+	ExcerptRange *Range      `json:"excerpt_range,omitempty"`
+	Truncated    bool        `json:"truncated"`
+}
+type SearchCorpus string
+
+const (
+	CurrentSource   SearchCorpus = "current"
+	HistoryMessages SearchCorpus = "history"
+)
+
+type SearchRequest struct {
+	Query
+	PageRequest
+	Text       string       `json:"text"`
+	Corpus     SearchCorpus `json:"corpus,omitempty"`
+	Language   string       `json:"language,omitempty"`
+	PathPrefix Path         `json:"path_prefix,omitempty"`
+}
+type SearchHit struct {
+	ID       ID        `json:"id"`
+	Location *Location `json:"location,omitempty"`
+	Commit   string    `json:"commit,omitempty"`
+	Score    float64   `json:"score"`
+	Excerpt  []byte    `json:"excerpt"`
+}
+type SearchResult struct {
+	Meta
+	Page
+	Hits []SearchHit `json:"hits"`
+}
+type Direction string
+
+const (
+	Incoming Direction = "incoming"
+	Outgoing Direction = "outgoing"
+	Both     Direction = "both"
+)
+
+type RelatedRequest struct {
+	Query
+	PageRequest
+	ID                ID         `json:"id"`
+	Direction         Direction  `json:"direction"`
+	Kinds             []EdgeKind `json:"kinds,omitempty"`
+	Depth             int        `json:"depth,omitempty"`
+	IncludeCandidates bool       `json:"include_candidates"`
+}
+type RelatedResult struct {
+	Meta
+	Page
+	Edges []Edge `json:"edges"`
+}
+type HistoryRequest struct {
+	Query
+	PageRequest
+	Ref    string `json:"ref,omitempty"`
+	Path   Path   `json:"path,omitempty"`
+	Enrich bool   `json:"enrich"`
+}
+
+// Git identity/message fields remain bytes to avoid lossy UTF-8 conversion. Parent order is intrinsic.
+type GitPerson struct {
+	Name        []byte `json:"name"`
+	Email       []byte `json:"email"`
+	UnixSeconds int64  `json:"unix_seconds"`
+	Timezone    string `json:"timezone"`
+}
+type Commit struct {
+	ObjectID  string    `json:"object_id"`
+	Parents   []string  `json:"parents"`
+	Author    GitPerson `json:"author"`
+	Committer GitPerson `json:"committer"`
+	Message   []byte    `json:"message"`
+}
+type ChangeKind string
+
+const (
+	Added    ChangeKind = "add"
+	Deleted  ChangeKind = "delete"
+	Modified ChangeKind = "modify"
+)
+
+// ParentOrdinal is zero based; -1 means the empty tree for a root commit.
+type Change struct {
+	Commit        string     `json:"commit"`
+	ParentOrdinal int        `json:"parent_ordinal"`
+	Path          Path       `json:"path"`
+	Kind          ChangeKind `json:"kind"`
+	BeforeBlob    string     `json:"before_blob,omitempty"`
+	AfterBlob     string     `json:"after_blob,omitempty"`
+	BeforeMode    uint32     `json:"before_mode"`
+	AfterMode     uint32     `json:"after_mode"`
+}
+type HistoryCoverage struct {
+	Refs           []RefTarget `json:"refs"`
+	Complete       bool        `json:"complete"`
+	Shallow        bool        `json:"shallow"`
+	MissingObjects []string    `json:"missing_objects"`
+}
+type HistoryResult struct {
+	Meta
+	Page
+	CoverageHistory HistoryCoverage `json:"history_coverage"`
+	Commits         []Commit        `json:"commits"`
+	Changes         []Change        `json:"changes"`
+}
+type StatusRequest struct {
+	Root string `json:"root"`
+}
+type Freshness string
+
+const (
+	Unknown       Freshness = "unknown"
+	CurrentAtScan Freshness = "current_at_scan"
+	Dirty         Freshness = "dirty"
+)
+
+type StatusResult struct {
+	Meta
+	Indexed    bool      `json:"indexed"`
+	Freshness  Freshness `json:"freshness"`
+	LastScanNS int64     `json:"last_scan_ns"`
+	Job        *Progress `json:"job,omitempty"`
+}
+type ScanRequest struct {
+	Root              string            `json:"root"`
+	Verify            bool              `json:"verify"`
+	Workers           int               `json:"workers,omitempty"`
+	Exclusions        []string          `json:"exclusions,omitempty"`
+	LanguageOverrides map[string]string `json:"language_overrides,omitempty"`
+}
+type Progress struct {
+	JobID      string `json:"job_id"`
+	Phase      string `json:"phase"`
+	FilesDone  int64  `json:"files_done"`
+	FilesTotal int64  `json:"files_total"`
+}
+type ScanResult struct {
+	Meta
+	JobID      string `json:"job_id"`
+	Discovered int64  `json:"discovered"`
+	Read       int64  `json:"read"`
+	Reused     int64  `json:"reused"`
+	Deleted    int64  `json:"deleted"`
+}
+type OpenRequest struct {
+	Query
+	ID ID `json:"id"`
+}
+type OpenState string
+
+const (
+	Opened        OpenState = "opened"
+	OpenedStale   OpenState = "opened_stale"
+	MissingTarget OpenState = "missing_target"
+)
+
+type OpenResult struct {
+	Meta
+	Location Location  `json:"location"`
+	State    OpenState `json:"state"`
+}
+
+// ReadOperations never refresh source or implicitly ingest history. Enrich requires a separate authorized adapter path.
+type ReadOperations interface {
+	Overview(context.Context, OverviewRequest) (OverviewResult, error)
+	Inspect(context.Context, InspectRequest) (InspectResult, error)
+	Search(context.Context, SearchRequest) (SearchResult, error)
+	Related(context.Context, RelatedRequest) (RelatedResult, error)
+	History(context.Context, HistoryRequest) (HistoryResult, error)
+	Status(context.Context, StatusRequest) (StatusResult, error)
+}
+type Operations interface {
+	ReadOperations
+	Scan(context.Context, ScanRequest) (ScanResult, error)
+	Open(context.Context, OpenRequest) (OpenResult, error)
+}
+
+// HostOpener verifies live existence/content and returns stale/missing explicitly. Nil host means HostUnavailable.
+type HostOpener interface {
+	Open(context.Context, Location) (OpenState, error)
+}
+type Extractor interface {
+	Capabilities(language string) Capabilities
+	Extract(context.Context, FileInput) (FileFacts, error)
+}
+
+// Resolver must include negative dependencies or conservatively recompute the full affected scope.
+type Resolver interface {
+	Resolve(context.Context, []FileFacts) (ResolutionResult, error)
+}
+type ResolutionResult struct {
+	Edges        []Edge             `json:"edges"`
+	Dependencies []LookupDependency `json:"dependencies"`
+	Diagnostics  []Diagnostic       `json:"diagnostics"`
+}
+
+// Store permits one writer; Begin rejects mismatched expected revision (empty means no published index).
+// Snapshot binds all methods to one read transaction; its Close releases the transaction.
+type Store interface {
+	Begin(context.Context, Root, Revision) (Publication, error)
+	Snapshot(context.Context, Query) (Snapshot, error)
+}
+type Snapshot interface {
+	ReadOperations
+	Close() error
+}
+
+// Publication stages on disk. Put replaces one file's facts; Reuse carries an unchanged file forward.
+// Commit requires a complete manifest, removes absent paths, atomically replaces facts/resolution/FTS,
+// and checks all manifest files were supplied or reused. Abort is idempotent, including after Commit.
+type Publication interface {
+	Put(context.Context, FileInput, FileFacts) error
+	Reuse(context.Context, FileRecord) error
+	Commit(context.Context, Manifest, ResolutionResult) (Revision, error)
+	Abort(context.Context) error
+}
+
+// Scanner owns complete enumeration and stable stat-before/read/stat-after acquisition.
+// A non-nil error aborts publication, never authorizes deletion of unvisited paths.
+type Scanner interface {
+	Scan(context.Context, ScanRequest, func(FileInput) error) (ScanInventory, error)
+}
+type ScanInventory struct {
+	Files       []FileRecord `json:"files"`
+	Complete    bool         `json:"complete"`
+	Diagnostics []Diagnostic `json:"diagnostics"`
+}
+
+// HistoryProvider uses system Git with captured refs, no network fetch and no worktree mutation.
+type HistoryProvider interface {
+	History(context.Context, HistoryRequest) (HistoryResult, error)
+}
