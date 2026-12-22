@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"github.com/sirmick/wash/codeindex/model"
 	"sort"
 )
@@ -44,4 +45,22 @@ func resolution(r model.ResolutionResult) model.ResolutionResult {
 		return string(a) < string(b)
 	})
 	return r
+}
+
+// Query projection changes also invalidate old cursors even for identical source.
+func revisionFor(m model.Manifest, r model.ResolutionResult, h model.HistoryBatch) (model.Revision, error) {
+	manifest, e := model.CanonicalManifest(m)
+	if e != nil {
+		return "", api(model.InvalidArgument, e.Error())
+	}
+	b, e := encode(struct {
+		Projection string
+		Manifest   json.RawMessage
+		Resolution model.ResolutionResult
+		History    model.HistoryBatch
+	}{"literal-path-names-v2", manifest, r, h})
+	if e != nil {
+		return "", classify(e)
+	}
+	return model.Revision(model.HashContent(b)), nil
 }

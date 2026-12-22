@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"sort"
 
@@ -224,6 +223,26 @@ func (s *Store) PublishHistory(ctx context.Context, root model.Root, expected mo
 		}
 	}
 	sort.Slice(b.Changes, func(i, j int) bool { return changeLess(b.Changes[i], b.Changes[j]) })
+	missingSet := map[string]bool{}
+	for _, id := range missing {
+		missingSet[id] = true
+	}
+	declared := append([]string{}, b.Coverage.MissingObjects...)
+	if b.Mode == model.HistoryMerge {
+		declared = append(declared, old.Coverage.MissingObjects...)
+	}
+	for _, id := range declared {
+		if !oid(id) {
+			return "", api(model.InvalidArgument, "invalid missing object ID")
+		}
+		if _, available := all[id]; !available {
+			missingSet[id] = true
+		}
+	}
+	missing = missing[:0]
+	for id := range missingSet {
+		missing = append(missing, id)
+	}
 	sort.Strings(missing)
 	b.Coverage.MissingObjects = missing
 	// Parent closure does not prove a shallow provider supplied every parent.
@@ -250,16 +269,10 @@ func (s *Store) PublishHistory(ctx context.Context, root model.Root, expected mo
 			return "", classify(e)
 		}
 	}
-	canonical, e := model.CanonicalManifest(p.st.Manifest)
+	p.st.Revision, e = revisionFor(p.st.Manifest, p.st.Resolution, b)
 	if e != nil {
-		return "", classify(e)
+		return "", e
 	}
-	logical, _ := encode(struct {
-		Manifest   json.RawMessage
-		Resolution model.ResolutionResult
-		History    model.HistoryBatch
-	}{canonical, p.st.Resolution, b})
-	p.st.Revision = model.Revision(model.HashContent(logical))
 	if e = p.save(ctx); e != nil {
 		return "", e
 	}

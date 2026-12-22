@@ -14,27 +14,29 @@ import (
 	"time"
 
 	"github.com/sirmick/wash/codeindex/model"
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 type Options struct {
 	ReadBlob        func(context.Context, model.BlobRequest) (model.BlobResult, error)
-	OverviewBuilder func([]model.FileFacts, model.ResolutionResult) ([]model.Component, []model.EntryPoint)
+	OverviewBuilder func([]model.FileFacts, model.ResolutionResult) (model.OverviewResult, error)
 }
 type Store struct {
 	path    string
 	db      *sql.DB
+	writeDB *sql.DB
 	options Options
 	writer  sync.Mutex
 }
 type state struct {
-	Root       model.Root
-	Revision   model.Revision
-	Manifest   model.Manifest
-	Resolution model.ResolutionResult
-	Coverage   []model.Coverage
-	History    model.HistoryBatch
-	ScanNS     int64
+	Root        model.Root
+	Revision    model.Revision
+	Manifest    model.Manifest
+	Resolution  model.ResolutionResult
+	Coverage    []model.Coverage
+	History     model.HistoryBatch
+	ScanNS      int64
+	Diagnostics []model.Diagnostic
 }
 type publication struct {
 	s    *Store
@@ -60,7 +62,17 @@ func classify(e error) error {
 	if errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) {
 		return api(model.Canceled, "operation canceled")
 	}
+	var se *sqlite.Error
+	if errors.As(e, &se) && (se.Code()&255 == 5 || se.Code()&255 == 6) {
+		return api(model.Busy, "SQLite writer busy")
+	}
 	return api(model.IOFailure, e.Error())
+}
+func classifyContext(ctx context.Context, e error) error {
+	if e != nil && ctx.Err() != nil {
+		return classify(ctx.Err())
+	}
+	return classify(e)
 }
 func encode(v any) ([]byte, error) { return json.Marshal(v) }
 func Open(path string, o Options) (*Store, error) {
@@ -68,18 +80,27 @@ func Open(path string, o Options) (*Store, error) {
 		return nil, api(model.InvalidArgument, "absolute database path required")
 	}
 	u := url.URL{Scheme: "file", Path: path}
-	db, e := sql.Open("sqlite", u.String()+"?_pragma=busy_timeout(1000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_pragma=temp_store(FILE)")
+	dsn := u.String() + "?_pragma=busy_timeout(1000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_pragma=temp_store(FILE)"
+	writer, e := sql.Open("sqlite", dsn)
 	if e != nil {
 		return nil, classify(e)
 	}
-	_, e = db.Exec(`PRAGMA auto_vacuum=INCREMENTAL; CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1), data BLOB NOT NULL); CREATE TABLE IF NOT EXISTS files(path BLOB PRIMARY KEY, record BLOB NOT NULL, facts BLOB NOT NULL, source BLOB); CREATE VIRTUAL TABLE IF NOT EXISTS current_fts USING fts5(id UNINDEXED, path UNINDEXED, language UNINDEXED, span UNINDEXED, text); CREATE VIRTUAL TABLE IF NOT EXISTS history_fts USING fts5(id UNINDEXED,text);`)
+	writer.SetMaxOpenConns(1)
+	writer.SetMaxIdleConns(1)
+	if e = initialize(writer); e != nil {
+		writer.Close()
+		return nil, e
+	}
+	reader, e := sql.Open("sqlite", dsn)
 	if e != nil {
-		db.Close()
+		writer.Close()
 		return nil, classify(e)
 	}
-	return &Store{db: db, options: o, path: path}, nil
+	reader.SetMaxOpenConns(8)
+	reader.SetMaxIdleConns(8)
+	return &Store{db: reader, writeDB: writer, options: o, path: path}, nil
 }
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error { return errors.Join(s.db.Close(), s.writeDB.Close()) }
 func readState(ctx context.Context, tx *sql.Tx) (st state, err error) {
 	var b []byte
 	err = tx.QueryRowContext(ctx, "SELECT data FROM state WHERE id=1").Scan(&b)
@@ -107,32 +128,46 @@ func (s *Store) Begin(ctx context.Context, r model.Root, expected model.Revision
 	if rel, e := filepath.Rel(r.AbsolutePath, s.path); e == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return nil, api(model.InvalidArgument, "index storage must be outside source root")
 	}
+	if ctx.Err() != nil {
+		return nil, classify(ctx.Err())
+	}
 	if !s.writer.TryLock() {
 		return nil, api(model.Busy, "writer active")
 	}
-	tx, e := s.db.BeginTx(ctx, nil)
+	tx, e := s.writeDB.BeginTx(ctx, nil)
 	if e != nil {
 		s.writer.Unlock()
-		return nil, classify(e)
+		return nil, classifyContext(ctx, e)
 	}
 	cleanup := func(e error) (model.Publication, error) { tx.Rollback(); s.writer.Unlock(); return nil, e }
 	// Acquire the SQLite writer before checking the expected revision, including across processes.
 	if _, e = tx.ExecContext(ctx, "UPDATE state SET data=data WHERE id=1"); e != nil {
-		return cleanup(api(model.Busy, "writer active"))
+		return cleanup(classifyContext(ctx, e))
 	}
 	st, e := readState(ctx, tx)
 	if e != nil {
-		return cleanup(classify(e))
+		return cleanup(classifyContext(ctx, e))
 	}
-	if st.Root.AbsolutePath != "" && st.Root.AbsolutePath != r.AbsolutePath {
+	if st.Root.AbsolutePath != "" && st.Root != r {
 		return cleanup(api(model.InvalidArgument, "root does not match index"))
 	}
 	if st.Revision != expected {
 		return cleanup(stale(st.Revision))
 	}
-	st.Root = r
+	if st.Root.AbsolutePath == "" {
+		st.Root = r
+	}
+	if e = loadPayload(ctx, tx, "manifest", &st.Manifest); e != nil {
+		return cleanup(e)
+	}
+	if e = loadPayload(ctx, tx, "resolution", &st.Resolution); e != nil {
+		return cleanup(e)
+	}
+	if e = loadPayload(ctx, tx, "history", &st.History); e != nil {
+		return cleanup(e)
+	}
 	if _, e = tx.ExecContext(ctx, "CREATE TEMP TABLE IF NOT EXISTS staging(path BLOB PRIMARY KEY,record BLOB NOT NULL,facts BLOB NOT NULL,source BLOB); DELETE FROM staging;"); e != nil {
-		return cleanup(classify(e))
+		return cleanup(classifyContext(ctx, e))
 	}
 	return &publication{s: s, tx: tx, st: st}, nil
 }
@@ -146,58 +181,37 @@ func (p *publication) Abort(ctx context.Context) error {
 	if errors.Is(e, sql.ErrTxDone) {
 		return nil
 	}
-	return classify(e)
+	return classifyContext(ctx, e)
 }
 func (p *publication) Put(ctx context.Context, in model.FileInput, f model.FileFacts) error {
 	if p.done {
 		return api(model.InvalidArgument, "publication closed")
 	}
-	if e := in.File.Path.Validate(); e != nil {
-		return api(model.InvalidArgument, e.Error())
-	}
-	if f.File.ID != in.File.ID || in.File.ID != model.FileID(in.File.Path) || f.File.Path != in.File.Path || f.File.Content != in.File.Content || f.Versions != in.Versions {
-		return api(model.InvalidArgument, "facts do not match source")
-	}
-	if in.File.Kind == model.Regular && in.File.Disposition != model.DispositionSkipped && model.HashContent(in.Content) != in.File.Content {
-		return api(model.InvalidArgument, "source hash mismatch")
-	}
-	for _, d := range f.Definitions {
-		if d.File != f.File.ID || d.Range.Validate(int64(len(in.Content))) != nil {
-			return api(model.InvalidArgument, "invalid definition file or range")
-		}
-	}
-	for _, r := range f.References {
-		if r.File != f.File.ID || r.Range.Validate(int64(len(in.Content))) != nil {
-			return api(model.InvalidArgument, "invalid reference file or range")
-		}
-	}
-	for _, c := range f.Chunks {
-		if e := c.Range.Validate(int64(len(in.Content))); e != nil {
-			return api(model.InvalidArgument, "invalid chunk range")
-		}
-		if string(c.Text) != string(in.Content[c.Range.Start.Byte:c.Range.End.Byte]) {
-			return api(model.InvalidArgument, "chunk text mismatch")
-		}
+	if e := validateInput(in, f); e != nil {
+		return e
 	}
 	rb, e := encode(f.File)
 	if e != nil {
-		return classify(e)
+		return classifyContext(ctx, e)
 	}
 	fb, e := encode(f)
 	if e != nil {
-		return classify(e)
+		return classifyContext(ctx, e)
 	}
 	_, e = p.tx.ExecContext(ctx, "INSERT OR REPLACE INTO staging VALUES(?,?,?,?)", []byte(in.File.Path), rb, fb, in.Content)
-	return classify(e)
+	return classifyContext(ctx, e)
 }
 func (p *publication) Reuse(ctx context.Context, f model.FileRecord) error {
 	var fb, src []byte
 	if e := p.tx.QueryRowContext(ctx, "SELECT facts,source FROM files WHERE path=?", []byte(f.Path)).Scan(&fb, &src); e != nil {
-		return api(model.NotFound, "reused file missing")
+		if errors.Is(e, sql.ErrNoRows) {
+			return api(model.NotFound, "reused file missing")
+		}
+		return classifyContext(ctx, e)
 	}
 	var facts model.FileFacts
 	if e := json.Unmarshal(fb, &facts); e != nil {
-		return classify(e)
+		return classifyContext(ctx, e)
 	}
 	if facts.File.Content != f.Content {
 		return api(model.InvalidArgument, "reused content mismatch")
@@ -208,7 +222,7 @@ func (p *publication) Reuse(ctx context.Context, f model.FileRecord) error {
 func rowsFacts(ctx context.Context, tx *sql.Tx, table string) ([]model.FileFacts, error) {
 	rows, e := tx.QueryContext(ctx, "SELECT facts FROM "+table+" ORDER BY path")
 	if e != nil {
-		return nil, classify(e)
+		return nil, classifyContext(ctx, e)
 	}
 	defer rows.Close()
 	out := []model.FileFacts{}
@@ -216,10 +230,10 @@ func rowsFacts(ctx context.Context, tx *sql.Tx, table string) ([]model.FileFacts
 		var b []byte
 		var f model.FileFacts
 		if e = rows.Scan(&b); e != nil {
-			return nil, classify(e)
+			return nil, classifyContext(ctx, e)
 		}
 		if e = json.Unmarshal(b, &f); e != nil {
-			return nil, classify(e)
+			return nil, classifyContext(ctx, e)
 		}
 		out = append(out, f)
 	}
@@ -275,7 +289,12 @@ func (p *publication) Commit(ctx context.Context, m model.Manifest, r model.Reso
 		return "", api(model.InvalidArgument, "publication closed")
 	}
 	r = resolution(r)
-	canonical, e := model.CanonicalManifest(m)
+	for _, d := range r.Diagnostics {
+		if d.Severity == model.Error {
+			return "", api(model.InvalidArgument, "error-bearing resolution")
+		}
+	}
+	_, e := model.CanonicalManifest(m)
 	if e != nil {
 		return "", api(model.InvalidArgument, e.Error())
 	}
@@ -299,44 +318,41 @@ func (p *publication) Commit(ctx context.Context, m model.Manifest, r model.Reso
 			return "", api(model.InvalidArgument, "manifest/facts mismatch")
 		}
 	}
-	if _, e = p.tx.ExecContext(ctx, "DELETE FROM files; INSERT INTO files SELECT * FROM staging; DELETE FROM current_fts;"); e != nil {
-		return "", classify(e)
-	}
-	for _, f := range facts {
-		for _, c := range f.Chunks {
-			span, _ := encode(c.Range)
-			if _, e = p.tx.ExecContext(ctx, "INSERT INTO current_fts VALUES(?,?,?,?,?)", string(c.ID), []byte(f.File.Path), f.File.Language, span, string(c.Text)); e != nil {
-				return "", classify(e)
-			}
+	cov := coverage(facts)
+	for _, c := range cov {
+		if c.Errors != 0 {
+			return "", api(model.InvalidArgument, "error-bearing coverage")
 		}
+	}
+	if _, e = p.tx.ExecContext(ctx, "DELETE FROM files; INSERT INTO files SELECT * FROM staging;"); e != nil {
+		return "", classifyContext(ctx, e)
+	}
+	if e = populateIndexes(ctx, p.tx, facts); e != nil {
+		return "", e
 	}
 	p.st.Manifest = m
 	p.st.Resolution = r
-	p.st.Coverage = coverage(facts)
+	p.st.Coverage = cov
+	p.st.Diagnostics = r.Diagnostics
 	p.st.ScanNS = time.Now().UnixNano()
-	logical, _ := encode(struct {
-		Manifest   json.RawMessage
-		Resolution model.ResolutionResult
-		History    model.HistoryBatch
-	}{canonical, r, p.st.History})
-	p.st.Revision = model.Revision(model.HashContent(logical))
+	p.st.Revision, e = revisionFor(m, r, p.st.History)
+	if e != nil {
+		return "", e
+	}
 	if e = p.save(ctx); e != nil {
 		return "", e
 	}
 	return p.st.Revision, nil
 }
 func (p *publication) save(ctx context.Context) error {
-	b, e := encode(p.st)
-	if e == nil {
-		_, e = p.tx.ExecContext(ctx, "INSERT OR REPLACE INTO state VALUES(1,?)", b)
-	}
+	e := saveState(ctx, p.tx, p.st)
 	if e != nil {
-		return classify(e)
+		return e
 	}
 	e = p.tx.Commit()
 	p.done = true
 	p.s.writer.Unlock()
-	return classify(e)
+	return classifyContext(ctx, e)
 }
 func same(a, b any) bool {
 	x, _ := encode(a)
@@ -349,7 +365,7 @@ func (s *Store) Snapshot(ctx context.Context, q model.Query) (model.Snapshot, er
 	}
 	tx, e := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if e != nil {
-		return nil, classify(e)
+		return nil, classifyContext(ctx, e)
 	}
 	st, e := readState(ctx, tx)
 	if e == nil && st.Root.AbsolutePath != "" && st.Root.AbsolutePath != q.Root {
@@ -360,7 +376,7 @@ func (s *Store) Snapshot(ctx context.Context, q model.Query) (model.Snapshot, er
 	}
 	if e != nil {
 		tx.Rollback()
-		return nil, classify(e)
+		return nil, classifyContext(ctx, e)
 	}
 	if st.Root.AbsolutePath == "" {
 		st.Root.AbsolutePath = q.Root
@@ -390,7 +406,7 @@ func (s *snapshot) check(ctx context.Context, q model.Query) error {
 	return nil
 }
 func (s *snapshot) meta() model.Meta {
-	return model.Meta{Root: s.st.Root, Revision: s.st.Revision, Coverage: s.st.Coverage, Diagnostics: s.st.Resolution.Diagnostics}
+	return model.Meta{Root: s.st.Root, Revision: s.st.Revision, Coverage: s.st.Coverage, Diagnostics: s.st.Diagnostics}
 }
 func (s *Store) Facts(ctx context.Context, q model.Query) ([]model.FileFacts, error) {
 	v, e := s.Snapshot(ctx, q)
@@ -408,7 +424,7 @@ func (s *Store) Files(ctx context.Context, q model.Query) ([]model.FileRecord, e
 	defer v.Close()
 	rows, e := v.(*snapshot).tx.QueryContext(ctx, "SELECT record FROM files ORDER BY path")
 	if e != nil {
-		return nil, classify(e)
+		return nil, classifyContext(ctx, e)
 	}
 	defer rows.Close()
 	out := []model.FileRecord{}
@@ -416,10 +432,10 @@ func (s *Store) Files(ctx context.Context, q model.Query) ([]model.FileRecord, e
 		var b []byte
 		var f model.FileRecord
 		if e = rows.Scan(&b); e != nil {
-			return nil, classify(e)
+			return nil, classifyContext(ctx, e)
 		}
 		if e = json.Unmarshal(b, &f); e != nil {
-			return nil, classify(e)
+			return nil, classifyContext(ctx, e)
 		}
 		out = append(out, f)
 	}
@@ -431,11 +447,13 @@ func (s *Store) Manifest(ctx context.Context, q model.Query) (model.Manifest, er
 		return model.Manifest{}, e
 	}
 	defer v.Close()
-	return v.(*snapshot).st.Manifest, nil
+	var m model.Manifest
+	e = loadPayload(ctx, v.(*snapshot).tx, "manifest", &m)
+	return m, e
 }
 func (s *Store) GC(ctx context.Context) error {
-	_, e := s.db.ExecContext(ctx, "PRAGMA incremental_vacuum")
-	return classify(e)
+	_, e := s.writeDB.ExecContext(ctx, "PRAGMA incremental_vacuum")
+	return classifyContext(ctx, e)
 }
 
 var _ model.Store = (*Store)(nil)

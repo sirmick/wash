@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"sort"
 	"strings"
 
@@ -56,8 +58,15 @@ func bounds(n, off, limit int) (int, int) {
 	return off, end
 }
 func (s *snapshot) Status(ctx context.Context, r model.StatusRequest) (model.StatusResult, error) {
+	if ctx.Err() != nil {
+		return model.StatusResult{}, classify(ctx.Err())
+	}
 	if r.Root != s.st.Root.AbsolutePath {
 		return model.StatusResult{}, api(model.InvalidArgument, "root mismatch")
+	}
+	var alive int
+	if e := s.tx.QueryRowContext(ctx, "SELECT 1").Scan(&alive); e != nil {
+		return model.StatusResult{}, classifyContext(ctx, e)
 	}
 	return model.StatusResult{Meta: s.meta(), Indexed: s.st.Revision != "", Freshness: model.Unknown, LastScanNS: s.st.ScanNS}, nil
 }
@@ -79,7 +88,19 @@ func (s *snapshot) Overview(ctx context.Context, r model.OverviewRequest) (model
 	out.Components = []model.Component{}
 	out.EntryPoints = []model.EntryPoint{}
 	if s.s.options.OverviewBuilder != nil {
-		out.Components, out.EntryPoints = s.s.options.OverviewBuilder(fs, s.st.Resolution)
+		var graph model.ResolutionResult
+		if e = loadPayload(ctx, s.tx, "resolution", &graph); e != nil {
+			return model.OverviewResult{}, e
+		}
+		built, err := s.s.options.OverviewBuilder(fs, graph)
+		if err != nil {
+			return model.OverviewResult{}, classifyContext(ctx, err)
+		}
+		if ctx.Err() != nil {
+			return model.OverviewResult{}, classify(ctx.Err())
+		}
+		out.Components, out.EntryPoints = built.Components, built.EntryPoints
+		out.Diagnostics = mergeDiagnostics(out.Diagnostics, built.Diagnostics)
 	}
 	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].ID < out.Components[j].ID })
 	sort.Slice(out.EntryPoints, func(i, j int) bool { return out.EntryPoints[i].Definition < out.EntryPoints[j].Definition })
@@ -99,6 +120,10 @@ func (s *snapshot) Search(ctx context.Context, r model.SearchRequest) (model.Sea
 	if r.Corpus != model.CurrentSource && r.Corpus != model.HistoryMessages {
 		return out, api(model.InvalidArgument, "unknown search corpus")
 	}
+	if strings.ContainsRune(r.Text, 0) {
+		return out, api(model.InvalidArgument, "search text contains NUL")
+	}
+	r.Text = strings.Join(strings.Fields(r.Text), " ")
 	key := r
 	key.PageRequest = model.PageRequest{}
 	key.Revision = ""
@@ -112,7 +137,7 @@ func (s *snapshot) Search(ctx context.Context, r model.SearchRequest) (model.Sea
 	table := "current_fts"
 	columns := "id,path,span,text,-bm25(current_fts),(SELECT json_extract(record,'$.content') FROM files WHERE files.path=current_fts.path)"
 	where := ""
-	args := []any{r.Text}
+	args := []any{literalQuery(r.Text)}
 	if r.Corpus == model.HistoryMessages {
 		table = "history_fts"
 		columns = "id,text,-bm25(history_fts)"
@@ -132,7 +157,7 @@ func (s *snapshot) Search(ctx context.Context, r model.SearchRequest) (model.Sea
 	args = append(args, n+1, off)
 	rows, e := s.tx.QueryContext(ctx, "SELECT "+columns+" FROM "+table+" WHERE "+table+" MATCH ?"+where+" ORDER BY bm25("+table+"),id LIMIT ? OFFSET ?", args...)
 	if e != nil {
-		return out, api(model.InvalidArgument, "invalid full text query")
+		return out, classifyContext(ctx, e)
 	}
 	defer rows.Close()
 	out.Meta = s.meta()
@@ -152,7 +177,7 @@ func (s *snapshot) Search(ctx context.Context, r model.SearchRequest) (model.Sea
 			h.Location = &model.Location{Root: s.st.Root, Path: model.Path(p), Range: &rg, Content: content}
 		}
 		if e != nil {
-			return model.SearchResult{}, classify(e)
+			return model.SearchResult{}, classifyContext(ctx, e)
 		}
 		if len(txt) > 16384 {
 			txt = txt[:16384]
@@ -161,7 +186,7 @@ func (s *snapshot) Search(ctx context.Context, r model.SearchRequest) (model.Sea
 		out.Hits = append(out.Hits, h)
 	}
 	if e = rows.Err(); e != nil {
-		return model.SearchResult{}, classify(e)
+		return model.SearchResult{}, classifyContext(ctx, e)
 	}
 	if len(out.Hits) > n {
 		out.Hits = out.Hits[:n]
@@ -180,8 +205,12 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 	out.Meta = s.meta()
 	if r.Historical != nil {
 		h := r.Historical
+		var history model.HistoryBatch
+		if e := loadPayload(ctx, s.tx, "history", &history); e != nil {
+			return model.InspectResult{}, e
+		}
 		found := false
-		for _, c := range s.st.History.Changes {
+		for _, c := range history.Changes {
 			if c.Commit == h.Commit && c.ParentOrdinal == h.ParentOrdinal && c.Path == h.Path {
 				blob := c.BeforeBlob
 				if h.Side == model.AfterChange {
@@ -211,46 +240,38 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 		out.Truncated = b.Truncated
 		return out, nil
 	}
-	fs, e := rowsFacts(ctx, s.tx, "files")
-	if e != nil {
-		return out, e
-	}
-	var file *model.FileRecord
-	var selected *model.Range
-	for _, f := range fs {
-		f := f
-		if f.File.ID == r.ID {
-			file = &f.File
-			break
-		}
-		for _, d := range f.Definitions {
-			if d.ID == r.ID {
-				d := d
-				out.Definition = &d
-				selected = &d.Range
-				file = &f.File
-				break
-			}
-		}
-		for _, v := range f.References {
-			if v.ID == r.ID {
-				v := v
-				out.Reference = &v
-				selected = &v.Range
-				file = &f.File
-				break
-			}
-		}
-		if file != nil {
-			break
-		}
-	}
-	if file == nil {
+	var record, data, src []byte
+	var kind string
+	e := s.tx.QueryRowContext(ctx, "SELECT files.record,fact_index.data,fact_index.kind,files.source FROM fact_index JOIN files ON files.path=fact_index.path WHERE fact_index.id=?", string(r.ID)).Scan(&record, &data, &kind, &src)
+	if errors.Is(e, sql.ErrNoRows) {
 		return model.InspectResult{}, api(model.NotFound, "fact not found")
 	}
-	var src []byte
-	if e = s.tx.QueryRowContext(ctx, "SELECT source FROM files WHERE path=?", []byte(file.Path)).Scan(&src); e != nil {
-		return model.InspectResult{}, classify(e)
+	if e != nil {
+		return model.InspectResult{}, classifyContext(ctx, e)
+	}
+	file := new(model.FileRecord)
+	if e = json.Unmarshal(record, file); e != nil {
+		return model.InspectResult{}, classifyContext(ctx, e)
+	}
+	var selected *model.Range
+	switch kind {
+	case "chunk":
+		selected = new(model.Range)
+		if e = json.Unmarshal(data, selected); e != nil {
+			return model.InspectResult{}, classifyContext(ctx, e)
+		}
+	case "definition":
+		out.Definition = new(model.Definition)
+		if e = json.Unmarshal(data, out.Definition); e != nil {
+			return model.InspectResult{}, classifyContext(ctx, e)
+		}
+		selected = &out.Definition.Range
+	case "reference":
+		out.Reference = new(model.Reference)
+		if e = json.Unmarshal(data, out.Reference); e != nil {
+			return model.InspectResult{}, classifyContext(ctx, e)
+		}
+		selected = &out.Reference.Range
 	}
 	out.File = file
 	out.Location = model.Location{Root: s.st.Root, Path: file.Path, Content: file.Content, Range: selected}
@@ -262,6 +283,20 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 		return model.InspectResult{}, api(model.Internal, "stored span outside source")
 	}
 	left, right := a, b
+	if r.ContextLines > 0 {
+		for left > 0 && src[left-1] != '\n' {
+			left--
+		}
+		// Half-open spans ending at a line start already include the preceding full line.
+		if right == a || right == 0 || src[right-1] != '\n' {
+			for right < int64(len(src)) && src[right] != '\n' {
+				right++
+			}
+			if right < int64(len(src)) {
+				right++
+			}
+		}
+	}
 	for i := 0; i < r.ContextLines; i++ {
 		if left > 0 {
 			left--
@@ -327,11 +362,15 @@ func (s *snapshot) Related(ctx context.Context, r model.RelatedRequest) (model.R
 	if e != nil {
 		return out, e
 	}
+	var graph model.ResolutionResult
+	if e = loadPayload(ctx, s.tx, "resolution", &graph); e != nil {
+		return out, e
+	}
 	front := map[model.ID]bool{r.ID: true}
 	seen := map[model.ID]model.Edge{}
 	for depth := 0; depth < r.Depth; depth++ {
 		nextFront := map[model.ID]bool{}
-		for _, edge := range s.st.Resolution.Edges {
+		for _, edge := range graph.Edges {
 			if !r.IncludeCandidates && (edge.State == model.Candidate || edge.State == model.Unresolved) {
 				continue
 			}
@@ -384,8 +423,12 @@ func (s *snapshot) History(ctx context.Context, r model.HistoryRequest) (model.H
 		return out, e
 	}
 	out.Meta = s.meta()
-	out.CoverageHistory = s.st.History.Coverage
-	commits := ordered(s.st.History.Commits)
+	var history model.HistoryBatch
+	if e = loadPayload(ctx, s.tx, "history", &history); e != nil {
+		return model.HistoryResult{}, e
+	}
+	out.CoverageHistory = history.Coverage
+	commits := ordered(history.Commits)
 	allowed := map[string]bool{}
 	if r.Ref != "" {
 		m := commitMap(commits)
@@ -401,7 +444,7 @@ func (s *snapshot) History(ctx context.Context, r model.HistoryRequest) (model.H
 	}
 	if r.Path != "" {
 		paths := map[string]bool{}
-		for _, c := range s.st.History.Changes {
+		for _, c := range history.Changes {
 			if c.Path == r.Path {
 				paths[c.Commit] = true
 			}
@@ -423,11 +466,32 @@ func (s *snapshot) History(ctx context.Context, r model.HistoryRequest) (model.H
 	out.Commits = filtered[a:b]
 	out.Changes = []model.Change{}
 	for _, c := range out.Commits {
-		for _, ch := range s.st.History.Changes {
+		for _, ch := range history.Changes {
 			if ch.Commit == c.ObjectID && (r.Path == "" || r.Path == ch.Path) {
 				out.Changes = append(out.Changes, ch)
 			}
 		}
 	}
 	return out, nil
+}
+
+// Search text consists of whitespace-separated literal phrases ANDed together.
+// FTS Unicode tokenization (not byte-exact punctuation matching) governs results.
+func literalQuery(text string) string {
+	terms := strings.Fields(text)
+	for i, t := range terms {
+		terms[i] = "\"" + strings.ReplaceAll(t, "\"", "\"\"") + "\""
+	}
+	return strings.Join(terms, " AND ")
+}
+func mergeDiagnostics(a, b []model.Diagnostic) []model.Diagnostic {
+	all := append(append([]model.Diagnostic{}, a...), b...)
+	sort.Slice(all, func(i, j int) bool { x, _ := encode(all[i]); y, _ := encode(all[j]); return string(x) < string(y) })
+	out := []model.Diagnostic{}
+	for _, d := range all {
+		if len(out) == 0 || !same(out[len(out)-1], d) {
+			out = append(out, d)
+		}
+	}
+	return out
 }
