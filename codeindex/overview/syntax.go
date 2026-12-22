@@ -6,7 +6,6 @@ import (
 	"github.com/odvcencio/gotreesitter/grammars"
 	"github.com/sirmick/wash/codeindex/model"
 	"go/ast"
-	"go/build/constraint"
 	"go/parser"
 	"go/token"
 	"path"
@@ -53,12 +52,24 @@ func rustTargets(files []model.FileFacts) map[string][]model.ID {
 		dir := path.Dir(string(f.File.Path))
 		for _, bin := range c.Bin {
 			if bin.Path != "" {
-				out[path.Join(dir, bin.Path)] = []model.ID{f.File.ID}
+				target := path.Join(dir, bin.Path)
+				out[target] = append(out[target], f.File.ID)
 			}
 		}
 		if c.Package != nil && c.Package["autobins"] != false {
-			out[path.Join(dir, "src/main.rs")] = []model.ID{f.File.ID}
+			target := path.Join(dir, "src/main.rs")
+			out[target] = append(out[target], f.File.ID)
 		}
+	}
+	for target, ids := range out {
+		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+		unique := ids[:0]
+		for _, id := range ids {
+			if len(unique) == 0 || unique[len(unique)-1] != id {
+				unique = append(unique, id)
+			}
+		}
+		out[target] = unique
 	}
 	return out
 }
@@ -99,19 +110,11 @@ func goSyntax(src []byte) (map[int64]bool, string, bool) {
 	if err != nil || f.Name.Name != "main" {
 		return entries, "", false
 	}
-	conditions := []string{}
-	for _, g := range f.Comments {
-		if g.Pos() > f.Package {
-			continue
-		}
-		for _, c := range g.List {
-			if constraint.IsGoBuild(c.Text) || constraint.IsPlusBuild(c.Text) {
-				if _, err := constraint.Parse(c.Text); err == nil {
-					conditions = append(conditions, c.Text)
-				}
-			}
-		}
+	conditions, err := effectiveGoConstraints(src)
+	if err != nil {
+		return entries, "", false
 	}
+
 	dispatch := false
 	argv0 := false
 	ast.Inspect(f, func(n ast.Node) bool {

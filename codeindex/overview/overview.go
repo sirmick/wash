@@ -9,7 +9,7 @@ import (
 	"sort"
 )
 
-const Version = "overview-v3"
+const Version = "overview-v4"
 
 // Build is pure and leaves root/revision metadata to the caller. Component IDs use
 // domain overview.component and tuple (version, file ID, kind, declared name).

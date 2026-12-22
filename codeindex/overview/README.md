@@ -50,3 +50,16 @@ V3 role and filename conditions (no model/API changes):
 
 `roles-review-check.txt` records pinned corpus assertions for all three Wash
 paths, filename and role regression tests, and existing manifest/entry assertions.
+
+V4 preserves all applicable Cargo manifest witnesses for a shared binary source
+path, sorted and deduplicated before entrypoint construction. An explicit bin
+and a conventional bin in another manifest cannot overwrite one another.
+
+Only effective Go header directives appear in Condition: `//go:build` controls
+when present, while legacy `// +build` directives require placement in the
+initial line-comment header before a separating blank line. Block-comment text
+and ignored package documentation comments are not active conditions. Invalid or
+multiple modern directives suppress entrypoint classification conservatively.
+`goheader_test.go` compares expressions to `go/build.Context.MatchFile` with fixed
+Linux/amd64 and Windows/arm64 contexts; production does not evaluate build tags.
+`header-target-review-check.txt` records these and the pinned corpus regressions.

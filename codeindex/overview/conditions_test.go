@@ -27,10 +27,13 @@ func TestFilenameAndExplicitConstraints(t *testing.T) {
 			t.Fatalf("host filtering removed %s", p)
 		}
 		e := o.EntryPoints[0]
-		for _, want := range []string{"//go:build feature", "// +build feature", "build configuration not evaluated"} {
+		for _, want := range []string{"//go:build feature", "build configuration not evaluated"} {
 			if !strings.Contains(e.Condition, want) {
 				t.Fatalf("missing %q: %+v", want, e)
 			}
+		}
+		if strings.Contains(e.Condition, "// +build") {
+			t.Fatal("legacy directive ignored by modern header became effective")
 		}
 		tags := filenameBuildTags(p)
 		if tags == "" {
