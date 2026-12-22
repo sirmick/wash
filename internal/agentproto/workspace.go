@@ -73,6 +73,9 @@ type WorkspaceState struct {
 
 // WorktreeStatus is a read-only observation of the current checkout.
 type WorktreeStatus struct {
+	// Backing is a remote-tracking ref containing Commit, "local" if none,
+	// or absent when unknown. No network fetch is performed.
+	Backing   string `json:"backing,omitempty"`
 	Branch    string `json:"branch,omitempty"`
 	Commit    string `json:"commit,omitempty"`
 	Ahead     int    `json:"ahead"`

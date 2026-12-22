@@ -81,3 +81,22 @@ func TestReadIdentity(t *testing.T) {
 		t.Fatal("a directory that is no checkout gave an identity")
 	}
 }
+
+func TestRemoteBacking(t *testing.T) {
+	dir, git := repo(t)
+	base := commit(t, dir, git, "a", "1")
+	git("checkout", "-qb", "worker")
+	head := commit(t, dir, git, "a", "2")
+	git("update-ref", "refs/remotes/origin/main", base)
+	if got := RemoteBacking(dir, head); got != "local" {
+		t.Fatalf("new worker commit: %q", got)
+	}
+	next := commit(t, dir, git, "a", "3")
+	git("update-ref", "refs/remotes/origin/integration", next)
+	if got := RemoteBacking(dir, head); got != "refs/remotes/origin/integration" {
+		t.Fatalf("published via integration: %q", got)
+	}
+	if got := RemoteBacking(dir, "missing"); got != "" {
+		t.Fatalf("invalid commit should give unknown, got %q", got)
+	}
+}

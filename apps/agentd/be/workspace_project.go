@@ -138,6 +138,7 @@ func worktreeStatus(w *swarm.Workspace, m *swarm.Member) agentproto.WorktreeStat
 	if s.Error == "" {
 		var err error
 		s.Ahead, s.Behind, err = swarmgit.Distance(m.Cwd, w.Target)
+		s.Backing = swarmgit.RemoteBacking(m.Cwd, id.Commit)
 		if err != nil {
 			s.Error = err.Error()
 		}

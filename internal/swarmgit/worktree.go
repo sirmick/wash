@@ -173,6 +173,19 @@ func Finish(repo string, m swarm.Member, force bool) error {
 	return Finish(repo, m, false)
 }
 
+// RemoteBacking checks the observed commit, even on a detached checkout or
+// a worker branch published only through the integration branch.
+func RemoteBacking(dir, commit string) string {
+	ref, err := git(dir, "for-each-ref", "--contains="+commit, "--count=1", "--format=%(refname)", "refs/remotes/")
+	if err != nil {
+		return ""
+	}
+	if ref == "" {
+		return "local"
+	}
+	return ref
+}
+
 func Distance(dir, target string) (ahead, behind int, err error) {
 	out, err := git(dir, "rev-list", "--left-right", "--count", "HEAD...refs/heads/"+target)
 	if err == nil {

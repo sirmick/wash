@@ -15,6 +15,9 @@ export const WorkspaceSidebar: Component<{
   const repoName = (path: string) => path.split('/').filter(Boolean).pop() ?? path;
   const shortBranch = (name: string) => name.replace(/^wash\/[0-9a-f]{32}\/([0-9a-f]{10})[0-9a-f]{22}$/, 'wash/…/$1');
   const live = (m: agentproto.Member) => props.frame.worktrees?.[m.id];
+  const backing = (ref?: string) => ref === 'local' ? 'Local only'
+    : ref?.startsWith('refs/remotes/') ? 'On ' + ref.split('/')[2] : 'Remote unknown';
+  const verdict = (m: agentproto.Member) => [...(w().verdicts ?? [])].reverse().find(v => v.member_id === m.id && v.node === m.node);
   const decisions = createMemo(() => (w().messages ?? []).filter((m) => m.type === 'decision_request' && m.delivery === 'recorded'));
   // A decision asked on a QA thread also puts the thread awaiting-owner; the
   // question stands for both, so the thread is listed only without one.
@@ -56,7 +59,7 @@ export const WorkspaceSidebar: Component<{
     msg.recipient === m.id && msg.delivery === 'queued' && (msg.type === 'instruction' || msg.type === 'question'));
   const lastReport = (m: agentproto.Member) => [...(w().assignments ?? [])].reverse().find((a) => a.member_id === m.id && a.identity);
   const checkout = (id: agentproto.Identity) => id.unavailable ? `no git identity (${id.unavailable})`
-    : `${id.branch} at ${(id.commit ?? '').slice(0, 10)}${id.dirty ? ' · uncommitted changes' : ''}${id.untracked ? ' · untracked files' : ''}`;
+    : `${id.branch} at ${(id.commit ?? '').slice(0, 10)}${id.dirty || id.untracked ? ' · dirty' : ''}`;
   const unreported = (m: agentproto.Member) => (w().assignments ?? []).find((a) => a.id === m.unreported);
   const heading = { font: tokens.type.titleSm, padding: `${tokens.spaceSm}px 0` };
   return (
@@ -139,7 +142,11 @@ export const WorkspaceSidebar: Component<{
         <section data-testid={`workspace-team-${code || 'coordination'}`} aria-label={code ? pkg(code) : 'Coordination'}
           style={{ 'margin-left': code ? `${tokens.spaceMd}px` : '0' }}>
           <Show when={code}>
-            <div style={{ font: tokens.type.textMd, 'font-weight': 600, padding: `${tokens.spaceSm}px 0 0`, 'margin-left': `-${tokens.spaceMd}px` }}>{pkg(code)}</div>
+            <div style={{ font: tokens.type.textMd, 'font-weight': 600, padding: `${tokens.spaceSm}px 0 0`, 'margin-left': `-${tokens.spaceMd}px` }}>{pkg(code)}
+              <Show when={w().plan?.find(n => n.id === code)?.state}>{state => (
+                <small style={{ color: tokens.fgMuted }}> · {state()}</small>
+              )}</Show>
+            </div>
           </Show>
           <For each={membersOf(code)}>{(m) => (
         <button data-wash-hit type="button" data-testid={`workspace-member-${m.id}`} onClick={() => props.onSelect(m.id)} style={{
@@ -164,6 +171,11 @@ export const WorkspaceSidebar: Component<{
               </small>
             )}</Show>
           </div>
+          <Show when={verdict(m)}>{v => (
+            <div title={v().text} style={{ overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>
+              Last review: {v().text}
+            </div>
+          )}</Show>
           <Show when={m.status}><div>{m.status}</div></Show>
           <Show when={m.waiting}><small style={{ color: tokens.fgMuted }}>{m.waiting}</small></Show>
           <Show when={m.unreported}>
@@ -182,9 +194,12 @@ export const WorkspaceSidebar: Component<{
                 <small title={git().error || [m.cwd, git().branch, git().commit].join('\n')}>
                   <Show when={!git().error} fallback={<span style={{ color: tokens.accentRed }}>Worktree unavailable</span>}>
                     {git().branch === 'detached' ? 'Detached' : shortBranch(git().branch ?? '')} · {git().commit?.slice(0, 10)}
-                    <br />{git().ahead} ahead · {git().behind} behind
+                    <br />{git().ahead} ahead · {git().behind} behind {w().target}
+                    <br /><span title={`Based on local remote-tracking refs, without fetching. ${git().backing?.startsWith('refs/') ? git().backing : ''}`}>
+                      {backing(git().backing)}
+                    </span>
                     <Show when={git().dirty || git().untracked} fallback=" · clean">
-                      <span style={{ color: tokens.accentRed }}>{git().dirty && ' · modified'}{git().untracked && ' · untracked'}</span>
+                      <span style={{ color: tokens.accentRed }}> · dirty</span>
                     </Show>
                   </Show>
                 </small>
@@ -192,7 +207,7 @@ export const WorkspaceSidebar: Component<{
             </div>
           </Show>
           <Show when={lastReport(m)?.identity}>{(id) => (
-            <div data-testid={`workspace-checkout-${m.id}`} title={id().commit} style={{ color: id().dirty || id().unavailable ? tokens.accentRed : tokens.fgMuted, 'font-variant-numeric': 'tabular-nums' }}>
+            <div data-testid={`workspace-checkout-${m.id}`} title={id().commit} style={{ color: id().dirty || id().untracked || id().unavailable ? tokens.accentRed : tokens.fgMuted, 'font-variant-numeric': 'tabular-nums' }}>
               <small>Last result: {checkout(id())}</small>
             </div>
           )}</Show>

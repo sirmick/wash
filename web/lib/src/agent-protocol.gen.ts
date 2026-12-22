@@ -2213,6 +2213,11 @@ export interface WorkspaceTranscript {
 
 /** WorktreeStatus is a read-only observation of the current checkout. */
 export interface WorktreeStatus {
+  /**
+   * Backing is a remote-tracking ref containing Commit, "local" if none,
+   * or absent when unknown. No network fetch is performed.
+   */
+  backing?: string;
   branch?: string;
   commit?: string;
   ahead: number;

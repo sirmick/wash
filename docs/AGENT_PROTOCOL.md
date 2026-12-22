@@ -1684,6 +1684,7 @@ WorktreeStatus is a read-only observation of the current checkout.
 
 | Field | Type | |
 |---|---|---|
+| `backing?` | `string` | Backing is a remote-tracking ref containing Commit, "local" if none, or absent when unknown. No network fetch is performed. |
 | `branch?` | `string` |  |
 | `commit?` | `string` |  |
 | `ahead` | `number` |  |

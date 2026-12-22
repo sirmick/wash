@@ -61,7 +61,7 @@ test('a member shows unreported work, its queue and its last checkout', () => {
   const { getByTestId, queryByTestId } = render(() => <WorkspaceSidebar frame={f} selected="" onSelect={() => {}} onAction={() => {}} />);
   expect(getByTestId('workspace-unreported-red').textContent).toContain('Review round 2');
   expect(getByTestId('workspace-queue-red').textContent).toContain('Queued: 1 · Review B12');
-  expect(getByTestId('workspace-checkout-red').textContent).toContain('wp-k1 at 0123456789 · uncommitted changes');
+  expect(getByTestId('workspace-checkout-red').textContent).toContain('wp-k1 at 0123456789 · dirty');
   expect(queryByTestId('workspace-queue-lead')).toBeNull();
 });
 
@@ -84,12 +84,14 @@ test('managed Git status updates independently of the last result and clears aft
   expect(text('git')).toContain('Target · firmware / main');
   expect(text('worktree-dev')).toContain('Checking');
   update({ ...initial, project_status: { path, state: 'error', error: 'index locked' }, worktrees: {
-    dev: { branch: checkout.branch, commit: 'bbbbbb', ahead: 2, behind: 1, untracked: true },
-    rev: { branch: 'detached', commit: 'aaaaaa', ahead: 0, behind: 0 },
+    dev: { branch: checkout.branch, commit: 'bbbbbb', ahead: 2, behind: 1, untracked: true, backing: 'local' },
+    rev: { branch: 'detached', commit: 'aaaaaa', ahead: 0, behind: 0, backing: 'refs/remotes/origin/main' },
   } });
   expect(view.getByRole('alert').textContent).toContain('index locked');
   expect(text('worktree-dev')).toContain('wash/team/worker · bbbbbb');
-  expect(text('worktree-dev')).toContain('2 ahead · 1 behind · untracked');
+  expect(text('worktree-dev')).toContain('2 ahead · 1 behind main');
+  expect(text('worktree-dev')).toContain('Local only · dirty');
+  expect(text('worktree-rev')).toContain('On origin · clean');
   expect(text('checkout-dev')).toContain('Last result: feature at aaaaaa');
   expect(text('worktree-rev')).toContain('Detached · aaaaaa');
   update({ ...initial, project_status: { path, state: 'saved', updated_at: 1000 },
@@ -97,4 +99,16 @@ test('managed Git status updates independently of the last result and clears aft
   expect(view.queryByRole('alert')).toBeNull();
   expect(text('git')).toContain('firmware-project · Last saved locally');
   expect(text('worktree-dev')).toBe('Worktree unavailable');
+});
+
+test('worker activity, latest review and plan state are independent', () => {
+  const f = frame([{ id: 'r', name: 'Reviewer', node: 'K1', state: 'available' }]);
+  f.workspace!.verdicts = [
+    { member_id: 'r', node: 'K1', text: 'OK', at: 1 },
+    { member_id: 'r', node: 'K1', text: 'BLOCK: failed replay', at: 2 },
+  ];
+  const view = render(() => <WorkspaceSidebar frame={f} selected="" onSelect={() => {}} onAction={() => {}} />);
+  expect(view.getByTestId('workspace-activity-r').dataset.activity).toBe('idle');
+  expect(view.getByTestId('workspace-team-K1').textContent).toContain('Timers · active');
+  expect(view.getByTestId('workspace-member-r').textContent).toContain('Last review: BLOCK: failed replay');
 });
