@@ -118,6 +118,7 @@ import {
   Table as TableIcon,
   Terminal as TerminalIcon,
 } from 'lucide-solid';
+import { htmlPreview } from './html-preview';
 import { createWysiwyg, isMarkdownPath, type WysiwygHandle, type WysiwygSearchState } from './wysiwyg';
 import { pushRecent, dropRecent, rankFiles } from './quick-open';
 import { DEFAULT_INDENT, detectIndent, indentLabel, indentString, normalizeForSave, type Indent } from './indent';
@@ -802,6 +803,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     await openInTab(path, !!line);
     const t = activeTab();
     if (!line || !t || t.path !== path || t.blocked) return;
+    setPreview('');
     if (t.mode === 'wysiwyg') toggleWysiwyg();
     if (!editorView) return;
     const doc = editorView.state.doc;
@@ -1739,6 +1741,24 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
     if (!text || ev.defaultPrevented || !activeTab() || activeTab()?.blocked) return;
     ev.preventDefault();
     insertEditorText(text);
+  };
+
+  // Preview is a snapshot of the active buffer. CodeMirror keeps its
+  // selection and undo history, and remains the sole source for saves.
+  const [preview, setPreview] = createSignal('');
+  const canPreview = () => {
+    const t = activeTab();
+    return !!t && !t.blocked && !t.diff && /\.html?$/i.test(t.path);
+  };
+  const togglePreview = () => {
+    const t = activeTab();
+    if (!t || !canPreview()) return;
+    if (preview()) {
+      setPreview('');
+      editorView?.focus();
+    } else {
+      setPreview(htmlPreview(tabContent(t)));
+    }
   };
 
   // toggleWysiwyg flips the active tab's editor mode. .md files that
@@ -2787,6 +2807,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       setTabs(tabs().map((x) => x.id === tabID
         ? { ...x, baseline: disk, state: null, scrollTop: 0 } : x));
       if (tabID === activeID() && editorView) {
+        setPreview('');
         editorView.setState(EditorState.create({
           doc: disk,
           extensions: extensionsForTab({ ...t, baseline: disk }),
@@ -2877,6 +2898,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // every keystroke.
   const dirtyListener = EditorView.updateListener.of((u) => {
     if (!u.docChanged) return;
+    setPreview('');
     const t = activeTab();
     if (!t) return;
     const text = u.state.doc.toString();
@@ -3380,12 +3402,10 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         if (!dialogUp && activeTab()) cmdReplace();
         return;
       }
-      // Ctrl+Shift+P: toggle the active tab between WYSIWYG and
-      // source view. No-op for non-markdown tabs (toggleWysiwyg
-      // bails). Lowercase variant covered by checking either case.
+      // Ctrl+Shift+P toggles Markdown editing or static HTML preview.
       if ((ev.key === 'p' || ev.key === 'P') && ev.shiftKey) {
         ev.preventDefault();
-        toggleWysiwyg();
+        if (canPreview()) togglePreview(); else toggleWysiwyg();
         return;
       }
       // Ctrl+Shift+Enter: send the selection (or the buffer) to the
@@ -3508,6 +3528,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   createEffect(() => {
     const id = activeID();
     const t = tabs().find((x) => x.id === id);
+    if (id !== seededID) setPreview('');
     if (!editorView) return;
     if (!t) {
       if (seededID === null) return;
@@ -3727,17 +3748,20 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
         <Show when={openMenu() === 'view'}>
           <Menu x={menuAnchor().x} y={menuAnchor().y} onDismiss={closeMenu} data-testid="edit-menu-view">
             <MenuItem
-              label="WYSIWYG"
-              trailing={activeTab()?.mode === 'wysiwyg' ? <span style={menuCheckStyle}><Check size={12} /></span> : <kbd style={kbdStyle}>Ctrl+Shift+P</kbd>}
-              disabled={!activeTab() || !isMarkdownPath(activeTab()!.path)}
-              onClick={run(() => { if (activeTab()?.mode !== 'wysiwyg') toggleWysiwyg(); })}
-              data-testid="edit-menu-wysiwyg"
+              label={canPreview() ? 'HTML Preview' : 'WYSIWYG'}
+              trailing={preview() || activeTab()?.mode === 'wysiwyg' ? <span style={menuCheckStyle}><Check size={12} /></span> : <kbd style={kbdStyle}>Ctrl+Shift+P</kbd>}
+              disabled={!canPreview() && !isMarkdownPath(activeTab()?.path ?? '')}
+              onClick={run(() => {
+                if (canPreview()) { if (!preview()) togglePreview(); }
+                else if (activeTab()?.mode !== 'wysiwyg') toggleWysiwyg();
+              })}
+              data-testid={canPreview() ? 'edit-menu-preview' : 'edit-menu-wysiwyg'}
             />
             <MenuItem
               label="Source"
-              trailing={activeTab()?.mode === 'source' ? <span style={menuCheckStyle}><Check size={12} /></span> : undefined}
-              disabled={!activeTab() || !isMarkdownPath(activeTab()!.path)}
-              onClick={run(() => { if (activeTab()?.mode !== 'source') toggleWysiwyg(); })}
+              trailing={!preview() && activeTab()?.mode === 'source' ? <span style={menuCheckStyle}><Check size={12} /></span> : undefined}
+              disabled={!canPreview() && !isMarkdownPath(activeTab()?.path ?? '')}
+              onClick={run(() => { if (preview()) togglePreview(); else if (activeTab()?.mode !== 'source') toggleWysiwyg(); })}
               data-testid="edit-menu-source"
             />
             <MenuSeparator />
@@ -4040,12 +4064,22 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               style={{
                 position: 'absolute',
                 inset: 0,
-                display: activeTab()?.mode === 'wysiwyg' ? 'none' : 'block',
+                display: preview() || activeTab()?.mode === 'wysiwyg' ? 'none' : 'block',
                 // What Ctrl+± / Ctrl+wheel move; see the .cm-scroller
                 // rule in baseExtensions.
                 '--wash-edit-font-size': `${fontSize()}px`,
               }}
             />
+            <Show when={preview()}>
+              <iframe
+                title="Static HTML preview"
+                data-testid="edit-html-preview"
+                sandbox=""
+                referrerpolicy="no-referrer"
+                srcdoc={preview()}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none', background: 'white' }}
+              />
+            </Show>
             <For each={wysiwygTabIDs()}>
               {(id) => (
                 <Show keyed when={tabs().find((t) => t.id === id)?.bufferID}>
@@ -4271,7 +4305,12 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
             otherwise have to go looking in a menu for, and each of them
             the way to change it. */}
         <div style={statusCellsStyle}>
-          <Show when={activeTab() && !activeTab()!.blocked && activeTab()!.mode === 'source'}>
+          <Show when={canPreview()}>
+            <StatusCell testid="edit-status-preview" label={preview() ? 'Source' : 'Preview'}
+              title="Toggle static HTML preview (Ctrl+Shift+P). Inline styles and embedded images only."
+              onClick={togglePreview} />
+          </Show>
+          <Show when={!preview() && activeTab() && !activeTab()!.blocked && activeTab()!.mode === 'source'}>
             <StatusCell
               testid="edit-status-cursor"
               title="Go to line (Ctrl+G)"

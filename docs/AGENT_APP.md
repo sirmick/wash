@@ -199,7 +199,10 @@ One tab for the machine's agent configuration
   `README.md#first-live-psk31` open at the matching heading when available.
 - A link such as `sandbox:/tmp/report.html` names an absolute path on the
   Wash host. Both the Agent window and editor agent tabs check it against
-  the configured filesystem root. Click HTML links to download the file.
+  the configured filesystem root. Click sandbox HTML links to download the file.
+  For project reports, open the HTML file in Edit and choose **View → HTML
+  Preview** (Ctrl+Shift+P). The preview includes unsaved edits. Use inline
+  CSS and embedded data images. Scripts, links and external resources are disabled.
   Markdown images such as `![Chart](sandbox:/tmp/chart.png)` show a
   clickable preview when supported and open in Image Viewer. Other files
   follow the usual editor or Files route. The transcript stores a reference,
