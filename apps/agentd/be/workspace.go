@@ -736,7 +736,7 @@ func memberBrief(m swarm.Member, root, assignment string) string {
 	if m.Checkout != nil {
 		b.WriteString(" Use WASH_WORKTREE_CODE for builds, WASH_RUNTIME_DIR and WASH_FIXTURES for private scratch, and the 16 ports starting at WASH_PORT_BASE.")
 		if m.Checkout.Branch != "" {
-			b.WriteString(" Commit changes before reporting.")
+			b.WriteString(" Commit changes before reporting. Include lasting deliverables so they survive worktree removal. Keep private fixtures and scratch out of Git.")
 		}
 	}
 	b.WriteString("\n")

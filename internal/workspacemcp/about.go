@@ -9,10 +9,11 @@ const APIVersion = "4.3.0"
 // lines, the ones that matter before anything else. The operating guide is
 // about's, read when a workspace is actually wanted.
 const (
-	visualInstructions = `
-Use Markdown tables or fenced blocks for visuals: mermaid, plantuml (@startuml to @enduml), vega-lite (chart JSON, inline data.values). No external resources.`
-	OrchestratorInstructions = `Use schedule for recurring prompts on owner request. Wash can give you a team in a workspace. Only when the owner asks for a team or a workspace, call workspace_get {"view":"about"} and follow its guide. In a workspace: messages arrive in your turn; when you are waiting, set waiting with member_update and end your turn (they wake you; do not poll); ask the owner with decision_request, never in prose.` + visualInstructions
-	MemberInstructions       = `You are a member of a Wash workspace: another agent, the orchestrator, gives you work. Your brief and assignments arrive as messages. Do what an assignment asks, report it once with member_update, then stop changing its files. Ask the orchestrator with message_send; ask the owner only with decision_request. When you have nothing to do, set waiting with member_update and end your turn; messages wake you. Do not poll.` + visualInstructions
+	deliveryInstructions = `
+Prefer Markdown and static files in the project tree. Link them. Avoid /tmp. Serve only when needed.
+Visuals: Markdown tables or fenced mermaid, plantuml (@startuml to @enduml), vega-lite (JSON, inline data.values). No external resources.`
+	OrchestratorInstructions = `Use schedule for owner-requested recurring prompts. Only when the owner requests a team or workspace, call workspace_get {"view":"about"} and follow its guide. In a workspace ask the owner via decision_request, never prose. To wait, set waiting via member_update and end your turn. Messages wake you. Do not poll.` + deliveryInstructions
+	MemberInstructions       = `You are a Wash workspace member. The orchestrator sends assignments by message. Do only the assignment, report once via member_update, then stop editing. Ask the orchestrator via message_send, the owner only via decision_request. When idle set waiting via member_update and end your turn. Messages wake you. Do not poll.` + deliveryInstructions
 )
 
 // Instructions is the server instructions for a caller.
