@@ -150,3 +150,68 @@ func TestProtocolCancellation(t *testing.T) {
 		t.Fatal("client blocked")
 	}
 }
+
+func TestSharedDepthSchemaAndCLIParity(t *testing.T) {
+	calls := 0
+	fake := &clitest.Fake{Call: func(_ context.Context, name string, request any) (any, error) {
+		calls++
+		depth := request.(model.RelatedRequest).Depth
+		if name != "related" || depth < 0 || depth > model.MaxRelatedDepth {
+			t.Fatal(name, request)
+		}
+		return model.RelatedResult{}, nil
+	}}
+	cs := connect(t, true, fake)
+	listed, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, tool := range listed.Tools {
+		if tool.Name != "source_related" {
+			continue
+		}
+		found = true
+		data, err := json.Marshal(tool.InputSchema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var schema struct {
+			Properties map[string]struct {
+				Minimum int `json:"minimum"`
+				Maximum int `json:"maximum"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal(data, &schema); err != nil {
+			t.Fatal(err)
+		}
+		depth, exists := schema.Properties["depth"]
+		if !exists || depth.Minimum != 0 || depth.Maximum != model.MaxRelatedDepth {
+			t.Fatalf("depth schema: %s", data)
+		}
+	}
+	if !found {
+		t.Fatal("related not advertised")
+	}
+	for _, depth := range []int{-1, 0, model.MaxRelatedDepth, model.MaxRelatedDepth + 1} {
+		raw := fmt.Sprintf(`{"id":"node","depth":%d}`, depth)
+		var out, stderr bytes.Buffer
+		code := cli.Run(context.Background(), []string{"related", "--root=/repo", "--request", raw}, strings.NewReader(""), &out, &stderr,
+			func(context.Context, cli.Config) (model.Operations, func() error, error) { return fake, nil, nil })
+		result, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "source_related", Arguments: json.RawMessage(raw)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		invalid := depth < 0 || depth > model.MaxRelatedDepth
+		expected := out.String()
+		if invalid {
+			expected = stderr.String()
+		}
+		if result.IsError != invalid || (code == 2) != invalid || strings.TrimSpace(expected) != result.Content[0].(*mcp.TextContent).Text {
+			t.Fatalf("depth %d: exit %d, stdout=%s stderr=%s MCP=%+v", depth, code, out.String(), stderr.String(), result)
+		}
+	}
+	if calls != 4 {
+		t.Fatalf("invalid depth reached operations: calls=%d", calls)
+	}
+}
