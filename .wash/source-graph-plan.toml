@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 11
+revision = 19
 
 [[node]]
   id = "M1"
@@ -25,10 +25,10 @@ revision = 11
   title = "Independent integrated functional QA and milestone acceptance"
   template = "step"
   parent = "M1"
-  needs = ["ingest"]
+  needs = ["ingest", "scenarios"]
   body = "Functional QA on exact integrated commit: user CLI/MCP journeys, seeds, clean/incremental/GC equality, stale/new/deleted definitions, rollback, history scope and target builds. Record PASS/FAIL/BLOCKED and known limits. Independent review before milestone completion."
   state = "todo"
-  revision = 2
+  revision = 14
 
 [[node]]
   id = "contracts"
@@ -36,8 +36,8 @@ revision = 11
   template = "package"
   parent = "M1"
   body = "Create codeindex/ nested Go module, concrete types/API/schema decisions and dependency pins. Keep one current index, no snapshots/watchers. Contracts must let extraction, store/scan and interfaces develop independently. Reviewed exact commit before dependents begin."
-  state = "active"
-  revision = 9
+  state = "done"
+  revision = 19
 
 [[node]]
   id = "corpus"
@@ -97,3 +97,13 @@ revision = 11
   body = "Git-style freshness, racy-clean checks, exclusions and complete-walk deletion; SQLite/FTS5 active state, deterministic bounded queries, affected-scope invalidation and GC. Failed refresh preserves current index; no retained snapshot subsystem."
   state = "todo"
   revision = 2
+
+[[node]]
+  id = "scenarios"
+  title = "Executable refresh, history and scope acceptance fixtures"
+  template = "package"
+  parent = "M1"
+  needs = ["corpus"]
+  body = "Independent QA prepares reproducible disposable source/Git mutation fixtures and source-level oracle manifests while contracts finish. No product fixes or fabricated index passes. Covers same-size edits, deletes/renames, ambiguity/import changes, failure/publication setup, distinct roots, merges and ref moves."
+  state = "active"
+  revision = 15
