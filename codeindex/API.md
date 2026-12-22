@@ -123,7 +123,15 @@ mix pages. Storage implements stable ordering: search score descending then ID
 ascending; other fact lists ID ascending; history deterministic child-before-parent
 order with object-ID tie breaks among eligible commits; changes by commit order,
 parent ordinal and raw path. Ranking versions belong in manifest versions. Current
-and history search use separate FTS corpora. Empty search Corpus means current.
+and history search use separate FTS corpora. Empty search Corpus means current. Search.Text is simple whitespace-separated
+literal terms: quote/escape each term centrally for FTS5 and combine with AND.
+It is not raw FTS query syntax. For example fmt::runtime, foo.bar and
+hyphenated-name must not be parsed as column/operator expressions. Matching still
+uses the documented FTS tokenizer rather than byte-exact punctuation equality.
+Search includes source text and searchable path/name text while preserving raw
+path identity separately. CLI/MCP/UI must not implement different escaping or
+ranking rules. Every returned inspectable hit ID must work with Inspect in the
+same root/revision; source chunk IDs retain their exact range and file context.
 Empty Related direction means outgoing, depth 0 means 1; implementation rejects
 negative/excessive depth and reports truncation when budgets limit expansion.
 Candidates/unresolved edges are excluded unless IncludeCandidates is true.
