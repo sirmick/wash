@@ -1,0 +1,608 @@
+[
+  {
+    "id": "wash-mcp-reviewer",
+    "project": "wash",
+    "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Merge and reviewer filtering supported; extend launch anchor to include ACP conversion and separate injection. Test is ordinary session only.",
+    "witnesses": [
+      {
+        "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+        "path": "internal/agentpolicy/agentpolicy.go",
+        "line_start": 430,
+        "line_end": 434,
+        "file_sha256": "8fa836ffcb3c97ed2b8c733db8b3e42e3b99ac46b0fb5d732b51dadbcea7f25f",
+        "span_sha256": "ca768ed67d212fe4ba97840f15a9c242048839a869f027b964eb2891f2cc03dd"
+      },
+      {
+        "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+        "path": "apps/agentd/be/adapters.go",
+        "line_start": 401,
+        "line_end": 406,
+        "file_sha256": "a1dc3b6c70eec962691795c1147499eb1200a4f08a1c18dbad1a3da9aa7e4d93",
+        "span_sha256": "6e5a8b805abab6b5d257b39f00843a386f53d6ab113a3c5d95ef665742cdabdd"
+      },
+      {
+        "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+        "path": "apps/agentd/be/adapters.go",
+        "line_start": 432,
+        "line_end": 439,
+        "file_sha256": "a1dc3b6c70eec962691795c1147499eb1200a4f08a1c18dbad1a3da9aa7e4d93",
+        "span_sha256": "a5bc843b37d3b8f18dec4354d79950d8b6cb476b15d18309d4a00102de4f6ddb"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "wash-protocol-authority",
+    "project": "wash",
+    "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Source authority and regeneration supported; original Makefile span ends before drift-check implementation.",
+    "witnesses": [
+      {
+        "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+        "path": "Makefile",
+        "line_start": 215,
+        "line_end": 233,
+        "file_sha256": "71aaf2a8fe4ae8dd0c30c3568e7676f4d97a72debad6757702685c399bd486b2",
+        "span_sha256": "7264058baec2520845338275a81f772a4795c01c6467c7fd21ff95df97dc9891"
+      },
+      {
+        "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+        "path": "web/lib/src/agent-protocol.gen.ts",
+        "line_start": 1,
+        "line_end": 6,
+        "file_sha256": "68f375e2aaeac9bdc1f1bcae99c580832272786e6be2c498366994ce068d6e4e",
+        "span_sha256": "da69be2ea0592c4c0b78b9fd86391ffd90fdf61fde39c95f8a6ead97e3242467"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "redoubt-ipc-pages",
+    "project": "redoubt",
+    "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Call outcome ownership is independent of status; send transfers on receipt. API/source review only, no kernel execution.",
+    "witnesses": [
+      {
+        "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+        "path": "docs/kernel/ipc.md",
+        "line_start": 34,
+        "line_end": 51,
+        "file_sha256": "3ab5f8b663080f15b4623addda89f8e693f0123fa5efee300dab0f9d1f564df9",
+        "span_sha256": "46854d5d4ae87fa193ce1a3973a7c037cff61b553bdfbad0d35a4cdab95bfef4"
+      },
+      {
+        "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+        "path": "libs/rt/src/ipc.rs",
+        "line_start": 206,
+        "line_end": 247,
+        "file_sha256": "19f4dbb98786c6bca33db20c5c59daa9c6eb01692e836cdd46e11c2a573d21a6",
+        "span_sha256": "35210799595004b187245107a84179a8b0180d6e2f43e59e7ec82e481ce1a724"
+      },
+      {
+        "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+        "path": "libs/sys/src/call.rs",
+        "line_start": 324,
+        "line_end": 326,
+        "file_sha256": "689d6ad4e0885ea20ae513b864b024b0a14eec0f1b2d0be2a2f74e36dd465626",
+        "span_sha256": "c07568f8d89026246a07310a3827c2632dc78d9f4c316debd2c205f0690807a7"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "redoubt-built-vs-planned",
+    "project": "redoubt",
+    "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Status lines support the claims. Host-only partial editor testing is a documented claim, not a new observed test result.",
+    "witnesses": [
+      {
+        "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+        "path": "docs/README.md",
+        "line_start": 28,
+        "line_end": 56,
+        "file_sha256": "734d62aad7fbe5c5de703e3b21bb9778df3811729b57c343e6dd1e5cb13d9165",
+        "span_sha256": "54894a53ab36e12696667afb7777393ae04c781201026cc8fb8970f414e9b806"
+      },
+      {
+        "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+        "path": "docs/userland/shell.md",
+        "line_start": 947,
+        "line_end": 961,
+        "file_sha256": "dac5e98b6e634aad4b3268a92fa2115dbb80d5c2443bcb8af935c2688d91aead",
+        "span_sha256": "36604b80a1518cdd35a0132cfa374f5ed4fe10519533c85bb3944a93da4c8ea5"
+      },
+      {
+        "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+        "path": "docs/userland/shell.md",
+        "line_start": 1050,
+        "line_end": 1056,
+        "file_sha256": "dac5e98b6e634aad4b3268a92fa2115dbb80d5c2443bcb8af935c2688d91aead",
+        "span_sha256": "d2185ae76b29762dd9f8acc64f122c138412e407121f9615bd11c349d7faf876"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "flask-request-dispatch",
+    "project": "flask",
+    "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Behavior supported. Finding: frozen test anchor is ordinary request processing; use the adjacent early-return test for the actual claim.",
+    "witnesses": [
+      {
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "path": "src/flask/app.py",
+        "line_start": 1045,
+        "line_end": 1054,
+        "file_sha256": "7aa83b45da812d20cdde46e8a84ec7919c6fa222197965f924496d4594f76150",
+        "span_sha256": "347d6a425f7698035df7013ff2ae7c091c79777a68156c555ac122b251329052"
+      },
+      {
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "path": "tests/test_basic.py",
+        "line_start": 736,
+        "line_end": 760,
+        "file_sha256": "099e8dea31c6b55065003cb5c62132893cb51eec9cbe648cad7ac6b97caecc19",
+        "span_sha256": "701cb97290e94739f3dce6070d15d8a80f480986ea098395d22467c1f6ac5161"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "flask-setup-after-request",
+    "project": "flask",
+    "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Guard and multiworker rationale supported; guard does not detect every possible setup mutation.",
+    "witnesses": [
+      {
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "path": "src/flask/sansio/app.py",
+        "line_start": 411,
+        "line_end": 421,
+        "file_sha256": "cf5df9f2972be7cad9878df7ea321804617d769f47823984abbe0a9b1cbc460b",
+        "span_sha256": "b590409a13286feaccb120b9cd9d97901c921fffc08c4a1fd0d6e6a9398b8803"
+      },
+      {
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "path": "src/flask/sansio/scaffold.py",
+        "line_start": 43,
+        "line_end": 49,
+        "file_sha256": "d6578d2b5f06d227482e4110f8b750d04c8d94c9525c8857f9183f727ee2858b",
+        "span_sha256": "2bd59e51e95876cdff36deab3adfe87e8f3eccef300bf717137f1a8aa88d3bfd"
+      },
+      {
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "path": "tests/test_basic.py",
+        "line_start": 1707,
+        "line_end": 1719,
+        "file_sha256": "099e8dea31c6b55065003cb5c62132893cb51eec9cbe648cad7ac6b97caecc19",
+        "span_sha256": "dd52b79897a9bb6b5ea1fed2f06650b8e7a9f36f5d456ff7fc7ca753811cd72e"
+      },
+      {
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "path": "docs/lifecycle.rst",
+        "line_start": 36,
+        "line_end": 51,
+        "file_sha256": "e2e503d011ce423f3d8702313056245b5e4b83aeaa314a755fbd32e542fcc745",
+        "span_sha256": "d72c39cf1a956c2b194ba9d9c438b22c7a80e63b56048a423ef09692a2a0347b"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "ripgrep-ignore-filters",
+    "project": "ripgrep",
+    "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Independent controls supported. Finding: original GUIDE anchor is table of contents, not filtering contract.",
+    "witnesses": [
+      {
+        "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+        "path": "crates/ignore/src/walk.rs",
+        "line_start": 888,
+        "line_end": 902,
+        "file_sha256": "794d20c56490dffa64bcd56cc0c1ed66131d68cd7ec5e5b70a3c527564697931",
+        "span_sha256": "04db0ad29d98a3ba2854eabe6cfd27d115bc628bd4b2c2f3b7c079b34ce383f7"
+      },
+      {
+        "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+        "path": "GUIDE.md",
+        "line_start": 173,
+        "line_end": 200,
+        "file_sha256": "97b449c077d11ffbbcf33dae3449850fec880004179ccd5e0468c92ac4b5e911",
+        "span_sha256": "b203437f16281a1843513b8f74bcbaef570ba28e6ec831dde69e13c86f11eebb"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "ripgrep-config-precedence",
+    "project": "ripgrep",
+    "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Configuration prepended and no-config bypass supported; do not generalize all option semantics as last value wins.",
+    "witnesses": [
+      {
+        "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+        "path": "crates/core/flags/config.rs",
+        "line_start": 15,
+        "line_end": 31,
+        "file_sha256": "adb0b126590521b981db9d913091f6d564f0b142b2d024861e84538a225cf23e",
+        "span_sha256": "40e2f975204ee2eee1067ca47e54dc9c2bee978d79367f8a673900116ba5a62f"
+      },
+      {
+        "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+        "path": "crates/core/flags/parse.rs",
+        "line_start": 87,
+        "line_end": 108,
+        "file_sha256": "408c123909a31fa9c5fde5cadded4978e3dcf618ada7aeb7b0bb53fafa0aeaa0",
+        "span_sha256": "89d6f3d8495c17e3de6763a8eb0237745816a3b3eb1bb62f8b8fae82ee05790b"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "curl-write-callback",
+    "project": "curl",
+    "commit": "f1c5070d4c53324be542b0ea4cbca7bdb6eb1748",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Short write error and special pause branch supported. Qualification: nonnetwork/file protocol rejects pause; no unconditional promise of successful pause.",
+    "witnesses": [
+      {
+        "commit": "f1c5070d4c53324be542b0ea4cbca7bdb6eb1748",
+        "path": "docs/libcurl/opts/CURLOPT_WRITEFUNCTION.md",
+        "line_start": 35,
+        "line_end": 68,
+        "file_sha256": "34ccfb463aa8abaaa2b1ea8be718d63f94ba8be4f78ba13a2627ecf1de1f79b6",
+        "span_sha256": "de6bd14578f4bc6f1dbe584810c88bdc50b17c6b2e28ffeeebeaa61ce8afd84e"
+      },
+      {
+        "commit": "f1c5070d4c53324be542b0ea4cbca7bdb6eb1748",
+        "path": "lib/cw-out.c",
+        "line_start": 197,
+        "line_end": 219,
+        "file_sha256": "06f73272415678732080ab46f65bc6ecc4e543f407304561d58e30ec0d525399",
+        "span_sha256": "e03e9a97c912d55b07f1dd218a846513c4ec4e4c407d83fc2ec0c51c0e458b14"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "curl-multi-not-blocking",
+    "project": "curl",
+    "commit": "f1c5070d4c53324be542b0ea4cbca7bdb6eb1748",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Documented progress/completion flow supported; public source anchor delegates to internal multi_perform. No transfer timing measured.",
+    "witnesses": [
+      {
+        "commit": "f1c5070d4c53324be542b0ea4cbca7bdb6eb1748",
+        "path": "docs/libcurl/curl_multi_perform.md",
+        "line_start": 35,
+        "line_end": 62,
+        "file_sha256": "e736b57709481b40df01c23de9400412936809eba49b462deee42b020aeadc77",
+        "span_sha256": "99ff04add9b6d6c60225ac2d0dfc7176c0095f1e823eca047d119f21298a9030"
+      },
+      {
+        "commit": "f1c5070d4c53324be542b0ea4cbca7bdb6eb1748",
+        "path": "lib/multi.c",
+        "line_start": 3035,
+        "line_end": 3045,
+        "file_sha256": "495b15af7e6543d2b1e0a12ec2f65d0e94c134daa88202d97483cf2b7969f6b3",
+        "span_sha256": "8492d11e470f45a4bd8f17be192fe7756f761c9f0aa03d73f66820232016368f"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "fmt-runtime-format",
+    "project": "fmt",
+    "commit": "3c181ab82609f552097c3b2eabab3a3fa8067fb7",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Runtime wrapper lives in core.h at this pin; runtime checking explicitly documented and unmatched brace test asserts exception.",
+    "witnesses": [
+      {
+        "commit": "3c181ab82609f552097c3b2eabab3a3fa8067fb7",
+        "path": "include/fmt/core.h",
+        "line_start": 2720,
+        "line_end": 2730,
+        "file_sha256": "105da99552210e6f421a9ce8b89e5c4ac1786c44fa32797441e8c32dba7f34d2",
+        "span_sha256": "31ae74246b4ad538a740941e9afcf89ac8781d15c3e17297e1ffd0ef16eac0e7"
+      },
+      {
+        "commit": "3c181ab82609f552097c3b2eabab3a3fa8067fb7",
+        "path": "test/format-test.cc",
+        "line_start": 621,
+        "line_end": 628,
+        "file_sha256": "754766108308d666e734b6d4034e4bdd5c82edbd284eb1b8ebe43c505384db0e",
+        "span_sha256": "f7bcef452f254fa2c17207d89d4d4b5e19636380b73fe6b37b1126fca0e28479"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "fmt-custom-formatter",
+    "project": "fmt",
+    "commit": "3c181ab82609f552097c3b2eabab3a3fa8067fb7",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Both extension mechanisms supported. Add qualification: same-namespace format_as; overlapping formatter specialization can be ambiguous.",
+    "witnesses": [
+      {
+        "commit": "3c181ab82609f552097c3b2eabab3a3fa8067fb7",
+        "path": "doc/api.md",
+        "line_start": 87,
+        "line_end": 99,
+        "file_sha256": "302a2321c7e8027a0118289bfd6c6527b8a03ec20f7929e178cd10ef4fbf46b8",
+        "span_sha256": "67d91eac392f8ff3364f2ea279771e6be0590868c4d310188ec32bf278efedc0"
+      },
+      {
+        "commit": "3c181ab82609f552097c3b2eabab3a3fa8067fb7",
+        "path": "doc/api.md",
+        "line_start": 119,
+        "line_end": 125,
+        "file_sha256": "302a2321c7e8027a0118289bfd6c6527b8a03ec20f7929e178cd10ef4fbf46b8",
+        "span_sha256": "398e103e3b1e511b58d8aed5a14308d07b1200c955dc7cca934064e452cbc054"
+      },
+      {
+        "commit": "3c181ab82609f552097c3b2eabab3a3fa8067fb7",
+        "path": "include/fmt/format.h",
+        "line_start": 4397,
+        "line_end": 4406,
+        "file_sha256": "20f850a69dfd3ea7b82b8777b37e0d4e658be64ee30b2f52506c13ce21ebf3f7",
+        "span_sha256": "89baa73128f1d1f184865c2239bbfc5dd47a1055707d592e15e94bd6cd0e53ec"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "vite-env-exposure",
+    "project": "vite",
+    "commit": "9bf54fbb0d5b51cafc6032c589d466df2a3f1021",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Default prefix, filtering, process precedence and empty-prefix rejection supported. Original loadEnv span omits filtering/precedence.",
+    "witnesses": [
+      {
+        "commit": "9bf54fbb0d5b51cafc6032c589d466df2a3f1021",
+        "path": "packages/vite/src/node/env.ts",
+        "line_start": 33,
+        "line_end": 37,
+        "file_sha256": "c34fe179f16534f2e50d0efa5466c44a6c910c51786af8708ad4e3302dab77fd",
+        "span_sha256": "742198a554c34b09a35e013fdadfe01cdae97f27f79a3e5f0ab07cc4558cfb25"
+      },
+      {
+        "commit": "9bf54fbb0d5b51cafc6032c589d466df2a3f1021",
+        "path": "packages/vite/src/node/env.ts",
+        "line_start": 80,
+        "line_end": 103,
+        "file_sha256": "c34fe179f16534f2e50d0efa5466c44a6c910c51786af8708ad4e3302dab77fd",
+        "span_sha256": "b7da28ac36ef93695098e251610e8ccf473b373cf797aa58ca9a9df814a39a1c"
+      },
+      {
+        "commit": "9bf54fbb0d5b51cafc6032c589d466df2a3f1021",
+        "path": "packages/vite/src/node/env.ts",
+        "line_start": 109,
+        "line_end": 117,
+        "file_sha256": "c34fe179f16534f2e50d0efa5466c44a6c910c51786af8708ad4e3302dab77fd",
+        "span_sha256": "ede0e429787e7c38cc3bbc0b209ecc1bcecb5d9c2095ad7c20eac67f059da49c"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "vite-plugin-order",
+    "project": "vite",
+    "commit": "9bf54fbb0d5b51cafc6032c589d466df2a3f1021",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Grouping supported; hook-order qualification lies two lines beyond original doc span.",
+    "witnesses": [
+      {
+        "commit": "9bf54fbb0d5b51cafc6032c589d466df2a3f1021",
+        "path": "docs/guide/api-plugin.md",
+        "line_start": 627,
+        "line_end": 639,
+        "file_sha256": "23f28ca24d8fa92700fb1f25ecfb7dfca6657db6a5d9cb221f84438f918666c2",
+        "span_sha256": "c86f8261aeeb6421e462be8d8006c9b15b7308ac4138ac542759114880dcdef3"
+      },
+      {
+        "commit": "9bf54fbb0d5b51cafc6032c589d466df2a3f1021",
+        "path": "packages/vite/src/node/config.ts",
+        "line_start": 2409,
+        "line_end": 2425,
+        "file_sha256": "3d5677a66f19df8367f0e3245d4d2d4c0b56e37157b6f419104342a8c5107029",
+        "span_sha256": "50985099b1dd30ed8ae4d483e1f247ba7264b4abd00d34e0fd3bca1127a22566"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "prometheus-rate-reset",
+    "project": "prometheus",
+    "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Delegation true,true and documented reset/extrapolation supported. Do not claim uniform algorithm: anchored/smoothed selectors branch to extended helpers.",
+    "witnesses": [
+      {
+        "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+        "path": "promql/functions.go",
+        "line_start": 1226,
+        "line_end": 1229,
+        "file_sha256": "80d71a296295e49c021c13925d594716a952462133e40d4326786b6115db849a",
+        "span_sha256": "b807e77c8c5d69018d12b01a21901c745c58a207b3696a88f91a562ed0d6075e"
+      },
+      {
+        "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+        "path": "promql/functions.go",
+        "line_start": 819,
+        "line_end": 839,
+        "file_sha256": "80d71a296295e49c021c13925d594716a952462133e40d4326786b6115db849a",
+        "span_sha256": "d3c1c03820ce59047d5366ce9bcf25138552c098ed0f3eadba7f3d5b1af33327"
+      },
+      {
+        "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+        "path": "docs/querying/functions.md",
+        "line_start": 818,
+        "line_end": 824,
+        "file_sha256": "cba8efd1b06a8fa8c5ef4e2eb1ed5e9a8b7cb0837903baa057ae455e3f314fc2",
+        "span_sha256": "a68298a2e0e23805842e67cd8a588cef2f06f4bd928342dea6970f317cdac296"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "prometheus-wal-fragmentation",
+    "project": "prometheus",
+    "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Docs and log writer support page fragmentation and segment boundary rule. Original repair test anchor is weak evidence for oversized records; no oversized-record test executed.",
+    "witnesses": [
+      {
+        "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+        "path": "tsdb/wlog/wlog.go",
+        "line_start": 40,
+        "line_end": 45,
+        "file_sha256": "5b77833b4778aa6e445f7bbb4e1b540497faefde3e907cd694479271181d7b8a",
+        "span_sha256": "33b2b31d82897f44728819f579340ebeae5df3a484adc96bbccd941e16b7cbd2"
+      },
+      {
+        "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+        "path": "tsdb/wlog/wlog.go",
+        "line_start": 704,
+        "line_end": 736,
+        "file_sha256": "5b77833b4778aa6e445f7bbb4e1b540497faefde3e907cd694479271181d7b8a",
+        "span_sha256": "84e9b56f927d381f2882ce36f8aa291b848a3a99f4f365b6cf6e5bc7a8fa1479"
+      },
+      {
+        "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+        "path": "tsdb/docs/format/wal.md",
+        "line_start": 18,
+        "line_end": 23,
+        "file_sha256": "4b861e6e38ce492880d7efc90908c179b734719d224993255e4b8847888a2392",
+        "span_sha256": "dedb19b7d03e481d1d282f4690527a62716a00a52659c6aaa5f4811425aa156c"
+      }
+    ],
+    "tests_executed": false
+  },
+  {
+    "id": "wash-history-html-preview",
+    "project": "wash",
+    "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Parent-relative addition and integration/test changes verified from Git diff; tests inspected only.",
+    "witnesses": [
+      {
+        "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+        "path": "apps/edit/fe/src/html-preview.ts",
+        "line_start": 1,
+        "line_end": 17,
+        "file_sha256": "47e4dbbb33361d4c5e79088afe8c4181be6b78fd038309b06f88b373bb949103",
+        "span_sha256": "47e4dbbb33361d4c5e79088afe8c4181be6b78fd038309b06f88b373bb949103"
+      },
+      {
+        "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+        "path": "e2e/tests/edit-html-preview.spec.ts",
+        "line_start": 17,
+        "line_end": 47,
+        "file_sha256": "a3ec4599c10121bb02d11308c19928dd5f1631e060064e32ef36c5e1e7eef0cc",
+        "span_sha256": "f238d11d951ebcbfc84c079b61b88b12b7ef7881f05dc5d355e5772bc4a880db"
+      }
+    ],
+    "tests_executed": false,
+    "history": {
+      "before": "68a27dd1a71f00d4f192689ad9b5ef76c9e26004",
+      "after": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+      "expected_commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+      "changed_paths": [
+        "apps/edit/fe/src/html-preview.ts",
+        "apps/edit/fe/src/main.tsx",
+        "docs/AGENT_APP.md",
+        "e2e/tests/edit-html-preview.spec.ts"
+      ],
+      "reachable_from_pin": true,
+      "parents": [
+        "68a27dd1a71f00d4f192689ad9b5ef76c9e26004"
+      ],
+      "name_status": [
+        "A\tapps/edit/fe/src/html-preview.ts",
+        "M\tapps/edit/fe/src/main.tsx",
+        "M\tdocs/AGENT_APP.md",
+        "A\te2e/tests/edit-html-preview.spec.ts"
+      ]
+    }
+  },
+  {
+    "id": "redoubt-history-interrupt",
+    "project": "redoubt",
+    "commit": "fffbbe4918d875d1bc1f8cbffbd508a1c6cc46aa",
+    "status": "PASS",
+    "scope": "manual source/document consistency review, not executable product acceptance",
+    "finding": "Exact historical commit adds queued-input discard and driver/bench tests. Original test anchor is module declaration. Later console reads remain new input; machine mode has a separate rule.",
+    "witnesses": [
+      {
+        "commit": "fffbbe4918d875d1bc1f8cbffbd508a1c6cc46aa",
+        "path": "userland/shell/lib/redoubt/shell/driver.ex",
+        "line_start": 41,
+        "line_end": 47,
+        "file_sha256": "9a1ca68fa7d5a37b86b9b2e2beb5224a3471d58efc99c63574a7721f83f33c5b",
+        "span_sha256": "2a899c091cbfd580fc587a4f34814d5652bb3788eb4ab8dc6cdd92b764cba7ad"
+      },
+      {
+        "commit": "fffbbe4918d875d1bc1f8cbffbd508a1c6cc46aa",
+        "path": "userland/shell/test/redoubt/shell/driver_test.exs",
+        "line_start": 351,
+        "line_end": 390,
+        "file_sha256": "f0e2554894a85317f2ec86de030f13a7ad1d9168908553fba1db3e1a86e98178",
+        "span_sha256": "cf05008e90480ecb3591d0aaf95deb52b88f978b9384b67e81be7fb79910db46"
+      }
+    ],
+    "tests_executed": false,
+    "history": {
+      "before": "f977dd51414f839e1e8cc733d8fa00cfb2abf4b0",
+      "after": "fffbbe4918d875d1bc1f8cbffbd508a1c6cc46aa",
+      "expected_commit": "fffbbe4918d875d1bc1f8cbffbd508a1c6cc46aa",
+      "changed_paths": [
+        "docs/userland/shell.md",
+        "tests/job-interrupt-line.toml",
+        "tests/job-interrupt-native.toml",
+        "tests/job-kill.toml",
+        "tests/nscr-interrupt.toml",
+        "userland/shell/lib/redoubt/shell/driver.ex",
+        "userland/shell/test/redoubt/shell/driver_test.exs"
+      ],
+      "reachable_from_pin": true,
+      "parents": [
+        "f977dd51414f839e1e8cc733d8fa00cfb2abf4b0"
+      ],
+      "name_status": [
+        "M\tdocs/userland/shell.md",
+        "M\ttests/job-interrupt-line.toml",
+        "M\ttests/job-interrupt-native.toml",
+        "M\ttests/job-kill.toml",
+        "M\ttests/nscr-interrupt.toml",
+        "M\tuserland/shell/lib/redoubt/shell/driver.ex",
+        "M\tuserland/shell/test/redoubt/shell/driver_test.exs"
+      ]
+    }
+  }
+]

@@ -1,0 +1,99 @@
+# wash-plan: written by Wash as the plan changes.
+# Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
+
+revision = 11
+
+[[node]]
+  id = "M1"
+  title = "Eight benchmark repositories ingested into separate useful indexes"
+  template = "milestone"
+  body = "Deliver a working standalone indexer and shared CLI/MCP operations; ingest pinned Wash, Redoubt, Flask, ripgrep, curl, fmt, Vite and Prometheus into separate indexes. Independent functional QA must verify coverage, useful retrieval/overview, refresh correctness, deterministic outputs, failure recovery and GC. See design/code-index/DESIGN.md and qa/corpus.lock.json."
+  state = "active"
+  revision = 8
+
+[[node]]
+  id = "M2"
+  title = "Thin Wash Source graph app and native Open integration"
+  template = "milestone"
+  needs = ["M1"]
+  body = "Follow the accepted simple mock. App uses shared operations; directories open Files, files use registered apps, symbols open source. Root/host scope and CLI/MCP equivalent for every meaningful action. No duplicate editor, snapshot browser or watcher. Build after the ingestion milestone is demonstrated."
+  state = "todo"
+  revision = 2
+
+[[node]]
+  id = "acceptance"
+  title = "Independent integrated functional QA and milestone acceptance"
+  template = "step"
+  parent = "M1"
+  needs = ["ingest"]
+  body = "Functional QA on exact integrated commit: user CLI/MCP journeys, seeds, clean/incremental/GC equality, stale/new/deleted definitions, rollback, history scope and target builds. Record PASS/FAIL/BLOCKED and known limits. Independent review before milestone completion."
+  state = "todo"
+  revision = 2
+
+[[node]]
+  id = "contracts"
+  title = "Shared model, operation contracts and standalone module"
+  template = "package"
+  parent = "M1"
+  body = "Create codeindex/ nested Go module, concrete types/API/schema decisions and dependency pins. Keep one current index, no snapshots/watchers. Contracts must let extraction, store/scan and interfaces develop independently. Reviewed exact commit before dependents begin."
+  state = "active"
+  revision = 9
+
+[[node]]
+  id = "corpus"
+  title = "Prepare pinned corpus and independent acceptance evidence"
+  template = "package"
+  parent = "M1"
+  body = "Resident Functional QA prepares isolated eight-repo corpus, validates seed evidence and coverage policy, defines exact acceptance journeys and artifacts. No production fixes or paid inference. Preserve owner checkouts."
+  state = "done"
+  revision = 11
+
+[[node]]
+  id = "extract"
+  title = "Language detection, definitions, calls/imports and repository overview"
+  template = "package"
+  parent = "M1"
+  needs = ["contracts"]
+  body = "gotreesitter/tag-query adapter, explicit capabilities/errors, exact byte spans and deterministic identities; useful target/entry overview. Reuse tested Canopy facts selectively. No confident name-only resolution."
+  state = "todo"
+  revision = 2
+
+[[node]]
+  id = "history"
+  title = "On-demand Git commit/file history"
+  template = "package"
+  parent = "M1"
+  needs = ["contracts"]
+  body = "System Git, captured HEAD, ordered parents, NUL-safe paths and batch objects. Commit/file history only; no old symbol graphs or automatic checkout. Integrate without mixing historical and current FTS ranking."
+  state = "todo"
+  revision = 2
+
+[[node]]
+  id = "ingest"
+  title = "Ingest and inspect all eight separate indexes"
+  template = "step"
+  parent = "M1"
+  needs = ["corpus", "interfaces", "history"]
+  body = "Run isolated pinned corpus ingestion; produce root/index/revision manifest, timings, memory/storage and per-language coverage. Exercise seed queries and entry-point overviews. Fix gaps; scan-success alone is insufficient."
+  state = "todo"
+  revision = 2
+
+[[node]]
+  id = "interfaces"
+  title = "CLI and MCP over the shared operations"
+  template = "package"
+  parent = "M1"
+  needs = ["extract", "store"]
+  body = "Wire scan/status/overview/inspect/search/related/history; typed errors, scope, bounded results and CLI/MCP parity. Open uses host capability or clear unavailable response. Explain deferred."
+  state = "todo"
+  revision = 2
+
+[[node]]
+  id = "store"
+  title = "Incremental scanner, SQLite facts/FTS and atomic current-index publication"
+  template = "package"
+  parent = "M1"
+  needs = ["contracts"]
+  body = "Git-style freshness, racy-clean checks, exclusions and complete-walk deletion; SQLite/FTS5 active state, deterministic bounded queries, affected-scope invalidation and GC. Failed refresh preserves current index; no retained snapshot subsystem."
+  state = "todo"
+  revision = 2

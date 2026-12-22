@@ -1,0 +1,122 @@
+[
+  {
+    "project": "wash",
+    "command": [
+      "git",
+      "-C",
+      "/home/mcloonan/wash/tmp/source-graph-corpus/wash",
+      "fsck",
+      "--connectivity-only",
+      "--no-dangling"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "alternates_file_present": false
+  },
+  {
+    "project": "redoubt",
+    "command": [
+      "git",
+      "-C",
+      "/home/mcloonan/wash/tmp/source-graph-corpus/redoubt",
+      "fsck",
+      "--connectivity-only",
+      "--no-dangling"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "alternates_file_present": false
+  },
+  {
+    "project": "flask",
+    "command": [
+      "git",
+      "-C",
+      "/home/mcloonan/wash/tmp/source-graph-corpus/flask",
+      "fsck",
+      "--connectivity-only",
+      "--no-dangling"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "alternates_file_present": false
+  },
+  {
+    "project": "ripgrep",
+    "command": [
+      "git",
+      "-C",
+      "/home/mcloonan/wash/tmp/source-graph-corpus/ripgrep",
+      "fsck",
+      "--connectivity-only",
+      "--no-dangling"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "alternates_file_present": false
+  },
+  {
+    "project": "curl",
+    "command": [
+      "git",
+      "-C",
+      "/home/mcloonan/wash/tmp/source-graph-corpus/curl",
+      "fsck",
+      "--connectivity-only",
+      "--no-dangling"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "alternates_file_present": false
+  },
+  {
+    "project": "fmt",
+    "command": [
+      "git",
+      "-C",
+      "/home/mcloonan/wash/tmp/source-graph-corpus/fmt",
+      "fsck",
+      "--connectivity-only",
+      "--no-dangling"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "alternates_file_present": false
+  },
+  {
+    "project": "vite",
+    "command": [
+      "git",
+      "-C",
+      "/home/mcloonan/wash/tmp/source-graph-corpus/vite",
+      "fsck",
+      "--connectivity-only",
+      "--no-dangling"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "alternates_file_present": false
+  },
+  {
+    "project": "prometheus",
+    "command": [
+      "git",
+      "-C",
+      "/home/mcloonan/wash/tmp/source-graph-corpus/prometheus",
+      "fsck",
+      "--connectivity-only",
+      "--no-dangling"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "alternates_file_present": false
+  }
+]
