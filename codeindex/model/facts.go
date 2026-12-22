@@ -34,15 +34,30 @@ type Stat struct {
 	ValidationWatermarkNS int64  `json:"validation_watermark_ns"`
 	RacyClean             bool   `json:"racy_clean"`
 }
+
+// FileDisposition is one mutually exclusive inventory outcome; unsupported text is still searchable.
+type FileDisposition string
+
+const (
+	DispositionIndexed     FileDisposition = "indexed"
+	DispositionTextOnly    FileDisposition = "text_only"
+	DispositionUnsupported FileDisposition = "unsupported"
+	DispositionBinary      FileDisposition = "binary"
+	DispositionSkipped     FileDisposition = "skipped"
+	DispositionError       FileDisposition = "error"
+)
+
 type FileRecord struct {
-	ID       ID         `json:"id"`
-	Path     Path       `json:"path"`
-	Kind     FileKind   `json:"kind"`
-	Source   SourceKind `json:"source"`
-	Content  Digest     `json:"content"`
-	Size     int64      `json:"size"`
-	Language string     `json:"language"`
-	Stat     Stat       `json:"stat"`
+	Disposition FileDisposition `json:"disposition"`
+	Reason      string          `json:"reason,omitempty"`
+	ID          ID              `json:"id"`
+	Path        Path            `json:"path"`
+	Kind        FileKind        `json:"kind"`
+	Source      SourceKind      `json:"source"`
+	Content     Digest          `json:"content"`
+	Size        int64           `json:"size"`
+	Language    string          `json:"language"`
+	Stat        Stat            `json:"stat"`
 	// LinkTarget preserves raw bytes and is never followed outside the root.
 	LinkTarget      []byte `json:"link_target,omitempty"`
 	ExclusionReason string `json:"exclusion_reason,omitempty"`
@@ -180,7 +195,15 @@ type FileFacts struct {
 	Chunks       []TextChunk  `json:"chunks"`
 	Diagnostics  []Diagnostic `json:"diagnostics"`
 }
+
+// Coverage counts discovered non-directory entries, including excluded paths and symlinks.
+// The six disposition counts sum to Files. Errors prevent publication.
 type Coverage struct {
+	Indexed      int64        `json:"indexed"`
+	Unsupported  int64        `json:"unsupported"`
+	Binary       int64        `json:"binary"`
+	Skipped      int64        `json:"skipped"`
+	Errors       int64        `json:"errors"`
 	Language     string       `json:"language"`
 	Files        int64        `json:"files"`
 	Bytes        int64        `json:"bytes"`
@@ -190,6 +213,8 @@ type Coverage struct {
 	Capabilities Capabilities `json:"capabilities"`
 }
 type ManifestFile struct {
+	Disposition FileDisposition `json:"disposition"`
+	Reason      string          `json:"reason,omitempty"`
 	// Mode is the portable file type/permission mode, not device or inode metadata.
 	Mode            uint32     `json:"mode"`
 	Path            Path       `json:"path"`
@@ -200,8 +225,8 @@ type ManifestFile struct {
 	ExclusionReason string     `json:"exclusion_reason,omitempty"`
 }
 type RefTarget struct {
-	Name     string `json:"name"`
-	ObjectID string `json:"object_id"`
+	Name     RefName `json:"name"`
+	ObjectID string  `json:"object_id"`
 }
 type Manifest struct {
 	Files         []ManifestFile `json:"files"`

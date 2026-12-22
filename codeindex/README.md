@@ -126,3 +126,17 @@ wire-shape/round-trip tests for ordinary Unicode, newline filenames, invalid byt
 base64-looking literal text, malformed tagged values and readable retrieval
 results. This intentionally changes the initial unreleased wire format and the
 manifest serialization/digest; no persisted-index migration is implemented here.
+
+History/inventory correction: `HistoryProvider.Collect` returns a typed batch and
+`Store.PublishHistory` owns atomic history/FTS/revision changes. RefName preserves
+arbitrary Git ref bytes. Inspect accepts an exact historical blob/path selector,
+byte offset and bounded context; the internal provider offers ReadBlob. Inventory
+dispositions and coverage denominators are explicit. Root normalization and
+exclusion matching are specified in API.md. No engine behavior is implemented.
+After these changes, standalone `GOWORK=off CGO_ENABLED=0 go test -count=1 -v ./...`
+PASS (12 top-level tests) and `GOWORK=off go vet ./...` PASS, using the same scratch
+build cache. Added tests cover ref round-trip/distinguishability in manifests,
+invalid ref rejection, deleted-path Inspect selection and bounds, and history batch
+parent-order/completeness round-trip. Those tests do not exercise a Git provider,
+SQLite publication, merge/replacement, history ranking, actual context expansion
+or corpus coverage; the corresponding engine owners must supply runtime tests.

@@ -27,7 +27,8 @@ type APIError struct {
 
 func (e *APIError) Error() string { return string(e.Code) + ": " + e.Message }
 
-// Query binds every answer to one root and one read transaction. Empty Revision selects current.
+// Query binds every answer to one checkout and one read transaction.
+// Root is a cleaned absolute checkout path, never Root.ID. Empty Revision selects current.
 type Query struct {
 	Root     string   `json:"root"`
 	Revision Revision `json:"revision,omitempty"`
@@ -78,8 +79,10 @@ type OverviewResult struct {
 }
 type InspectRequest struct {
 	Query
-	ID       ID  `json:"id"`
-	MaxBytes int `json:"max_bytes,omitempty"`
+	ID           ID                `json:"id,omitempty"`
+	Historical   *HistoricalSource `json:"historical,omitempty"`
+	MaxBytes     int               `json:"max_bytes,omitempty"`
+	ContextLines int               `json:"context_lines,omitempty"`
 }
 type InspectResult struct {
 	Meta
@@ -143,9 +146,9 @@ type RelatedResult struct {
 type HistoryRequest struct {
 	Query
 	PageRequest
-	Ref    string `json:"ref,omitempty"`
-	Path   Path   `json:"path,omitempty"`
-	Enrich bool   `json:"enrich"`
+	Ref    RefName `json:"ref,omitempty"`
+	Path   Path    `json:"path,omitempty"`
+	Enrich bool    `json:"enrich"`
 }
 
 // Git identity/message fields remain bytes to avoid lossy UTF-8 conversion. Parent order is intrinsic.
@@ -290,6 +293,7 @@ type ResolutionResult struct {
 type Store interface {
 	Begin(context.Context, Root, Revision) (Publication, error)
 	Snapshot(context.Context, Query) (Snapshot, error)
+	PublishHistory(context.Context, Root, Revision, HistoryBatch) (Revision, error)
 }
 type Snapshot interface {
 	ReadOperations
@@ -317,7 +321,9 @@ type ScanInventory struct {
 	Diagnostics []Diagnostic `json:"diagnostics"`
 }
 
-// HistoryProvider uses system Git with captured refs, no network fetch and no worktree mutation.
+// HistoryProvider collects exact Git data; it never writes the index or serves cached query pages.
+// Collect captures ref targets before walking; ReadBlob returns bounded exact bytes without a live-file fallback.
 type HistoryProvider interface {
-	History(context.Context, HistoryRequest) (HistoryResult, error)
+	Collect(context.Context, HistoryCollectRequest) (HistoryBatch, error)
+	ReadBlob(context.Context, BlobRequest) (BlobResult, error)
 }

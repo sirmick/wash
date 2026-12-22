@@ -22,7 +22,10 @@ func CanonicalManifest(m Manifest) ([]byte, error) {
 		}
 	}
 	for i, r := range m.Refs {
-		if r.Name == "" || r.ObjectID == "" {
+		if err := r.Name.Validate(); err != nil {
+			return nil, err
+		}
+		if r.ObjectID == "" {
 			return nil, fmt.Errorf("empty ref")
 		}
 		if i > 0 && m.Refs[i-1].Name == r.Name {

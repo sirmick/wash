@@ -50,7 +50,11 @@ JSON. `ManifestDigest` hashes that output. It includes portable mode, content, s
 language, versions, configuration and captured refs/history policy. For symlinks,
 Content hashes raw link-target bytes; directories have empty Content. Configuration
 must hash a versioned canonical configuration including overrides/exclusions.
-The engine owns that configuration schema. Stat/cache and local root binding are
+The engine owns that configuration schema. RefTarget.Name and HistoryRequest.Ref
+use RefName, preserving exact bytes with the same readable/tagged JSON encoding.
+RefName accepts HEAD or fully qualified refs/... names under Git ref-name rules,
+not revision expressions, abbreviated branches or object IDs. Ref ordering compares
+raw bytes. Invalid-UTF8 refs therefore remain distinguishable in manifest digests. Stat/cache and local root binding are
 excluded. This helper canonicalizes manifests, not arbitrary fact arrays.
 Canonical fact exports sort by ID; edge evidence and lookup matches are sorted
 sets. Preserve ordered Git parents and parent-relative changes.
@@ -84,10 +88,13 @@ sets. Preserve ordered Git parents and parent-relative changes.
   replaces current graph/FTS/revision. Only a complete scan may call Commit.
   Any error or cancellation preserves the published state; callers Abort on error.
   GC may remove unreachable data but cannot change current facts or ranking.
-- History owns `HistoryProvider`, using system Git and captured exact refs without
-  network fetch. Commit identities/messages preserve raw bytes; parents retain
-  order. Changes identify parent ordinal; -1 compares a root commit to empty tree.
-  Missing/shallow history stays explicit. History request Ref defaults to HEAD.
+- History owns `HistoryProvider.Collect` and `ReadBlob`, using system Git and
+  captured exact refs without network fetch. It returns data, never writes SQLite
+  or serves cached query pages. Commit identities/messages preserve raw bytes;
+  parents retain order. Changes identify parent ordinal; -1 compares a root commit
+  to empty tree. Missing/shallow history stays explicit. Empty requested refs
+  select HEAD. Storage owns cached `History` queries and history persistence/FTS.
+  The authorized core orchestrates Collect then Store.PublishHistory.
 - CLI/MCP and Wash own adapters over Operations. HostOpener is injected; no SDK
   dependency enters core. Missing host returns host_unavailable. A missing live
   file yields missing_target; changed bytes yield opened_stale. A historical
@@ -95,8 +102,13 @@ sets. Preserve ordered Git parents and parent-relative changes.
 
 ## Query and error semantics
 
-All queries select an explicit local root; remote URLs/shared .git directories do
-not identify a checkout. Empty Query.Revision chooses current. A supplied obsolete
+All request Root strings (including Query, Scan, Status, collection and blob reads)
+are absolute local checkout paths, never Root.ID or remote URLs. CLI may default
+an omitted root to cwd; all adapters normalize a supplied relative path with
+filepath.Abs then filepath.Clean on the index host before calling core. The core
+requires the resulting explicit absolute path. Do not resolve symlinks or collapse
+worktrees by remote URL/shared .git; Root.ID is the store's opaque local binding.
+Host identity is separate and never part of portable fact identity. Empty Query.Revision chooses current. A supplied obsolete
 revision yields stale_revision with CurrentRevision; old revisions are not pinned.
 A Snapshot holds one read transaction until Close. Calls on that snapshot may not
 switch root or revision. In-flight readers complete against that transaction even
@@ -116,12 +128,16 @@ Empty Related direction means outgoing, depth 0 means 1; implementation rejects
 negative/excessive depth and reports truncation when budgets limit expansion.
 Candidates/unresolved edges are excluded unless IncludeCandidates is true.
 Inspect MaxBytes 0 means 16384; negative values are invalid and maximum is 1 MiB.
+ContextLines defaults to 0, maximum 1000. For current symbols, Location.Range stays
+exact; ExcerptRange may include requested surrounding lines. Byte limits bound the
+entire excerpt, trim context before selected bytes, and set Truncated when selected
+bytes or requested context were omitted. No adapter independently expands context.
 Overview evidence must identify deterministic source facts, not generated claims.
 
 ReadOperations has no implicit enrichment. History Enrich=false reads cached
 coverage. Enrich=true is explicit mutation, must be rejected by read-only/reviewer
 adapters and Snapshot implementations; an authorized Operations implementation
-may dispatch it to HistoryProvider. Any history publication that changes query
+may collect data through HistoryProvider and publish through Store. Any history publication that changes query
 answers also advances the current revision so pagination stays coherent.
 Scan blocks to completion and uses context cancellation; job IDs/progress are
 operational metadata. Busy means another writer owns the index. Adapters may join
@@ -134,3 +150,111 @@ must classify I/O and internal failures without leaking absolute private paths
 into portable exports. Errors return no partial successful result. No error may
 publish a partial refresh. Enum/limit/ID/path validation belongs at adapter and
 engine boundaries; types alone do not enforce it.
+
+
+## Inventory, exclusions and coverage
+
+Every discovered non-directory path has exactly one disposition in FileRecord and
+ManifestFile: indexed (parse attempted, including recovered parse errors), text_only
+(text indexed but parsing deliberately disabled), unsupported (text indexed, no
+supported parser), binary (metadata only), skipped (configured exclusion, symlink
+identity or other explicit metadata-only policy), or error (read/traversal/resource
+failure). Reason explains non-indexed outcomes; ExclusionReason is retained for
+exclusion-specific detail and must agree with Reason for configured exclusions.
+Directories can have metadata records but do not contribute to coverage Files.
+Never silently drop unsupported .ex/.exs/.erl or any other detected source language.
+
+Per-language Coverage.Files counts all discovered non-directory entries, including
+excluded/binary paths and symlinks, with Language="" for undetected language. Each
+path contributes once. Indexed + TextOnly + Unsupported + Binary + Skipped + Errors
+must equal Files. Bytes sums known FileRecord.Size for regular files in those
+categories (Size=-1 means unknown and contributes zero); symlinks contribute no
+bytes. Parsed equals Indexed; ParseErrors is a subset of Parsed. Successful
+publication requires Errors=0. Failed scans may report error accounting/diagnostics
+but retain the previous current coverage/index. Partial walks cannot claim an
+exhaustive denominator. TextOnly is the mutually exclusive deliberate-policy count;
+all searchable text files total Indexed + TextOnly + Unsupported.
+
+Capabilities aggregate per-language possibilities across searchable files: supported
+only when every such file reports supported; unsupported only when all report
+unsupported; partial for mixed/partial/unknown support, with a reason. No searchable
+files means unsupported with an explicit reason, not vacuous support. Numeric
+Parsed/ParseErrors describe observed execution separately from capability support.
+
+Exclusions are explicit configurable root-relative slash glob patterns, applied to
+whole relative paths. `*`, `?`, and bracket classes stay within one component; `**`
+may span complete components; a trailing slash targets a directory and descendants.
+Absolute patterns and `..` components are invalid. No basename pruning is implicit:
+`node_modules/` targets only that root directory, while `**/node_modules/**` is an
+explicit broader exclusion. Tracked fixture trees remain eligible unless selected
+configuration excludes them. The index's own storage is always excluded explicitly
+and recorded in effective configuration. Excluded subtrees still require per-file
+inventory accounting; do not skip enumeration and invent an exact file denominator.
+
+## Atomic history ingestion
+
+HistoryCollectRequest is an ingestion request, not a HistoryRequest page. Collect
+captures each requested ref's exact object ID before walking and returns a
+HistoryBatch with commits, complete ordered parents, all parent-relative changes
+for included commits, and coverage. Commit.Message supplies historical FTS text;
+there is no adapter-maintained parallel document corpus. TraversalComplete means
+the requested walk completed, not that every ancestor is available. Coverage.Complete
+requires no missing/shallow boundary; known shallow/missing history may produce a
+successful batch with Complete=false and explicit MissingObjects. Cancellation,
+I/O or resource-limited traversal returns an error and never a publishable batch.
+Pagination and query truncation do not establish ingestion completeness.
+
+Store.PublishHistory(ctx, root, expectedRevision, batch) is the sole publication
+boundary. Root must already have a current source index; expectedRevision must
+match its current revision. Validate TraversalComplete, ref uniqueness, complete
+per-commit records and parent ordinals before modifying state. One writer/one
+transaction atomically updates retained history, captured refs/coverage, historical
+FTS and the common index revision. Source facts/current FTS remain intact. A stale
+revision, malformed/incomplete batch or any failure changes nothing. Identical
+logical data keeps the existing revision; changed history changes it. No historical
+query can observe partially published commits, changes or ranking corpus.
+
+Mode is required: merge only accepts exactly the existing selected ref names and
+object targets (or an empty prior history scope). It unions commits by object ID
+and changes by (commit, parent ordinal, raw path), rejecting conflicting immutable
+records. It never treats omitted rows as deletions; existing completeness may not
+be downgraded for identical scope. Replace supplies the whole retained reachable
+set for its captured refs, including available records behind explicit shallow
+boundaries; it atomically replaces scope, records, coverage and historical FTS.
+Ref moves/rewrites or changed selected roots require replace, so unreachable cached
+rows cannot remain query-visible or influence ranking. Previously cached immutable
+objects may remain physically until GC, but do not enter the retained corpus.
+The collector may reuse cached objects internally; the batch still describes the
+complete replacement set. These are correctness-first batch interfaces; bounded
+staging may be added without changing these semantics. Source Publication.Commit
+must preserve the published history scope/coverage and cannot mutate it through
+Manifest.Refs/HistoryPolicy; a mismatching source manifest is rejected.
+
+## Exact historical source through Inspect
+
+InspectRequest selects exactly one current ID or HistoricalSource{Blob, Path,
+StartByte}. Blob is a full lowercase 40/64-hex Git object ID, never a ref or revspec.
+The store verifies that the blob/path pair is retained as BeforeBlob or AfterBlob
+in a visible history Change in the query's read transaction; otherwise not_found.
+Thus a deleted path is inspectable with its deletion Change.BeforeBlob and Path,
+even though no current file/definition exists. This selects bytes, not an old
+symbol graph. CLI/MCP use the same selector without resetting a checkout.
+
+Core invokes HistoryProvider.ReadBlob with the exact object, offset and limits.
+The provider verifies object type is blob, returns exact bytes plus full-content
+hash/size and derived ExcerptRange coordinates, and never reads a live path instead.
+Offset beyond EOF is invalid_argument; EOF itself yields an empty excerpt. Missing
+Git objects return not_found and cannot silently substitute current bytes. MaxBytes
+and ContextLines share Inspect limits. With no context, historical output starts at
+StartByte and reads at most MaxBytes/default bytes. With context, the selected
+anchor is the line containing StartByte and its requested surrounding lines; clamp
+to EOF, trim context before the anchor, then trim the anchor if necessary. Return
+Truncated whenever the requested window exceeds the returned window. Provider
+implementations may stream to calculate positions/hash while bounding returned
+bytes and memory; MaxBytes does not promise constant Git I/O.
+
+InspectResult.Location carries Path, exact GitObject and full-content hash;
+Excerpt/ExcerptRange describe the returned window. Historical inspection does not
+emit a current File/Definition/Reference or claim that a live location is accurate.
+It neither enriches history nor advances revision. ReadBlob itself is an internal
+capability; core performs the retained-history authorization before calling it.
