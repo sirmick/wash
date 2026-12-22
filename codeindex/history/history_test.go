@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -259,5 +260,82 @@ func TestResourceAndInFlightCancel(t *testing.T) {
 	code(t, e, model.Canceled)
 	if b.TraversalComplete {
 		t.Fatal("partial canceled batch")
+	}
+}
+
+func TestSubprocessOutputBudget(t *testing.T) {
+	d := repo(t)
+	// The real diff subprocess emits many small records, whose aggregate exceeds
+	// the injected limit. A promoted Buffer.ReadFrom would bypass the guard.
+	for i := 0; i < 100; i++ {
+		write(t, d, fmt.Sprintf("file-%03d", i), "x")
+	}
+	commit(t, d)
+	// First collect a small child record; overflow in its parent must discard it.
+	write(t, d, "file-000", "changed")
+	commit(t, d)
+	r := model.HistoryCollectRequest{Root: d, Mode: model.HistoryReplace}
+	for _, limits := range []struct {
+		name           string
+		command, total int
+	}{
+		{"command", 1024, 1 << 20}, {"aggregate", 1 << 20, 1024},
+	} {
+		t.Run(limits.name, func(t *testing.T) {
+			b, e := New().collect(context.Background(), r, limits.command, limits.total)
+			code(t, e, model.ResourceExhausted)
+			if !reflect.DeepEqual(b, model.HistoryBatch{}) {
+				t.Fatalf("publishable partial batch: %+v", b)
+			}
+		})
+	}
+	// A cap equal to the exact command output succeeds; one byte less fails.
+	raw, e := run(context.Background(), d, "diff-tree", "--root", "--raw", "-z", "-r", "--no-commit-id", "HEAD")
+	if e != nil {
+		t.Fatal(e)
+	}
+	got, e := runLimited(context.Background(), d, len(raw), "diff-tree", "--root", "--raw", "-z", "-r", "--no-commit-id", "HEAD")
+	if e != nil || !bytes.Equal(got, raw) {
+		t.Fatalf("exact-cap framing: %v", e)
+	}
+	_, e = runLimited(context.Background(), d, len(raw)-1, "diff-tree", "--root", "--raw", "-z", "-r", "--no-commit-id", "HEAD")
+	code(t, e, model.ResourceExhausted)
+}
+
+func TestOutputOverflowOverridesChildFailure(t *testing.T) {
+	bin := t.TempDir()
+	// Always exits unsuccessfully, including when stdout copying closes the pipe.
+	// This catches Cmd.Wait's preference for ExitError over the writer's error.
+	script := "#!/bin/sh\ntrap 'exit 7' PIPE\ni=0\nwhile [ $i -lt 10000 ]; do printf '0123456789abcdef0123456789abcdef\\n' || exit 7; i=$((i+1)); done\nexit 7\n"
+	if e := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0700); e != nil {
+		t.Fatal(e)
+	}
+	t.Setenv("PATH", bin)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	b, e := New().collect(ctx, model.HistoryCollectRequest{Root: bin, Mode: model.HistoryReplace}, 128, 1<<20)
+	code(t, e, model.ResourceExhausted)
+	if !reflect.DeepEqual(b, model.HistoryBatch{}) {
+		t.Fatal("nonzero failed batch")
+	}
+}
+
+func TestSHA256Repository(t *testing.T) {
+	d := t.TempDir()
+	git(t, d, "init", "-q", "--object-format=sha256")
+	source := "package sample\nfunc main() {}\n"
+	write(t, d, "main.go", source)
+	id := commit(t, d)
+	b := collect(t, model.HistoryCollectRequest{Root: d, Mode: model.HistoryReplace})
+	if len(id) != 64 || !b.Coverage.Complete || len(b.Commits) != 1 || b.Commits[0].ObjectID != id || len(b.Changes) != 1 || len(b.Changes[0].AfterBlob) != 64 {
+		t.Fatalf("SHA256 collection: %+v", b)
+	}
+	blob := b.Changes[0].AfterBlob
+	if blob != git(t, d, "rev-parse", "HEAD:main.go") {
+		t.Fatal("blob differs from Git")
+	}
+	got, e := New().ReadBlob(context.Background(), model.BlobRequest{Root: d, ObjectID: blob})
+	if e != nil || string(got.Bytes) != source || got.Content != model.HashContent([]byte(source)) {
+		t.Fatalf("SHA256 blob: %+v %v", got, e)
 	}
 }

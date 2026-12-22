@@ -10,7 +10,13 @@ import (
 	"strings"
 )
 
-func (p *Provider) Collect(ctx context.Context, r model.HistoryCollectRequest) (result model.HistoryBatch, err error) {
+func (p *Provider) Collect(ctx context.Context, r model.HistoryCollectRequest) (model.HistoryBatch, error) {
+	return p.collect(ctx, r, 64<<20, 256<<20)
+}
+
+// Explicit internal limits allow exercising subprocess and aggregate boundaries
+// with small real-Git fixtures, without mutable package-global test settings.
+func (p *Provider) collect(ctx context.Context, r model.HistoryCollectRequest, commandLimit, batchLimit int) (result model.HistoryBatch, err error) {
 	defer func() {
 		if err != nil {
 			result = model.HistoryBatch{}
@@ -64,7 +70,7 @@ func (p *Provider) Collect(ctx context.Context, r model.HistoryCollectRequest) (
 			return
 		}
 		var out []byte
-		out, err = run(ctx, r.Root, "rev-parse", "--verify", "--end-of-options", string(ref)+"^{commit}")
+		out, err = runLimited(ctx, r.Root, commandLimit, "rev-parse", "--verify", "--end-of-options", string(ref)+"^{commit}")
 		if err != nil {
 			return
 		}
@@ -95,7 +101,7 @@ func (p *Provider) Collect(ctx context.Context, r model.HistoryCollectRequest) (
 		}
 	}
 	var shallow []byte
-	shallow, err = run(ctx, r.Root, "rev-parse", "--is-shallow-repository")
+	shallow, err = runLimited(ctx, r.Root, commandLimit, "rev-parse", "--is-shallow-repository")
 	if err != nil {
 		return
 	}
@@ -153,7 +159,7 @@ func (p *Provider) Collect(ctx context.Context, r model.HistoryCollectRequest) (
 		}
 		var typ string
 		var data []byte
-		typ, data, err = b.small(id)
+		typ, data, err = b.smallLimited(id, min(16<<20, batchLimit-used))
 		if missing(err) {
 			miss[id] = true
 			err = nil
@@ -200,15 +206,11 @@ func (p *Provider) Collect(ctx context.Context, r model.HistoryCollectRequest) (
 				args = append(args, commit.Parents[n], id)
 			}
 			args = append(args, "--")
-			raw, err = run(ctx, r.Root, args...)
+			raw, err = runLimited(ctx, r.Root, min(commandLimit, batchLimit-used), args...)
 			if err != nil {
 				return
 			}
 			used += len(raw)
-			if used > 256<<20 {
-				err = failure(model.ResourceExhausted, "history batch exceeds resource limit")
-				return
-			}
 			var rows []model.Change
 			rows, err = parseChanges(id, n, raw)
 			if err != nil {

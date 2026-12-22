@@ -91,5 +91,35 @@ fixtures and checks exact parent, path set and every resulting blob against Git:
 
 No writes to corpus/source checkouts. No store publication integration or native
 ARM64/RISC-V execution is claimed. Default tests skip pinned checks unless
-HISTORY_CORPUS_ROOT is supplied. Disk-full injection, SHA-256-format repositories,
-and multi-gigabyte blob resource measurements are not covered by these tests.
+HISTORY_CORPUS_ROOT is supplied. Disk-full injection and multi-gigabyte blob resource measurements are not
+covered by these tests.
+
+## Output-cap review correction
+
+The original embedded bytes.Buffer exposed ReadFrom, allowing os/exec's io.Copy
+to bypass the Write guard. The buffer is now a named field. Write checks remaining
+capacity before buffering, and records its resource error so a child's failed
+exit/SIGPIPE cannot replace it with io_failure. Cancellation retains precedence.
+Commit-object headers and diff stdout are also checked against the remaining
+aggregate input budget before buffering, instead of checking aggregate size only
+after the complete subprocess output has been allocated.
+
+Additional lasting tests use small internal limits (no global mutable settings):
+real-Git command and aggregate overflows after collecting a small child commit
+return resource_exhausted and an entirely zero batch; exact-cap output preserves
+framing; one-byte overflow fails; a subprocess with excess output and nonzero exit
+preserves resource classification. TestSHA256Repository verifies full 64-hex
+commit/blob identities, root collection, exact source and content digest.
+
+The complete race-enabled command above passes all 9 top-level tests, including
+both pinned windows. The independent review's unchanged 18,000-entry / 4,000-byte
+name fixture was also rerun using its probe program:
+
+```
+GOCACHE="$WASH_RUNTIME_DIR/go-cache" go run \
+ /home/mcloonan/wash/.wash/local/runtime/fa88e3fc9e6b86bb17880f5cef1a621b/history-review/probe.go \
+ /home/mcloonan/wash/.wash/local/runtime/fa88e3fc9e6b86bb17880f5cef1a621b/history-review/large-diff
+```
+
+Result: `err=resource_exhausted: Git output exceeds collection resource limit
+complete=false commits=0 changes=0 pathBytes=0`.

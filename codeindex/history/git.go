@@ -60,26 +60,41 @@ func command(ctx context.Context, root string, args ...string) *exec.Cmd {
 	return c
 }
 
+// Keep the buffer named: embedding it would promote ReadFrom and allow io.Copy
+// in os/exec to bypass Write and its allocation guard.
 type capped struct {
-	bytes.Buffer
-	max int
+	buffer bytes.Buffer
+	max    int
+	err    error
 }
 
 func (b *capped) Write(p []byte) (int, error) {
-	if len(p) > b.max-b.Len() {
-		return 0, failure(model.ResourceExhausted, "Git output exceeds collection resource limit")
+	if b.err != nil {
+		return 0, b.err
 	}
-	return b.Buffer.Write(p)
+	if len(p) > b.max-b.buffer.Len() {
+		b.err = failure(model.ResourceExhausted, "Git output exceeds collection resource limit")
+		return 0, b.err
+	}
+	return b.buffer.Write(p)
 }
 func run(ctx context.Context, root string, args ...string) ([]byte, error) {
-	b := &capped{max: 64 << 20}
+	return runLimited(ctx, root, 64<<20, args...)
+}
+func runLimited(ctx context.Context, root string, limit int, args ...string) ([]byte, error) {
+	b := &capped{max: limit}
 	c := command(ctx, root, args...)
 	c.Stdout = b
 	err := c.Run()
+	// Wait may prefer a child exit/SIGPIPE over the stdout copy error. Preserve
+	// the resource classification; mapped still gives cancellation precedence.
+	if b.err != nil {
+		return nil, mapped(ctx, b.err)
+	}
 	if err != nil {
 		return nil, mapped(ctx, err)
 	}
-	return b.Bytes(), nil
+	return b.buffer.Bytes(), nil
 }
 
 // A batch process stays open for the complete collection; framing uses exact sizes.
@@ -140,11 +155,14 @@ func (b *batch) object(id string, consume func(string, int64, io.Reader) error) 
 	return nil
 }
 func (b *batch) small(id string) (string, []byte, error) {
+	return b.smallLimited(id, 16<<20)
+}
+func (b *batch) smallLimited(id string, limit int) (string, []byte, error) {
 	var typ string
 	var data []byte
 	e := b.object(id, func(t string, n int64, r io.Reader) error {
 		typ = t
-		if n > 16<<20 {
+		if n > int64(limit) {
 			return failure(model.ResourceExhausted, "commit exceeds resource limit")
 		}
 		var e error
