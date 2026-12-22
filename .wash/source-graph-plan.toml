@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 78
+revision = 79
 
 [[node]]
   id = "M1"
@@ -126,5 +126,5 @@ revision = 78
   parent = "M1"
   needs = ["contracts"]
   body = "Implement thin testable transports over model.Operations using fake operations first. Same root scope, defaults, validation, readable wire and errors; stdio MCP, bounded output/cancellation and read-only mode. No engine/storage duplication or invented success. Real engine wiring remains interfaces node."
-  state = "reported"
-  revision = 76
+  state = "done"
+  revision = 79
