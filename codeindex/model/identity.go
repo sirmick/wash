@@ -3,17 +3,15 @@ package model
 
 import (
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
 )
 
 // Path is a slash-separated root-relative sequence of filename bytes, not necessarily UTF-8.
-// JSON uses base64 to preserve invalid UTF-8, newlines and literal percent signs.
+// JSON is a readable string, or an explicit base64 object for invalid UTF-8.
 type Path string
 
 func (p Path) Validate() error {
@@ -31,14 +29,10 @@ func (p Path) MarshalJSON() ([]byte, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(base64.StdEncoding.EncodeToString([]byte(p)))
+	return marshalText([]byte(p))
 }
 func (p *Path) UnmarshalJSON(b []byte) error {
-	var s string
-	if err := json.Unmarshal(b, &s); err != nil {
-		return err
-	}
-	raw, err := base64.StdEncoding.Strict().DecodeString(s)
+	raw, err := unmarshalText(b)
 	if err != nil {
 		return err
 	}

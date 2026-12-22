@@ -9,8 +9,13 @@ symbol lineage are deferred.
 ## Identity and canonical data
 
 `Path` contains raw root-relative Unix filename bytes, including invalid UTF-8.
-JSON is a base64 string (not a display path); decode before rendering or accessing
-files. It rejects absolute paths, NUL, empty segments, `.` and `..`. Backslash is
+JSON is a readable string for valid UTF-8, such as `"src/main.go"`. Invalid
+UTF-8 uses an explicit object, for example `{"base64":"/w=="}` for byte 0xff.
+Strings are always literal: `"YWJj"` means the four filename bytes YWJj, not abc.
+Newlines use ordinary JSON escaping (`"a\nb"`) and round-trip unchanged.
+Tagged objects contain exactly one `base64` string with standard padded encoding.
+Malformed tags/base64 and null are rejected. It rejects absolute paths, NUL,
+empty segments, `.` and `..`. Backslash is
 a literal filename byte. Validate programmatically constructed paths at ingress.
 Root itself is represented by `Root`, never an empty Path. Optional Path fields
 omit their zero value. No case folding, Unicode normalization or symlink following.
@@ -32,7 +37,12 @@ Ranges are half-open; byte offset, line and byte-column are all zero based.
 CR counts as a byte; LF advances line. UTF-8 characters occupy their byte length.
 `RangeFor` derives positions from source; `Range.Validate` checks bounds but cannot
 verify line/column correspondence without source. UI adapters convert to their
-own coordinate convention. Exact bytes in excerpts/chunks use JSON base64.
+own coordinate convention. Exposed Inspect/Search excerpts and Git messages/names/
+emails use `Text`, a byte slice with the same readable-string/tagged-fallback JSON
+shape as Path. Empty or nil Text serializes as `""`; decoding preserves exact bytes
+without distinguishing nil from empty. Internal FileInput content and TextChunk
+text remain byte slices with standard Go JSON base64 encoding. Adapters use these
+shared types directly; they do not implement independent decoding or query logic.
 
 `CanonicalManifest` sorts copied file/ref arrays by raw path/name bytes, rejects
 duplicate paths/ref names, normalizes empty arrays and emits compact struct-order

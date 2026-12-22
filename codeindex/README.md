@@ -116,3 +116,13 @@ resolution correctness, ranking, MCP parity or host opening. Those require
 independent engine/integration QA. go.mod reserves engine dependency pins even
 though model itself needs only the standard library; a tidy before engine imports
 exist would remove these reservations.
+
+Readable-wire revision: valid UTF-8 Path and exposed Text fields now emit readable
+JSON strings; invalid bytes emit an explicit `{"base64":"..."}` object. Internal
+extraction/content byte slices are unchanged. Re-ran the standalone commands
+`GOWORK=off CGO_ENABLED=0 go test -count=1 -v ./...` (PASS, nine top-level tests)
+and `GOWORK=off go vet ./...` (PASS), using the same scratch build cache. Added
+wire-shape/round-trip tests for ordinary Unicode, newline filenames, invalid bytes,
+base64-looking literal text, malformed tagged values and readable retrieval
+results. This intentionally changes the initial unreleased wire format and the
+manifest serialization/digest; no persisted-index migration is implemented here.

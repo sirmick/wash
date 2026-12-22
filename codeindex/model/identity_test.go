@@ -24,7 +24,7 @@ func TestPathRoundTrip(t *testing.T) {
 		}
 	}
 	var p Path
-	if json.Unmarshal([]byte(`"/w=="`), &p) != nil || p != Path("\xff") {
+	if json.Unmarshal([]byte(`{"base64":"/w=="}`), &p) != nil || p != Path("\xff") {
 		t.Fatal("lost non-UTF8 byte")
 	}
 }

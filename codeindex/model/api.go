@@ -87,7 +87,7 @@ type InspectResult struct {
 	File         *FileRecord `json:"file,omitempty"`
 	Definition   *Definition `json:"definition,omitempty"`
 	Reference    *Reference  `json:"reference,omitempty"`
-	Excerpt      []byte      `json:"excerpt"`
+	Excerpt      Text        `json:"excerpt"`
 	ExcerptRange *Range      `json:"excerpt_range,omitempty"`
 	Truncated    bool        `json:"truncated"`
 }
@@ -111,7 +111,7 @@ type SearchHit struct {
 	Location *Location `json:"location,omitempty"`
 	Commit   string    `json:"commit,omitempty"`
 	Score    float64   `json:"score"`
-	Excerpt  []byte    `json:"excerpt"`
+	Excerpt  Text      `json:"excerpt"`
 }
 type SearchResult struct {
 	Meta
@@ -150,8 +150,8 @@ type HistoryRequest struct {
 
 // Git identity/message fields remain bytes to avoid lossy UTF-8 conversion. Parent order is intrinsic.
 type GitPerson struct {
-	Name        []byte `json:"name"`
-	Email       []byte `json:"email"`
+	Name        Text   `json:"name"`
+	Email       Text   `json:"email"`
 	UnixSeconds int64  `json:"unix_seconds"`
 	Timezone    string `json:"timezone"`
 }
@@ -160,7 +160,7 @@ type Commit struct {
 	Parents   []string  `json:"parents"`
 	Author    GitPerson `json:"author"`
 	Committer GitPerson `json:"committer"`
-	Message   []byte    `json:"message"`
+	Message   Text      `json:"message"`
 }
 type ChangeKind string
 
