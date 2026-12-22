@@ -1,0 +1,7 @@
+=== RUN   TestRedoubtDefinitions
+    corpus_test.go:50: .ex {Files:126 Bytes:733574 Definitions:2262 ParseErrors:0 Failures:0}
+    corpus_test.go:50: .exs {Files:44 Bytes:290580 Definitions:233 ParseErrors:0 Failures:0}
+    corpus_test.go:50: .erl {Files:588 Bytes:2026530 Definitions:12346 ParseErrors:0 Failures:0}
+--- PASS: TestRedoubtDefinitions (2.64s)
+PASS
+ok  	github.com/sirmick/wash/codeindex/extract	2.645s
