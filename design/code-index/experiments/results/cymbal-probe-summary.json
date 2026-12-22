@@ -1,0 +1,369 @@
+{
+  "binary_bytes": 37408976,
+  "fixtures_metrics": {
+    "elapsed_seconds": 0.0,
+    "max_rss_kib": 19852,
+    "output_sha256": "f72c371387a5ee064fedbbf2c43ceced6dbb38060f222fe60885af006c841ea3"
+  },
+  "coverage": [
+    {
+      "file": "Sample.cs",
+      "language": "csharp",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "Sample",
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": [
+        "System"
+      ]
+    },
+    {
+      "file": "Sample.java",
+      "language": "java",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "Sample",
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": [
+        "import java.util.List;"
+      ]
+    },
+    {
+      "file": "broken.go",
+      "language": "go",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "intact"
+      ],
+      "calls": [],
+      "imports": []
+    },
+    {
+      "file": "sample.c",
+      "language": "c",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": [
+        "stdio.h"
+      ]
+    },
+    {
+      "file": "sample.cpp",
+      "language": "cpp",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [
+        "Service"
+      ],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": [
+        "string"
+      ]
+    },
+    {
+      "file": "sample.go",
+      "language": "go",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "Println",
+        "helper"
+      ],
+      "imports": [
+        "fmt"
+      ]
+    },
+    {
+      "file": "sample.js",
+      "language": "javascript",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper",
+        "other"
+      ],
+      "imports": [
+        "./other.js"
+      ]
+    },
+    {
+      "file": "sample.kt",
+      "language": "kotlin",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": [
+        "",
+        "kotlin.collections.List"
+      ]
+    },
+    {
+      "file": "sample.lua",
+      "language": "lua",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": []
+    },
+    {
+      "file": "sample.php",
+      "language": "php",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": []
+    },
+    {
+      "file": "sample.py",
+      "language": "python",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": [
+        "import os"
+      ]
+    },
+    {
+      "file": "sample.rb",
+      "language": "ruby",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper",
+        "require"
+      ],
+      "imports": [
+        "json"
+      ]
+    },
+    {
+      "file": "sample.rs",
+      "language": "rust",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": [
+        "use std::fmt;"
+      ]
+    },
+    {
+      "file": "sample.sh",
+      "language": "bash",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "echo",
+        "helper"
+      ],
+      "imports": []
+    },
+    {
+      "file": "sample.swift",
+      "language": "swift",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": [
+        "Foundation"
+      ]
+    },
+    {
+      "file": "sample.ts",
+      "language": "typescript",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper",
+        "other"
+      ],
+      "imports": [
+        "./other"
+      ]
+    },
+    {
+      "file": "sample.tsx",
+      "language": "tsx",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "View",
+        "helper"
+      ],
+      "calls": [
+        "createSignal",
+        "helper",
+        "n"
+      ],
+      "imports": [
+        "solid-js"
+      ]
+    },
+    {
+      "file": "shadow.py",
+      "language": "python",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caller",
+        "helper"
+      ],
+      "calls": [
+        "helper"
+      ],
+      "imports": []
+    },
+    {
+      "file": "unicode.py",
+      "language": "python",
+      "error": null,
+      "syntax_errors": null,
+      "missing_definitions": [],
+      "missing_calls": [],
+      "definitions": [
+        "caf\u00e9",
+        "caller"
+      ],
+      "calls": [
+        "caf\u00e9"
+      ],
+      "imports": []
+    }
+  ],
+  "fixture_order_and_workers_equal": true,
+  "corpus_files": 220,
+  "corpus_bytes": 2897937,
+  "corpus_metrics": {
+    "elapsed_seconds": 0.74,
+    "max_rss_kib": 49860,
+    "output_sha256": "c618484c92b8184ff77bde5ddc61f7052a519ede6098fd7c49b506d2206c9e24"
+  },
+  "corpus_errors": [],
+  "corpus_definitions": 4033,
+  "corpus_calls": 21059,
+  "corpus_order_and_workers_equal": true,
+  "stress_metrics": {
+    "elapsed_seconds": 0.13,
+    "max_rss_kib": 28860,
+    "output_sha256": "b03b8b5313fa6cd76d5dc5bf463d48fc247fc49cf68b94174bfffe866b119fc0"
+  },
+  "stress_bytes": 327795,
+  "stress_definitions": 10000,
+  "stress_error": null
+}

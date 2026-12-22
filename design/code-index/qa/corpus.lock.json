@@ -1,0 +1,400 @@
+{
+  "schema_version": 1,
+  "suite": "code-index-qa-v0",
+  "status": "review_draft",
+  "projects": [
+    {
+      "id": "wash",
+      "url": "https://github.com/sirmick/wash.git",
+      "commit": "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc",
+      "tree": "9e67cdedc510bffdfd053497ddab9c950720edc0",
+      "languages": [
+        "Go",
+        "TypeScript",
+        "TSX",
+        "C++"
+      ],
+      "tracked_entries": 2590,
+      "tier": "fast",
+      "documents": [
+        {
+          "path": "docs/ARCHITECTURE.md",
+          "sha256": "896f75536f255b7ac4d698e0ee9ba2fa386c5ca06abad225b93e25f8e823459d",
+          "url": "https://github.com/sirmick/wash/blob/a9c2fd4ddf08a39b4406f38f59d0da512c952ebc/docs/ARCHITECTURE.md"
+        },
+        {
+          "path": "docs/AGENT_APP.md",
+          "sha256": "738499045aab39f907a941e4af15db6c67fa472287a3387512a101b824443dc8",
+          "url": "https://github.com/sirmick/wash/blob/a9c2fd4ddf08a39b4406f38f59d0da512c952ebc/docs/AGENT_APP.md"
+        },
+        {
+          "path": "docs/AGENT_PROTOCOL.md",
+          "sha256": "f09f9de85dbb7d2ecf446f36d7801416df0f387d6d2c715cc2597ebb8eabb2fd",
+          "url": "https://github.com/sirmick/wash/blob/a9c2fd4ddf08a39b4406f38f59d0da512c952ebc/docs/AGENT_PROTOCOL.md"
+        }
+      ],
+      "history_policy": {
+        "roots": [
+          "a9c2fd4ddf08a39b4406f38f59d0da512c952ebc"
+        ],
+        "readiness": "local_objects_available",
+        "on_missing_ancestor": "mark_history_case_unavailable_not_pass"
+      },
+      "exclude_patterns": [
+        ".git/**",
+        ".wash/**",
+        ".claude/**",
+        "target/**",
+        "node_modules/**",
+        "out/**"
+      ],
+      "include_test_fixtures": true,
+      "source_policy": {
+        "basis": "tracked_files_at_pinned_commit",
+        "generated_files": "include_and_label",
+        "test_fixtures": "include_tracked_even_if_named_node_modules",
+        "submodules": "record_boundary_do_not_fetch_implicitly",
+        "operational_state": "exclude",
+        "external_docs": "excluded_unless_separately_pinned"
+      }
+    },
+    {
+      "id": "redoubt",
+      "url": "https://github.com/sirmick/redoubt.git",
+      "commit": "4c15687daa0fcdc322ed92dd70464883e8eba1ca",
+      "tree": "fad46f785e953f09b4ff0fa2f87f3a3e3132d368",
+      "languages": [
+        "Rust",
+        "Elixir",
+        "Erlang"
+      ],
+      "tracked_entries": 6919,
+      "tier": "fast",
+      "documents": [
+        {
+          "path": "docs/README.md",
+          "sha256": "734d62aad7fbe5c5de703e3b21bb9778df3811729b57c343e6dd1e5cb13d9165",
+          "url": "https://github.com/sirmick/redoubt/blob/4c15687daa0fcdc322ed92dd70464883e8eba1ca/docs/README.md"
+        },
+        {
+          "path": "docs/kernel/ipc.md",
+          "sha256": "3ab5f8b663080f15b4623addda89f8e693f0123fa5efee300dab0f9d1f564df9",
+          "url": "https://github.com/sirmick/redoubt/blob/4c15687daa0fcdc322ed92dd70464883e8eba1ca/docs/kernel/ipc.md"
+        },
+        {
+          "path": "docs/userland/shell.md",
+          "sha256": "dac5e98b6e634aad4b3268a92fa2115dbb80d5c2443bcb8af935c2688d91aead",
+          "url": "https://github.com/sirmick/redoubt/blob/4c15687daa0fcdc322ed92dd70464883e8eba1ca/docs/userland/shell.md"
+        }
+      ],
+      "history_policy": {
+        "roots": [
+          "4c15687daa0fcdc322ed92dd70464883e8eba1ca"
+        ],
+        "readiness": "local_objects_available",
+        "on_missing_ancestor": "mark_history_case_unavailable_not_pass"
+      },
+      "exclude_patterns": [
+        ".git/**",
+        ".wash/**",
+        ".claude/**",
+        "target/**",
+        "node_modules/**",
+        "out/**"
+      ],
+      "include_test_fixtures": true,
+      "source_policy": {
+        "basis": "tracked_files_at_pinned_commit",
+        "generated_files": "include_and_label",
+        "test_fixtures": "include_tracked_even_if_named_node_modules",
+        "submodules": "record_boundary_do_not_fetch_implicitly",
+        "operational_state": "exclude",
+        "external_docs": "excluded_unless_separately_pinned"
+      }
+    },
+    {
+      "id": "flask",
+      "url": "https://github.com/pallets/flask.git",
+      "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+      "tree": "6751ab7eae06e6f97a157860470fd588920a734b",
+      "languages": [
+        "Python"
+      ],
+      "tracked_entries": 236,
+      "tier": "fast",
+      "documents": [
+        {
+          "path": "docs/lifecycle.rst",
+          "sha256": "e2e503d011ce423f3d8702313056245b5e4b83aeaa314a755fbd32e542fcc745",
+          "url": "https://github.com/pallets/flask/blob/49943b5a94413a530761350f04e896f76e8d620e/docs/lifecycle.rst"
+        },
+        {
+          "path": "docs/blueprints.rst",
+          "sha256": "5e5c3e70b8837c02c446e90ff0ba75e213d2490549f26bd6e8217cc4f499001e",
+          "url": "https://github.com/pallets/flask/blob/49943b5a94413a530761350f04e896f76e8d620e/docs/blueprints.rst"
+        }
+      ],
+      "history_policy": {
+        "roots": [
+          "49943b5a94413a530761350f04e896f76e8d620e"
+        ],
+        "readiness": "shallow_snapshot_only",
+        "on_missing_ancestor": "mark_history_case_unavailable_not_pass"
+      },
+      "exclude_patterns": [
+        ".git/**",
+        ".wash/**",
+        ".claude/**",
+        "target/**",
+        "node_modules/**",
+        "out/**"
+      ],
+      "include_test_fixtures": true,
+      "source_policy": {
+        "basis": "tracked_files_at_pinned_commit",
+        "generated_files": "include_and_label",
+        "test_fixtures": "include_tracked_even_if_named_node_modules",
+        "submodules": "record_boundary_do_not_fetch_implicitly",
+        "operational_state": "exclude",
+        "external_docs": "excluded_unless_separately_pinned"
+      }
+    },
+    {
+      "id": "ripgrep",
+      "url": "https://github.com/BurntSushi/ripgrep.git",
+      "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+      "tree": "29b650d70c6adbbb343fcaf7f7e77473ddb03701",
+      "languages": [
+        "Rust"
+      ],
+      "tracked_entries": 231,
+      "tier": "fast",
+      "documents": [
+        {
+          "path": "GUIDE.md",
+          "sha256": "97b449c077d11ffbbcf33dae3449850fec880004179ccd5e0468c92ac4b5e911",
+          "url": "https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/GUIDE.md"
+        },
+        {
+          "path": "FAQ.md",
+          "sha256": "0727e619fab87278d23e150661ac21c5f67cf904bb252750d3f6ecdfdb913bbb",
+          "url": "https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/FAQ.md"
+        }
+      ],
+      "history_policy": {
+        "roots": [
+          "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f"
+        ],
+        "readiness": "shallow_snapshot_only",
+        "on_missing_ancestor": "mark_history_case_unavailable_not_pass"
+      },
+      "exclude_patterns": [
+        ".git/**",
+        ".wash/**",
+        ".claude/**",
+        "target/**",
+        "node_modules/**",
+        "out/**"
+      ],
+      "include_test_fixtures": true,
+      "source_policy": {
+        "basis": "tracked_files_at_pinned_commit",
+        "generated_files": "include_and_label",
+        "test_fixtures": "include_tracked_even_if_named_node_modules",
+        "submodules": "record_boundary_do_not_fetch_implicitly",
+        "operational_state": "exclude",
+        "external_docs": "excluded_unless_separately_pinned"
+      }
+    },
+    {
+      "id": "curl",
+      "url": "https://github.com/curl/curl.git",
+      "commit": "f1c5070d4c53324be542b0ea4cbca7bdb6eb1748",
+      "tree": "de42ff59694cc9240ccf6f6ca0f9ac08c737f0b4",
+      "languages": [
+        "C"
+      ],
+      "tracked_entries": 4779,
+      "tier": "nightly",
+      "documents": [
+        {
+          "path": "docs/libcurl/libcurl-multi.md",
+          "sha256": "bce786f6b944fed5fdce52ff3f6554068ba0cde6c9ab58bc155ce1ef9a224c69",
+          "url": "https://github.com/curl/curl/blob/f1c5070d4c53324be542b0ea4cbca7bdb6eb1748/docs/libcurl/libcurl-multi.md"
+        },
+        {
+          "path": "docs/libcurl/opts/CURLOPT_WRITEFUNCTION.md",
+          "sha256": "34ccfb463aa8abaaa2b1ea8be718d63f94ba8be4f78ba13a2627ecf1de1f79b6",
+          "url": "https://github.com/curl/curl/blob/f1c5070d4c53324be542b0ea4cbca7bdb6eb1748/docs/libcurl/opts/CURLOPT_WRITEFUNCTION.md"
+        }
+      ],
+      "history_policy": {
+        "roots": [
+          "f1c5070d4c53324be542b0ea4cbca7bdb6eb1748"
+        ],
+        "readiness": "shallow_snapshot_only",
+        "on_missing_ancestor": "mark_history_case_unavailable_not_pass"
+      },
+      "exclude_patterns": [
+        ".git/**",
+        ".wash/**",
+        ".claude/**",
+        "target/**",
+        "node_modules/**",
+        "out/**"
+      ],
+      "include_test_fixtures": true,
+      "source_policy": {
+        "basis": "tracked_files_at_pinned_commit",
+        "generated_files": "include_and_label",
+        "test_fixtures": "include_tracked_even_if_named_node_modules",
+        "submodules": "record_boundary_do_not_fetch_implicitly",
+        "operational_state": "exclude",
+        "external_docs": "excluded_unless_separately_pinned"
+      }
+    },
+    {
+      "id": "fmt",
+      "url": "https://github.com/fmtlib/fmt.git",
+      "commit": "3c181ab82609f552097c3b2eabab3a3fa8067fb7",
+      "tree": "7ef71eefec5da16bc1557397bce85c8aedd8c777",
+      "languages": [
+        "C++"
+      ],
+      "tracked_entries": 148,
+      "tier": "fast",
+      "documents": [
+        {
+          "path": "doc/api.md",
+          "sha256": "302a2321c7e8027a0118289bfd6c6527b8a03ec20f7929e178cd10ef4fbf46b8",
+          "url": "https://github.com/fmtlib/fmt/blob/3c181ab82609f552097c3b2eabab3a3fa8067fb7/doc/api.md"
+        },
+        {
+          "path": "doc/syntax.md",
+          "sha256": "41a7aaf675aab42af09086c95e814c6605ad3813b6a569058e38a91427466e3b",
+          "url": "https://github.com/fmtlib/fmt/blob/3c181ab82609f552097c3b2eabab3a3fa8067fb7/doc/syntax.md"
+        }
+      ],
+      "history_policy": {
+        "roots": [
+          "3c181ab82609f552097c3b2eabab3a3fa8067fb7"
+        ],
+        "readiness": "shallow_snapshot_only",
+        "on_missing_ancestor": "mark_history_case_unavailable_not_pass"
+      },
+      "exclude_patterns": [
+        ".git/**",
+        ".wash/**",
+        ".claude/**",
+        "target/**",
+        "node_modules/**",
+        "out/**"
+      ],
+      "include_test_fixtures": true,
+      "source_policy": {
+        "basis": "tracked_files_at_pinned_commit",
+        "generated_files": "include_and_label",
+        "test_fixtures": "include_tracked_even_if_named_node_modules",
+        "submodules": "record_boundary_do_not_fetch_implicitly",
+        "operational_state": "exclude",
+        "external_docs": "excluded_unless_separately_pinned"
+      }
+    },
+    {
+      "id": "vite",
+      "url": "https://github.com/vitejs/vite.git",
+      "commit": "9bf54fbb0d5b51cafc6032c589d466df2a3f1021",
+      "tree": "f6106bab9c906d30b22541e0883024d0167dbae6",
+      "languages": [
+        "TypeScript",
+        "JavaScript"
+      ],
+      "tracked_entries": 3069,
+      "tier": "nightly",
+      "documents": [
+        {
+          "path": "docs/guide/env-and-mode.md",
+          "sha256": "c15b7b8483c2ba01486e49f150aa79d987577a85eea3e580be80b9e71d07badc",
+          "url": "https://github.com/vitejs/vite/blob/9bf54fbb0d5b51cafc6032c589d466df2a3f1021/docs/guide/env-and-mode.md"
+        },
+        {
+          "path": "docs/guide/api-plugin.md",
+          "sha256": "23f28ca24d8fa92700fb1f25ecfb7dfca6657db6a5d9cb221f84438f918666c2",
+          "url": "https://github.com/vitejs/vite/blob/9bf54fbb0d5b51cafc6032c589d466df2a3f1021/docs/guide/api-plugin.md"
+        }
+      ],
+      "history_policy": {
+        "roots": [
+          "9bf54fbb0d5b51cafc6032c589d466df2a3f1021"
+        ],
+        "readiness": "shallow_snapshot_only",
+        "on_missing_ancestor": "mark_history_case_unavailable_not_pass"
+      },
+      "exclude_patterns": [
+        ".git/**",
+        ".wash/**",
+        ".claude/**",
+        "target/**",
+        "node_modules/**",
+        "out/**"
+      ],
+      "include_test_fixtures": true,
+      "source_policy": {
+        "basis": "tracked_files_at_pinned_commit",
+        "generated_files": "include_and_label",
+        "test_fixtures": "include_tracked_even_if_named_node_modules",
+        "submodules": "record_boundary_do_not_fetch_implicitly",
+        "operational_state": "exclude",
+        "external_docs": "excluded_unless_separately_pinned"
+      }
+    },
+    {
+      "id": "prometheus",
+      "url": "https://github.com/prometheus/prometheus.git",
+      "commit": "a207b18efa17111cde9efef8db1ed63fe5d22f8c",
+      "tree": "fbc43338a8a534da3709d0e4128941c98175d982",
+      "languages": [
+        "Go",
+        "TypeScript"
+      ],
+      "tracked_entries": 1800,
+      "tier": "nightly",
+      "documents": [
+        {
+          "path": "docs/querying/functions.md",
+          "sha256": "cba8efd1b06a8fa8c5ef4e2eb1ed5e9a8b7cb0837903baa057ae455e3f314fc2",
+          "url": "https://github.com/prometheus/prometheus/blob/a207b18efa17111cde9efef8db1ed63fe5d22f8c/docs/querying/functions.md"
+        },
+        {
+          "path": "tsdb/docs/format/wal.md",
+          "sha256": "4b861e6e38ce492880d7efc90908c179b734719d224993255e4b8847888a2392",
+          "url": "https://github.com/prometheus/prometheus/blob/a207b18efa17111cde9efef8db1ed63fe5d22f8c/tsdb/docs/format/wal.md"
+        }
+      ],
+      "history_policy": {
+        "roots": [
+          "a207b18efa17111cde9efef8db1ed63fe5d22f8c"
+        ],
+        "readiness": "shallow_snapshot_only",
+        "on_missing_ancestor": "mark_history_case_unavailable_not_pass"
+      },
+      "exclude_patterns": [
+        ".git/**",
+        ".wash/**",
+        ".claude/**",
+        "target/**",
+        "node_modules/**",
+        "out/**"
+      ],
+      "include_test_fixtures": true,
+      "source_policy": {
+        "basis": "tracked_files_at_pinned_commit",
+        "generated_files": "include_and_label",
+        "test_fixtures": "include_tracked_even_if_named_node_modules",
+        "submodules": "record_boundary_do_not_fetch_implicitly",
+        "operational_state": "exclude",
+        "external_docs": "excluded_unless_separately_pinned"
+      }
+    }
+  ]
+}

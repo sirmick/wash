@@ -1,0 +1,30 @@
+{
+  "host": "Linux amd64",
+  "go_toolchain": "go1.26.8",
+  "native_toolchain": "go1.26.11",
+  "modernc_version": "v1.46.1",
+  "sqlite_version": "3.51.2",
+  "combined": {
+    "amd64": {
+      "build": "pass",
+      "bytes": 21315746,
+      "file": "/tmp/wash-index-lab/combined-probe: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=Wc1uS1A8zvVAUh165OHS/w68mlwQh4hnfb0u5SLru/OCkU02BXAK9a5V40SRs6/jF96a3qSfhNHh-1G2IXP, BuildID[sha1]=2d052e8aea997eea9305e63da66b61f7f85e7d6d, stripped"
+    },
+    "arm64": {
+      "build": "pass",
+      "bytes": 20775074,
+      "file": "/tmp/wash-index-lab/combined-arm64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=CK27dLbUQOFwxwzoEkUD/otT_JsO2lkMHvdMmdnUl/h3NJp_QzJVofFiyO5pIQ/McId_bc-bwE2bXKiwik1, BuildID[sha1]=00f574fce74b6b0245cc81dd2f10e29cc7581080, stripped"
+    },
+    "riscv64": {
+      "build": "pass",
+      "bytes": 20054178,
+      "file": "/tmp/wash-index-lab/combined-riscv64: ELF 64-bit LSB executable, UCB RISC-V, double-float ABI, version 1 (SYSV), statically linked, Go BuildID=XMFHfZJsGcKOmM9keC2e/O2KRddzEOSmqD82ZFIaa/k0c-7pxuGGXfjqriaQpB/ZgDlejs5EMb39ZbWOsxe, BuildID[sha1]=2d496c110a2cca0fa8cd19cef846f52beaac280f, stripped"
+    }
+  },
+  "native_cross_compilers_available": false,
+  "target_runtime_execution": [
+    "linux/amd64"
+  ],
+  "mips": "out of scope by owner direction",
+  "limitations": "Cross builds only on ARM64/RISC-V64; in-memory FTS check only, no production index benchmark."
+}

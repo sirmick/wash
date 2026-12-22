@@ -1,0 +1,1102 @@
+[
+  {
+    "path": "/home/mcloonan/wash/apps/about/be/app.go",
+    "bytes": 9384,
+    "sha256": "54a4e74facc05f63205ffca8c9494b272206e3f892e747d1ed305f0ea9b94623"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/about/be/cmd/main.go",
+    "bytes": 427,
+    "sha256": "f8551578a860dd6f3cc0906d53cd0be1b2e2e3e9f574ce5adc2f3549d2629f2c"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/about/fe/src/app-traffic.ts",
+    "bytes": 4077,
+    "sha256": "777022f85d89e4e5c9e11e8334c98285c061312fde5d731d70e798ec1c4da23b"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/about/fe/src/main.tsx",
+    "bytes": 33042,
+    "sha256": "ea99a542fbe521b3edf77a5dff99606d3a1a19611d97342d7d1aa9323c584c08"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/about/fe/vite.config.ts",
+    "bytes": 278,
+    "sha256": "2d97fea139428693e24b9ac7f86dd51dca0e492731d91d681dbcf59176509d6d"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/acp.go",
+    "bytes": 74849,
+    "sha256": "1c0915abad4bc29dbcad04085d42df2dcb69e3c61d541a9c43c1bd2e0a1bda15"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/acpfs.go",
+    "bytes": 5421,
+    "sha256": "97404c49f33fc8bb23abdb779920e3c49383ef0597484a8dba9efbe4caf37b38"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/acpterm.go",
+    "bytes": 12970,
+    "sha256": "9c132ebb026d047553cc7feec227cf06a0137e937501837853d64daf1c3c1945"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/adapter_memory.go",
+    "bytes": 4131,
+    "sha256": "bcc25b5d9cae96505bb38e37db3084a9bce3fe58a20628dc3384cfa71bfd7045"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/adapters.go",
+    "bytes": 31624,
+    "sha256": "a1dc3b6c70eec962691795c1147499eb1200a4f08a1c18dbad1a3da9aa7e4d93"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/agent_steer.go",
+    "bytes": 3472,
+    "sha256": "7fc02115f7afc9ece551ef917663e0b345e2becb20fc5a5d8cee025a960a334d"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/agent_turn.go",
+    "bytes": 7110,
+    "sha256": "c487edfcaee201f1d3a6ab5d85c99a32981f312e692159e7767ea6d033692dfa"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/app.go",
+    "bytes": 2160,
+    "sha256": "1577f593825162cd56ed04ff189d8900ed4745bd791813971333ab88fda0744a"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/ask.go",
+    "bytes": 20402,
+    "sha256": "26fc489e1e0263fe645331d4adadfa949c778358f086aa2f687dc06ab1d6b18e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/attach.go",
+    "bytes": 4984,
+    "sha256": "6dddf92e57eb362865b78b70d49b006199f1b38bf443c081bc3195c6b7f283aa"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/background.go",
+    "bytes": 2770,
+    "sha256": "ee14c81c805afb3b7a5175701b4f047e6a021dd3419d53caa4ecda6c50c9516c"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/catalogs.go",
+    "bytes": 25437,
+    "sha256": "ee13f82b41c005db2518a07d2275c1edf5ca705f3f537043bc068396e0541e7e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/cmd/main.go",
+    "bytes": 376,
+    "sha256": "7c1f4ba6856a7e852fbe3de89adf17b64e49ac392726f8e0ee389d82f149607a"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/connections.go",
+    "bytes": 4539,
+    "sha256": "64285101e60e34ff3641bdda6ef50c47626540d4337790414e37cab22034bce6"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/controller.go",
+    "bytes": 12553,
+    "sha256": "c6e65c84ad15deebd33f755261d40aa1ee3bb6e2c5e33756b1d9b189887bf71d"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/daybreak.go",
+    "bytes": 4365,
+    "sha256": "44e4c3c62d19db734f3107e12a24661250db8593575d5c0c598de71568e0e0ee"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/daybreak_session.go",
+    "bytes": 9036,
+    "sha256": "ec3be5ccee86572af25b041f09d7f62b9e1c0bb1e9ba86d7618dba530ba3d84f"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/default_prompt.go",
+    "bytes": 5645,
+    "sha256": "27e519fd29c040673100af17e7971fb1fe97fa6a705f3f3e16cf9ef8237b35c2"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/desktop.go",
+    "bytes": 3496,
+    "sha256": "02cf8058e81c53bdbe7e882d25266751daade8d995049cb32bccb4fb8195921e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/diff.go",
+    "bytes": 6323,
+    "sha256": "54c0f60355b7c5c4d702cf800e48385a53bc5e55a393cae9ba4a3315bc04f0e9"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/focus.go",
+    "bytes": 3981,
+    "sha256": "63721eb85da685d9529e0fbf0a5aea5da0b17375c905b56f66c06909872848c5"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/git.go",
+    "bytes": 4887,
+    "sha256": "2ced802cf99373c609224f3185b116ae9e09f8a67ed17f34d8a4b358fa02060e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/history.go",
+    "bytes": 14193,
+    "sha256": "4a0e145c0bd8c480a6d15033e4e458ad115f65a2d603b9cb33cf847044500db2"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/intelligence.go",
+    "bytes": 9939,
+    "sha256": "cb3e4aa3c41e33d66540ba0216b0c0088d474cd300856df82a37acc8efb0ed35"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/keys.go",
+    "bytes": 4856,
+    "sha256": "7028d2ac3b28dad357559a7346775d0627f28e7918b579d20c98adb52c7777de"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/launch_options.go",
+    "bytes": 2331,
+    "sha256": "175b2f19917fecaf76a13aaf3039a66094b7618145d3d1eefba8a79d94852dec"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/policy.go",
+    "bytes": 3809,
+    "sha256": "62e894e898acf802a7341a8e992f3bf9105051139efd0b9ee62afc4b75a38a89"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/preview.go",
+    "bytes": 2605,
+    "sha256": "1815a06d7a6a4a7c7a65a2ee4ef276790e46dd3394ee75f56a14e353bc7dcf52"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/question.go",
+    "bytes": 14783,
+    "sha256": "6df78af292146446267a84c39fc5dde3371609a9846f1c1b8b21457b31bb5bfd"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/repo_url.go",
+    "bytes": 2599,
+    "sha256": "670402da19bf0668a7490a3e915cfea02ae090ff3680e32704a86e34be45bf86"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/reset.go",
+    "bytes": 4539,
+    "sha256": "acf8250696a087b6158a5b40b92df8addd101ee23a2a2fdf2fb1cbb079ed5839"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/roots.go",
+    "bytes": 5590,
+    "sha256": "ec11a2658bc0862da61819f58e6935af974c048e716304cf1a7d56066a1d2fb7"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/scheduler.go",
+    "bytes": 6565,
+    "sha256": "a291a0da27e920a5372b5e17e325bc2ba4a4328454249a6ee1dea221f0c75e3d"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/schedules.go",
+    "bytes": 6714,
+    "sha256": "e80d64734a457555ab34e725dfa0b34f33b3bfaf8b7a1075ac44a9e07310787a"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/service.go",
+    "bytes": 10502,
+    "sha256": "cd0687b9c743bc7fd53411663c84aec0e998e88924890f8bf3cdff7424b528ba"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/session_admin.go",
+    "bytes": 7448,
+    "sha256": "b4d6cfcc904f5d1a36a2f2ba980bbe4fb309a9487f29c0a16646880e8c0e005f"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/transcript.go",
+    "bytes": 21885,
+    "sha256": "0e3bbaa78c348b2dfa09f0c4611224b78641f33522d389f6748e339dacb587df"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/agentd/be/transcript_emit.go",
+    "bytes": 7521,
+    "sha256": "662bed38b77d1bb8beff86e721306742fa1d6c602e7935491f3e6cb45f7fd73c"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/CatalogPane.tsx",
+    "bytes": 23954,
+    "sha256": "24d568e0367c5a5ec9b13bbb565349fd94846da8c9d74b62f718c63b1c9153a4"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/CodexContext.tsx",
+    "bytes": 4835,
+    "sha256": "43b80924311469a71278c2a14bb08faa5f60b7df2ea7b94c706f7fb652c86039"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/Connections.tsx",
+    "bytes": 4290,
+    "sha256": "0af62a9879aa6e8d7b4623b9c9a650a71dd02266a9bd8dc85abef6f5c803cfc8"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/HistoryPanel.tsx",
+    "bytes": 21254,
+    "sha256": "4c2cc83db573f236c7d137598fa3c4fc4f8d80015ac51532367a517de147371e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/Launcher.tsx",
+    "bytes": 18954,
+    "sha256": "1fe9c6de764f19b5a13c3d358eabdaa374b854a25182c3f24895c439ddea7e2e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/Permissions.tsx",
+    "bytes": 10330,
+    "sha256": "e99945daf33dc1c3867740bafd999b77c86ae7b3888db01f32d46a778db03e6d"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/References.tsx",
+    "bytes": 8241,
+    "sha256": "e23c878b781932876e7425d81650139bb2cd5e9e5d8a27cd7c805b2b4c58caa5"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/Schedules.tsx",
+    "bytes": 10743,
+    "sha256": "41807813d2d2854e8413b43be8fdd326a9ae7747bdf72ef0ebbe05baab934626"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/WorkspaceLayout.tsx",
+    "bytes": 11058,
+    "sha256": "b8c482a977256bd78e34f82e4d4c31938d1eb8aabeb6c44e1bb7439304d201ee"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/WorkspacePanels.tsx",
+    "bytes": 8300,
+    "sha256": "40e5728d77f4bc5000e83b48c2bb43abb2196aa988d1556702022435074b4cd0"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/WorkspacePlanGraph.tsx",
+    "bytes": 22068,
+    "sha256": "5b2d1f71803000e94e9a03eeed3c491d399e247ecb52f41746180b8186be460e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/WorkspaceQA.tsx",
+    "bytes": 10241,
+    "sha256": "75133261fad2872ff1ec06615a2267ec9bf46fa201d99b4b83b3113f23d41022"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/WorkspaceSidebar.tsx",
+    "bytes": 15460,
+    "sha256": "0184a0f86ec985c4faf0081598398915c3a427f4e5b98c5806954e2b2d0821d7"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/default-catalog.ts",
+    "bytes": 2253,
+    "sha256": "8c37d692ad99d8b3ebf3257c521c5aa3f1faec58b1397522976c545480963698"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/main.tsx",
+    "bytes": 68674,
+    "sha256": "c0f3ba39bcfbbd9398a6b1bc859f3daaa9ce6feee127f5fa3b93cd41afc7dd90"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/path-probes.ts",
+    "bytes": 940,
+    "sha256": "5d7dda0cdbaa98e8a3c1c91cd9b4e0d660111b0181a5fd6ed71ed50d8bb76065"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/plan-frontier.ts",
+    "bytes": 5306,
+    "sha256": "dc455e3115f8ff7a9398beeec04573e6f1e173bd3cc6572fc1d6254c333d209e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/plan-layout.ts",
+    "bytes": 12762,
+    "sha256": "931fc6c459aae49a83cd71d96c2abbd0d678912cb3f9c23087798e41b7b7c6a7"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/qa-view.ts",
+    "bytes": 1424,
+    "sha256": "3bff554f34e9fcc13bd4aa3678b76facd0f6e36dd7742bc6abf6eaed7300a662"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/reconnect.ts",
+    "bytes": 1673,
+    "sha256": "23a31ea82ca4842c7585a9c82c6623b3024d2df80e6514b0cdf8d548977b728d"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/reference-index.ts",
+    "bytes": 3468,
+    "sha256": "e40f3b0d32186d43cbfd13c82859f9c9b9a281822f60432a18a57b8ac8cf8328"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/role.ts",
+    "bytes": 585,
+    "sha256": "3f8609134a9266e4909e4a978cc2ebc33d9a4f9c55d2adbc4011a092e0eb9542"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/transcript-guard.ts",
+    "bytes": 1150,
+    "sha256": "ae2a4f67f1364e7d491fab2b40600884adebc4ac285b3b6dc219df01bd9f8454"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/usage-patch.ts",
+    "bytes": 736,
+    "sha256": "da2d895009e4ebea29c97732d99eeed74cd3653a0f3ffa809eb3bba5ab3c808b"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/src/workspace-patch.ts",
+    "bytes": 890,
+    "sha256": "5561e5581a7bf927b77e03ef5f10503d17ae1df76765127610f2cb9c6d563827"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/ai/fe/vite.config.ts",
+    "bytes": 266,
+    "sha256": "ab5df58e98a8f6b35e90ba74b402af62206c58d749f84c7b7a07ab6c697645ea"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/connect/fe/src/main.tsx",
+    "bytes": 50787,
+    "sha256": "38a8926d1aa988b7755d0c44fb0229c5fd6cef7df6926ebf25c4b0fd93dd3f63"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/connect/fe/vite.config.ts",
+    "bytes": 279,
+    "sha256": "0042bb0fca8165735dc1cc4cf69624234c4d17c79e5b86deb2f06896026ec8eb"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/disks/fe/src/main.tsx",
+    "bytes": 24484,
+    "sha256": "5e54b48b73a9adce96e220a315e86a2c328365154918d162d0b8eb40fd371095"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/disks/fe/src/topology.ts",
+    "bytes": 4415,
+    "sha256": "986e0ef42ef0761b9d4380048441d9bada68d8ace28c1f61e2453f8de65a3613"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/disks/fe/src/types.ts",
+    "bytes": 3321,
+    "sha256": "145fd8efd4752ad601c0168620261468de8b17e2593443727a1fd87737eb1201"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/disks/fe/vite.config.ts",
+    "bytes": 277,
+    "sha256": "afb2303b156cdd3745208c2b8a0a0befa9b96ca278dc8b8081fb4b6540887052"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/edit/fe/src/html-preview.ts",
+    "bytes": 940,
+    "sha256": "47e4dbbb33361d4c5e79088afe8c4181be6b78fd038309b06f88b373bb949103"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/edit/fe/src/indent.ts",
+    "bytes": 3818,
+    "sha256": "6b2208896e8c12b352a661122f7f68258273168fcc676c1fa6bb316846a14348"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/edit/fe/src/main.tsx",
+    "bytes": 227021,
+    "sha256": "8ac88dce098d793adfb71ed5d901cc9d651f0c8fdc36ba9d0fdeb08680d04595"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/edit/fe/src/quick-open.ts",
+    "bytes": 3988,
+    "sha256": "8fab097e857b3461f50fab3fbac274143670d9a027e3a6fbc5ef4e016aca362d"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/edit/fe/src/wysiwyg.ts",
+    "bytes": 18230,
+    "sha256": "180a46f78152f313515211fd14141ea120e663d62474731989c6f898b93628b5"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/edit/fe/vite.config.ts",
+    "bytes": 276,
+    "sha256": "799b037a032d617c9d4c0c4dd1d9a72a4635450a7c7edfd8a086b7273be62a24"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/fm/fe/src/clipboard.ts",
+    "bytes": 4990,
+    "sha256": "844590cd8b0f1c8fbb79af778f6836cd75afc829ab7f9039eb53d30bc9c655ef"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/fm/fe/src/filter.ts",
+    "bytes": 3128,
+    "sha256": "52dadb9d4bf957638594492f983727bacf79502f296bae56002b05f4caba0f36"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/fm/fe/src/keynav.ts",
+    "bytes": 3862,
+    "sha256": "68dd88f026e67fa9ea10d2cce445f5d70c34d1fc74e5e73214b2d5a0e2fea65e"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/fm/fe/src/main.tsx",
+    "bytes": 196554,
+    "sha256": "f0069eda3a2d9981e72ffdf00d410ad23d589617739b551f03577f40f36b9a7f"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/fm/fe/src/nav-history.ts",
+    "bytes": 2441,
+    "sha256": "7d3abf32c2c73c8b5fc1f8553641b3b9bad82831bc88be32022e4427e91bd2c6"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/fm/fe/src/selection.ts",
+    "bytes": 4064,
+    "sha256": "bc9c01e3c9e005f126672dd531b604c4069db167bbc97b3ddc6a54055c098387"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/fm/fe/vite.config.ts",
+    "bytes": 274,
+    "sha256": "ad50d9e9740a24f9effda7e6bbac606aa618a3c8d59caf9e994a3a9fefd595f0"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/imageview/fe/src/main.tsx",
+    "bytes": 16368,
+    "sha256": "3d5e6db3690f4af3e3531f2caee8023ec379a240b4bf1fb8a7a31198819286ce"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/imageview/fe/vite.config.ts",
+    "bytes": 281,
+    "sha256": "2920b3fb350ad3e59879f373401168ff6e36a74c17d7051207945791ac27ae93"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/inference/fe/src/intelligence.tsx",
+    "bytes": 11921,
+    "sha256": "e65530c5eceb500de555960fedc034cf3d757bc672ede1b4550c333f98192470"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/inference/fe/src/panel.tsx",
+    "bytes": 11048,
+    "sha256": "044acb328c8cdd28f997774f094daa122b950fecfa4ff0a8f29ab78761f670d9"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/inference/fe/vite.config.ts",
+    "bytes": 182,
+    "sha256": "4a03787e0a2f095f37a6a4b8f1d789da2abd6f4d65f5a22276d0eca5c9d3fc69"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/journal/fe/src/main.tsx",
+    "bytes": 20616,
+    "sha256": "5c39f60878a74a417aa23df876e0fceb2c2a28e6300f2067e814a2dbdcc015ec"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/journal/fe/vite.config.ts",
+    "bytes": 279,
+    "sha256": "47e85c5dce63a432ddda4bb636692d640713913b6f49d9f74acf3162decf5686"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/music/fe/src/main.tsx",
+    "bytes": 11748,
+    "sha256": "e27ed093c3ac3039af1179a9d76a77b365e10987d644fc6afdd0bcff24a8a577"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/music/fe/vite.config.ts",
+    "bytes": 277,
+    "sha256": "b5be23bf1df3cd4fdf4764372af1956989ea0f447abf09708c287fd9ce71637c"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/ApplyTerminal.tsx",
+    "bytes": 6218,
+    "sha256": "be3ffe08827798010729fa2590e3483f84970890a2f7d2efbbaa377204015324"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/ObjectForm.tsx",
+    "bytes": 6705,
+    "sha256": "a9e5d0d537eb0b16a2f05f7115148f1c5bddc74eb3c88cd7f89c43a6231edc06"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/WifiDialog.tsx",
+    "bytes": 5907,
+    "sha256": "ea980f978082e97f8d9181d057aff5d493b31c139ce375bc8245c89151471dd6"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/fabric-model.ts",
+    "bytes": 9487,
+    "sha256": "cc20c537176f29bf2cc498df41878c7e541a7deda263ff2a3726e8aa1e17d719"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/generated/types.ts",
+    "bytes": 4101,
+    "sha256": "7a474765fb6610eab7c6e0ead2053434a58b9f8266736ba3d8651f944d057ae4"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/hosts-model.ts",
+    "bytes": 2506,
+    "sha256": "1e5c06a73da7eadea51d563c83a7dc7718fdb5259c665104951e4935564199ed"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/main.tsx",
+    "bytes": 113600,
+    "sha256": "c5a4a1d2f7a8b966c681fd18dbef8007d71c9e589015f9fcb59e007e9f32782d"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/matrix-model.ts",
+    "bytes": 3007,
+    "sha256": "36b163f642798321703226aff91545d6fa20924bf8136e138112ed3e6066f883"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/objectform-model.ts",
+    "bytes": 4659,
+    "sha256": "c06cfc663f5b33742ce8f83262b526d6576fb31edc61ec6267da37a6f5ea132f"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/segment-model.ts",
+    "bytes": 20381,
+    "sha256": "b4ef034a3d8d3a0bd514a1c659c8133f5fea5de1877eecb18474136756c1496a"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/net/fe/src/setAtPath.ts",
+    "bytes": 718,
+    "sha256": "934b75abf4088e2e353758677b1b909643654c767694cb75018173e7f6f1df09"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/netd/fe/src/panel.tsx",
+    "bytes": 6828,
+    "sha256": "4bfcbbfc62886d88bbb6bf1cd3798e7152fc7194109452f1ee18ac649828f5e6"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/packages/fe/src/main.tsx",
+    "bytes": 24702,
+    "sha256": "8fc04e75d946b3ab0c18bce100c55310c2909ab080178aafbd95db60225fb65b"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/priv/fe/src/main.tsx",
+    "bytes": 5083,
+    "sha256": "81624d84713f4a33080b46b07a260b190bbab65ecc3f076c5066f0e30515ffc5"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/radio/fe/src/main.tsx",
+    "bytes": 33774,
+    "sha256": "b2cb9acdd2879be05534a1a8479fc19e24a200996214a0b6860359842921663c"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/remote/fe/src/panel.tsx",
+    "bytes": 8009,
+    "sha256": "10af72c6f2382d129ab2e47ace46b904a2c54c0f7d0a0e189f331aa2f2da2105"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/services/fe/src/main.tsx",
+    "bytes": 17016,
+    "sha256": "fb9a2c63be22879905ea3247b571a0584ca306c685531f0305a6c76a8c4e59c7"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/session-summary/fe/src/commander.tsx",
+    "bytes": 23650,
+    "sha256": "c58e003650d7692e32f2d277be8fde410fe7f7886021fb61d1ea66d77ca86f71"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/session-summary/fe/src/main.tsx",
+    "bytes": 5266,
+    "sha256": "7d956651dc8c85d79129fee9e02c248e9bb888e3abe3ab72cd5ff4e48d212dff"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/session/fe/src/main.tsx",
+    "bytes": 146735,
+    "sha256": "7f7f195564649a7e2bb303cb3f790764d77656df1433a9703a532efe60e40a54"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/session/fe/src/sidebar/AboutWidget.tsx",
+    "bytes": 4720,
+    "sha256": "13342fd13929e7298f1824430f8e51160224573e441120743abc4bec354a36c5"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/session/fe/src/sidebar/AgentOpen.tsx",
+    "bytes": 2792,
+    "sha256": "ab5a1d8636a520c3a99534ed860b45e819c352d4313c897d4a6838312659d2ef"
+  },
+  {
+    "path": "/home/mcloonan/wash/apps/session/fe/src/sidebar/AudioWidget.tsx",
+    "bytes": 4392,
+    "sha256": "52d1d6fea041e5f41049ce79960f991146f8aba6c5dab415408a518389f80627"
+  },
+  {
+    "path": "/home/mcloonan/wash/build.sh",
+    "bytes": 1101,
+    "sha256": "6b851334f4da5bba9d5af995cce7143f90958affb6a6bbf0b867b76de1cbde03"
+  },
+  {
+    "path": "/home/mcloonan/wash/cpp-sdk/wash/wire_conn.cpp",
+    "bytes": 18570,
+    "sha256": "8066d0a2ca4cac4df7314a658de6ad383e7d40f13000dfced74e48698b234534"
+  },
+  {
+    "path": "/home/mcloonan/wash/design/packs/compose-seoul.py",
+    "bytes": 1939,
+    "sha256": "cd49ec7ef1a74391957eb987c4efcbe6901a793a85f5ec55219e21880c9947b1"
+  },
+  {
+    "path": "/home/mcloonan/wash/design/packs/detect_dots.py",
+    "bytes": 3386,
+    "sha256": "90156da7b6f7d35dbc9ecaec24f29dbde5d9cf7c1bfc5caffceefd37bdaa5675"
+  },
+  {
+    "path": "/home/mcloonan/wash/design/packs/gen-ai-wallpaper.py",
+    "bytes": 12543,
+    "sha256": "9d24b481d9f6995a3629106ce77c1db349d1839ceb1deca03abc2cb8c52e939e"
+  },
+  {
+    "path": "/home/mcloonan/wash/design/packs/gen-copland.py",
+    "bytes": 10902,
+    "sha256": "4f7669fff6cbd2a8d610e45977399cb1c3be3c277a2df5ab4171f41b6dced6e0"
+  },
+  {
+    "path": "/home/mcloonan/wash/design/packs/gen-nt.py",
+    "bytes": 4209,
+    "sha256": "4c96a9762d2b584d5ce195733186de78f9fbd8b792911de09992e03e206a4171"
+  },
+  {
+    "path": "/home/mcloonan/wash/design/packs/vectorize.py",
+    "bytes": 8581,
+    "sha256": "844187801b3fb626ad71403045082774a1b1a0d288d6d2e516f1ad980c188e56"
+  },
+  {
+    "path": "/home/mcloonan/wash/e2e/capture/remote-host/entrypoint.sh",
+    "bytes": 783,
+    "sha256": "52231c8cb1d3b41d2245433c4461e272f3f29f1ce8652defdb5368c274411df9"
+  },
+  {
+    "path": "/home/mcloonan/wash/e2e/capture/remote-host/home/garage/door.py",
+    "bytes": 199,
+    "sha256": "025f6e72a90ad4cff3007b45ef01056a4166b3fcd2caa67d3237f3895610fa7d"
+  },
+  {
+    "path": "/home/mcloonan/wash/e2e/shakedown/check.sh",
+    "bytes": 1709,
+    "sha256": "919914cd5adcb2d18bce8a6d9ebd9041ab14371bacb8f1b2e7f8b9d235cd6ef5"
+  },
+  {
+    "path": "/home/mcloonan/wash/examples/cpp-about/main.cpp",
+    "bytes": 3954,
+    "sha256": "8eb49370bb4347eaa26ad212f10f2146e18c640fd091bac960fd68f467a0aad1"
+  },
+  {
+    "path": "/home/mcloonan/wash/packaging/make-source-tarball.sh",
+    "bytes": 3656,
+    "sha256": "ad2c4d9014bed02fab1a685b73584955b4a61d9c41deae81be10320debfc63ef"
+  },
+  {
+    "path": "/home/mcloonan/wash/packaging/run-gh-package.sh",
+    "bytes": 3081,
+    "sha256": "85519e9041d7bf45ea96d239e17f78753f04344b4107fbf5fd7e5bb47c34c7ce"
+  },
+  {
+    "path": "/home/mcloonan/wash/packaging/run_matrix.sh",
+    "bytes": 18005,
+    "sha256": "d5a1c6725ab949a1c4f9d392d891a7cc57e9c780aa3e8f11f4924d5f10fc361d"
+  },
+  {
+    "path": "/home/mcloonan/wash/packaging/verify-gh-packages.sh",
+    "bytes": 6244,
+    "sha256": "6c0cd3f21f9109f329c83dc90d6447a678bf4c820006af2637ace466c16f2c74"
+  },
+  {
+    "path": "/home/mcloonan/wash/run.sh",
+    "bytes": 4941,
+    "sha256": "2b67b1f0dfc3943588d13f31af8234fe529f0b2b5d8f4353717fbcb17bc320ac"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/autopilot.sh",
+    "bytes": 30457,
+    "sha256": "f26f6428505f1163e9b94a8227f76ec46957119ab7bc326058061ab4ff761411"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/build-display.sh",
+    "bytes": 1553,
+    "sha256": "038b40fd5c938f03f13d24c941811bcfdc683266157ddf421acf65cd5364302f"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/build-vm-image-alpine.sh",
+    "bytes": 18519,
+    "sha256": "5635db9348ac36d5c52826e18e8dbca4ff14f2667c98b7245917025c979189f9"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/build-vm-image-debian.sh",
+    "bytes": 5937,
+    "sha256": "598f973b230273e1e42c3f1dbd0eadc058077066fd095464e3f91c5d0f83f3bd"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/build-vm-image-fedora.sh",
+    "bytes": 8682,
+    "sha256": "e749e2816369b43a3aca2005db81f8207b5726442b9c45c4893d45cabd7f9083"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/build-vm-image-openwrt.sh",
+    "bytes": 2999,
+    "sha256": "8c38bcd16ef78983fafcf39421f09dc3accc72f79be653cbd01eeecde4ae1685"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/build-vm-image-ubuntu.sh",
+    "bytes": 7344,
+    "sha256": "a2b4e998b1f96c1d5534abc2e19933b010bdcf042bb540b21616293a600e10fb"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/check-design-tokens.sh",
+    "bytes": 2490,
+    "sha256": "4ac07377e17b40cd8b0dc9f668ed3092511a0c5d7c1fd1258413c771ef5166f9"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/check-interactive.py",
+    "bytes": 7492,
+    "sha256": "ce6f142499fa9a3d66aaf533ee2ad6e996f5c28ee537a8795f755fc87bf56898"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/check-types.sh",
+    "bytes": 2848,
+    "sha256": "f396e1db314e51850bf8c29aab51bb4bdb9e943c7fe7da405dd897c0599d1943"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/dev-kill.sh",
+    "bytes": 3169,
+    "sha256": "a4afa166a718dde007065a8cd708bb3937dbae3425c94a925b5c31a7ac39a882"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/dev-restart.sh",
+    "bytes": 4686,
+    "sha256": "037c51760dcae52d0af9b59b001477712298ca46c3c03cd3b6eca3946b694c57"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/fm-seed.sh",
+    "bytes": 669,
+    "sha256": "284a801cfe27297ed779ac9f6be90b790dbb94e6bc564b9ee5a4d79e5c6cf0c9"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/install-local-toolchain.sh",
+    "bytes": 5359,
+    "sha256": "fa64d551540916f3a8bbc8a198a3e094b10f234e53bb909ee09cb4d25204ec30"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/lib/wash-vm-payload.sh",
+    "bytes": 3263,
+    "sha256": "31b6230793499f0b86fc0e6f79ac78c55a35221fc80e85594d34fa59eb74046d"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/seed-bulk-fixture.sh",
+    "bytes": 1358,
+    "sha256": "c6ee4edfada5e0347c5c128b4121d7911165f0cee77f745fcbe878821eb26fed"
+  },
+  {
+    "path": "/home/mcloonan/wash/scripts/token-report.py",
+    "bytes": 8139,
+    "sha256": "f2114e67399001648a8b33f4dd0c51d8c769b37415d7a07b8c67e9141b2d66d0"
+  },
+  {
+    "path": "/home/mcloonan/wash/site/build.sh",
+    "bytes": 990,
+    "sha256": "6f91f50aa7e8ab836a84f04e1657753808ba9eeeef84f1aa0c6e4ac635d3d2fe"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/acp-capture/capture.sh",
+    "bytes": 3818,
+    "sha256": "590c4d89ce85ef6ae08b1696aba2429f75304a8201fea74b432b88152447b691"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/acp-capture/summary.py",
+    "bytes": 3199,
+    "sha256": "2e9366e127f95a4c702e2c51f02d7c2ba6496dd73f54ba3e5c1d959f9ffeda15"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/display-qt-popover.cpp",
+    "bytes": 1725,
+    "sha256": "4555909dc30969fa1953c81766bf1270a3a209fe760a1308f39b82fd562e0c72"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/display-testguest.py",
+    "bytes": 5958,
+    "sha256": "97fef7c9e0de2db3e1fa420282ab763752fbd384b7a8fa25a37a24a8e985f1f8"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/display-testguest4.py",
+    "bytes": 2175,
+    "sha256": "2017ce77c195d3179fd7247e8152eb789dbcea694d200f49b1be2d11489ab711"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/display-tkguest.py",
+    "bytes": 14450,
+    "sha256": "da21b569c292546f8f9db45d06ce3449b31957519229d38949fb623f0f25281a"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/display-x11-probe.c",
+    "bytes": 5723,
+    "sha256": "52dd079f5256a2aae61f5c173d4ca0708ddc71979cf87d5869a258678fbb6ecc"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/openrouter-eval/audit.py",
+    "bytes": 5457,
+    "sha256": "581dfc3c2db9ba982d6e90b2b28cff194c382300dc5a762b6046757164d16d6d"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/openrouter-eval/bench/team/project/check.sh",
+    "bytes": 1166,
+    "sha256": "dc232da9ddd24d64104a39751c9504be810b74b4d3a29c91488bb09a9f34c396"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/openrouter-eval/jail/build.sh",
+    "bytes": 847,
+    "sha256": "d3fe8a715b7ad75a9197c88c1b9b203f42d3a446f162db7b616ec1625f0f3fc4"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/openrouter-eval/jail/run.sh",
+    "bytes": 7112,
+    "sha256": "dc696ab20e5bf8e022301b93ebff108ab6344c84a347c549634e5f3ee84714fa"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/openrouter-eval/jail/smoke.sh",
+    "bytes": 3093,
+    "sha256": "935b436f318d9f2c00d0c19c3fe20e47957a0d98df5b7b2bd949272a1e77e5d1"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/openrouter-eval/jail/team.sh",
+    "bytes": 1021,
+    "sha256": "d054c1140eb5b6d8ea6c51966d47b969d7c8a0b46183acba8df3a26aeed5c15c"
+  },
+  {
+    "path": "/home/mcloonan/wash/tools/openrouter-eval/team.sh",
+    "bytes": 1640,
+    "sha256": "8d5e6995647f8db023bcc654be79ad732cfcafc81d7a5f2f54583325be75cbef"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-display/src/capture.cpp",
+    "bytes": 17763,
+    "sha256": "f6723d53b6752066471555c98758602d2592fd936723978669d28f7e9fb381f1"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-display/src/compositor.cpp",
+    "bytes": 143646,
+    "sha256": "344ef98431c1325df0b60563ad0ce54d75ab1190b1b4a6f0742848b7ac4688b4"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-display/src/encode.cpp",
+    "bytes": 1139,
+    "sha256": "d068a47444a1138c88e5b453fac0b0bbf303c47e09d86fabdcda6d7948266684"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-display/src/encoders/webp_encoder.cpp",
+    "bytes": 2216,
+    "sha256": "46c066c3e9f122a20368bc06d25dbf428c5b6e622823486a6b9733d6cf0919bb"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-display/src/main.cpp",
+    "bytes": 15228,
+    "sha256": "38f97c720bf4200fd966c676b4e9c11ed88125711930551dfd10caa0dc117e2b"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-display/tools/xscale.c",
+    "bytes": 11273,
+    "sha256": "a04062e097e6376a33dafd13b04cc8c5b9aa190cd08d2918aee0e47041d844ce"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/browser-vm-test.sh",
+    "bytes": 1262,
+    "sha256": "2a8ebd7bc49f1de288fa3adc4fbbdc417c4a5cf0469af2455d8853803d3b5d28"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/image/firmware/aclint_mswi.c",
+    "bytes": 3547,
+    "sha256": "954ba6a39e386e5a6a5550ff0bad1d84f201e6678fac0f2315ba26132b5e6911"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/image/firmware/fdt_ipi_mswi.c",
+    "bytes": 1650,
+    "sha256": "8e2cd759f8c7d3e4f4a4ba3fb651f00f4b8680aa4cc2353a8501ae20166f8e46"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/image/firmware/sbi_domain.c",
+    "bytes": 22000,
+    "sha256": "70c4e42f6b5f2b845fa19d3c5b1d63be709039754e039ee0a6d09e7781b86e53"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/image/kernel/init.c",
+    "bytes": 6308,
+    "sha256": "63cdce219a89cec40789e7145b7eb23dcdf85b18c945d08091e96e51410bbc1b"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/image/rootfs/build.sh",
+    "bytes": 7056,
+    "sha256": "14df19b37e3ecabc046cd5cb6a94bfe867f5b7bb5e05ee4c1a273cb4b934e077"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/image/rootfs/overlay/etc/profile.d/wash.sh",
+    "bytes": 679,
+    "sha256": "437b505e3c5b8a5b70f08270bc918aed94a210add8c4327b26ff1ba98908cd4a"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/image/rootfs/post-build.sh",
+    "bytes": 3508,
+    "sha256": "51addaf09dabbde86ea30ac0add28c0bab591f7eb89010eb47e1a2ae6e151494"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/run-browser.sh",
+    "bytes": 1816,
+    "sha256": "2278887e032f725c748c168ba4d7d21e2913db444be32e548a6f5abc0a952226"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/run-qemu.sh",
+    "bytes": 1274,
+    "sha256": "86e49aa570cefdb3fd3edc12c03ad7fb2be52f83f925590a86d1e635bc8fdc7a"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/aes.c",
+    "bytes": 61274,
+    "sha256": "caefffbe436d668fddc71c2b7c25ec8f14d096908c1bd72fbfabc63114d19e37"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/block_net.c",
+    "bytes": 16784,
+    "sha256": "5add52f3695ee9cb3234b913cebf52e5b59477ff4622c3e86101b62ab1eb2a0e"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/build_filelist.c",
+    "bytes": 8047,
+    "sha256": "e8400fdeed2242a76aaee542b0bc5789291a9a9d7636488224222f50842f73ce"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/cutils.c",
+    "bytes": 2947,
+    "sha256": "e2ef6984f80eae61b722a4ab6f75d06fd9139bcc0602d7e77adb0cc7f76d95a5"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/fs.c",
+    "bytes": 2876,
+    "sha256": "5586dabd418cb933ecea516397d2879c359e11950ef65ada9e70d2f626692853"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/fs_disk.c",
+    "bytes": 16870,
+    "sha256": "9175e7f50522c9717db8e535567139b82b92e3c54c62eaf5c9e320ebac8b8ef3"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/fs_net.c",
+    "bytes": 79638,
+    "sha256": "7809f7da806cac2dde0ecd7a1d12c8b2492ed3a6b8eadee9d0c9a69ec1677bb6"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/fs_utils.c",
+    "bytes": 8621,
+    "sha256": "16fce3ddda2393a228d6cf75e405bd467171b8a461ff14028b62cd30d660ae22"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/fs_wget.c",
+    "bytes": 17541,
+    "sha256": "ae86cc45fc8ae848eb0b9dd6d753fba70d732d89276d44e5d992ed7a22b602b6"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/ide.c",
+    "bytes": 22680,
+    "sha256": "69d091969324127ba1af97907b39676964bc8e6e709549ad6b39dc96bcc6dda2"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/iomem.c",
+    "bytes": 8342,
+    "sha256": "9c41bb08a11c11007e8e9606d862e9b69583375169d160e647a1c40737323f72"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/jsemu.c",
+    "bytes": 21669,
+    "sha256": "ca24b8b0340c62e5ed90d5097ecf66fb21c0399cb7abeacd6fbcf0d9bc7d33b1"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/json.c",
+    "bytes": 11736,
+    "sha256": "c7d82ae4fafa5cfad8b84584f146deddb9dee2d1c78f63f82d4827f650af4e42"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/machine.c",
+    "bytes": 17258,
+    "sha256": "253920242f23327202daeb724dc6a35ff24b6dc9fc253bb5f8a48f4af5319b55"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/netinit.sh",
+    "bytes": 1711,
+    "sha256": "4575024ce29b0b7dbd0575e7f5ef79c3facb9bcb7285872c566b409bb96a9fcd"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/pci.c",
+    "bytes": 15950,
+    "sha256": "8507dcba459d8ac4bc4cd33330f9632e76972bae59f8332fbff282aebc7179c0"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/pckbd.c",
+    "bytes": 10207,
+    "sha256": "3c8f39eaf3eccf522241dca2e194285129510e3903b67a8e0d31873cc197a7f1"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/ps2.c",
+    "bytes": 14622,
+    "sha256": "f934718fa5602652772cca900a626233efae71f172cbe341ab01931318c8dcd7"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/riscv_cpu.c",
+    "bytes": 47647,
+    "sha256": "8dfcb3e4d297f21cba39b14b37d98ab8cf9fdb01512eda87724c7b50644c07d8"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/riscv_machine.c",
+    "bytes": 38111,
+    "sha256": "db1e55a3959718d96febf4e1da3f2309d91285073f409cefcd4a5a4860981522"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/sdl.c",
+    "bytes": 7732,
+    "sha256": "872fd0baf7e0dbcc6c97c670a64dfcaefab616e4edf6752111c568d196c6c6c9"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/sha256.c",
+    "bytes": 11914,
+    "sha256": "1b465eca4e6f75f1d0b145bad77db0524616248cd6a02abf1235178de747d08b"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/simplefb.c",
+    "bytes": 4236,
+    "sha256": "89d7267f4726681e2f96584316063a9f538a04320456b9593deb4636630f6c74"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/bootp.c",
+    "bytes": 9153,
+    "sha256": "f401a00ebcfaca83cdb9cc973c9ab19699dbe2f629b24f03223a813fb09058fb"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/cksum.c",
+    "bytes": 3908,
+    "sha256": "f073334649c842d240076fbcdd2591b88148c79b5e8a98db99c3e0c9f107da71"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/if.c",
+    "bytes": 5656,
+    "sha256": "10124147f986695381bba25b4086868124a6fdac98d0c2824158bf7c84d8e90d"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/ip_icmp.c",
+    "bytes": 10152,
+    "sha256": "7745fbd7408e3396f4669f7df270ea07c6bf33e2884f38bc15c1d9ec54602f44"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/ip_input.c",
+    "bytes": 17648,
+    "sha256": "b0e673fa34851e28d991e1a7b246271ae1c842a088c47d8d842afd3356d8ffad"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/ip_output.c",
+    "bytes": 4893,
+    "sha256": "f1f951427cc07f642b2ee3a0ac83eaf584da0c2eb262bb4bc824d2c1495e9937"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/mbuf.c",
+    "bytes": 4525,
+    "sha256": "38a4ea99e8f613164afe4c128f2d2c95deddf306a3be8640f31f2790ae0a1936"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/misc.c",
+    "bytes": 9816,
+    "sha256": "62b6a9c2a78f28cd466951b2c303dbb5a4d5359aca453ad8fe9f07829fcc4f00"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/sbuf.c",
+    "bytes": 3936,
+    "sha256": "f3738d6df859c05c62f21c63e3aa86c327532948673736cfaac2315376998cb0"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/slirp.c",
+    "bytes": 23013,
+    "sha256": "13f7440a00e854925f64fbd282c9ce62c5dc8efa3fb5426fe13fe3e3a779726c"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/socket.c",
+    "bytes": 17773,
+    "sha256": "e84e6efc6f5a7e827752f3d22a53bb0afde8945ea1866ee8d2a66405da12afc8"
+  },
+  {
+    "path": "/home/mcloonan/wash/wash-vm/tinyemu/slirp/tcp_input.c",
+    "bytes": 41947,
+    "sha256": "4b490b96325a967c89a46298867345c912992aa6c68f8f2fdc042ba5235425cd"
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "canopy-probe": {
+    "relocated_equal": true,
+    "bounded_metrics": {
+      "elapsed_seconds": 0.18,
+      "max_rss_kib": 131316,
+      "output_sha256": "47ed21219d6ef515c35f9c8c0c80ae91749bc89d82eb164ebc3582905a6540f8"
+    },
+    "bounded_equal": true
+  },
+  "tags-probe": {
+    "relocated_equal": true,
+    "bounded_metrics": {
+      "elapsed_seconds": 0.17,
+      "max_rss_kib": 132848,
+      "output_sha256": "f7cb3b9710ebfe572620f0bdcf3c26322b7f5c1d5a87d9d8958c804c678e749f"
+    },
+    "bounded_equal": true
+  },
+  "cymbal-probe": {
+    "relocated_equal": true
+  }
+}

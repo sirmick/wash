@@ -1,0 +1,19 @@
+{
+  "artifact": "source-graph.html",
+  "sha256": "74d26e8351886289aaedc9f547070c2ee87c104a68f8f17625ae8a6ce3a21856",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "javascript_errors": [],
+  "screenshots": 8,
+  "checked_flows": [
+    "navigation",
+    "inspector CLI/MCP request",
+    "project-scoped search",
+    "initial build simulation",
+    "explicit refresh simulation",
+    "architecture explanation staleness"
+  ],
+  "runtime_operations": "simulated only"
+}

@@ -1,0 +1,10 @@
+{
+  "suite": "code-index-qa-v0",
+  "projects": 8,
+  "seed_cases": 18,
+  "evidence_anchors": 60,
+  "history_seed_cases": 2,
+  "structural_validation": "passed",
+  "semantic_gold_status": "draft_requires_independent_review",
+  "inference_runs": 0
+}
