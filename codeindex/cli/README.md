@@ -65,8 +65,9 @@ fields should be omitted, not set to null.
 
 `Execute` is shared with MCP. It validates ingress, root confinement, page bounds,
 inspect limits and historical selector syntax. Zero defaults pass unchanged to
-core (limit 50, inspect bytes 16384, related depth 1/outgoing). Cursor/revision
-consistency, depth resource ceilings, exact retained history authorization,
+core (limit 50, inspect bytes 16384, related depth 1/outgoing). Related depth must be 0..model.MaxRelatedDepth (32), also advertised in MCP
+schemas. Core still validates traversal limits. Cursor/revision
+consistency, exact retained history authorization,
 ranking, search normalization and traversal budgets remain core responsibilities.
 
 Tests use `clitest.Fake`, which is explicitly test support and never a production

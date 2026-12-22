@@ -143,8 +143,8 @@ func Execute(ctx context.Context, ops model.Operations, root, name string, raw [
 		}
 		return ops.Search(ctx, *r)
 	case *model.RelatedRequest:
-		if r.ID == "" || r.Depth < 0 {
-			return nil, invalid("related requires id and nonnegative depth")
+		if r.ID == "" || r.Depth < 0 || r.Depth > model.MaxRelatedDepth {
+			return nil, invalid("related requires id and depth within the shared traversal limit")
 		}
 		if r.Direction != "" && r.Direction != model.Incoming && r.Direction != model.Outgoing && r.Direction != model.Both {
 			return nil, invalid("invalid direction")
@@ -166,7 +166,17 @@ func Execute(ctx context.Context, ops model.Operations, root, name string, raw [
 
 // Schema describes the actual JSON wire types, including lossless tagged bytes.
 // Required/conditional semantic selectors are checked by Execute and the core.
-func Schema(value any) map[string]any { return schema(reflect.TypeOf(value)) }
+func Schema(value any) map[string]any {
+	t := reflect.TypeOf(value)
+	result := schema(t)
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == reflect.TypeOf(model.RelatedRequest{}) {
+		result["properties"].(map[string]any)["depth"] = map[string]any{"type": "integer", "minimum": 0, "maximum": model.MaxRelatedDepth, "description": "0 selects the default depth of 1"}
+	}
+	return result
+}
 func schema(t reflect.Type) map[string]any {
 	if t.Kind() == reflect.Pointer {
 		return schema(t.Elem())

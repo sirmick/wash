@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -99,7 +100,7 @@ func TestReadOnlyConfinementAndErrors(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ name, raw, code string }{
-		{"status", `{"root":"/elsewhere"}`, "invalid_argument"}, {"status", `{"surprise":1}`, "invalid_argument"}, {"history", `{"enrich":true}`, "unsupported"}, {"search", `{"limit":501}`, "invalid_argument"}, {"status", `{}`, "stale_revision"},
+		{"status", `{"root":"/elsewhere"}`, "invalid_argument"}, {"status", `{"surprise":1}`, "invalid_argument"}, {"history", `{"enrich":true}`, "unsupported"}, {"related", fmt.Sprintf(`{"id":"node","depth":%d}`, model.MaxRelatedDepth+1), "invalid_argument"}, {"search", `{"limit":501}`, "invalid_argument"}, {"status", `{}`, "stale_revision"},
 	} {
 		r, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "source_" + tc.name, Arguments: json.RawMessage(tc.raw)})
 		if err != nil || !r.IsError || !strings.Contains(r.Content[0].(*mcp.TextContent).Text, tc.code) {

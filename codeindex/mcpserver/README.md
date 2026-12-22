@@ -32,12 +32,12 @@ Source: https://github.com/modelcontextprotocol/go-sdk/tree/v1.2.0
 Its compiled adapter dependency closure adds google/jsonschema-go v0.3.0 and
 yosida95/uritemplate/v3 v3.0.2. The SDK provides initialization/negotiation,
 tools/list, tools/call, framing and cancellation. Module files are coordinated by
-the root owner; this adapter commit intentionally does not modify them.
+the root owner; the approved shared dependency commit is now included.
 
-Validation from the codeindex directory (scratch modfile includes the SDK pin):
+Validation from the codeindex directory using the approved shared module pins:
 
 ```sh
-GOCACHE=/tmp/adapters-build-cache GOWORK=off go test -race -mod=mod -modfile=/tmp/adapters.mod ./cli/... ./mcpserver/...
+GOCACHE=/tmp/adapters-build-cache GOWORK=off go test -race ./cli/... ./mcpserver/...
 ```
 
 `TestProtocolParity` initializes actual SDK client/server sessions over in-memory

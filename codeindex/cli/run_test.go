@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -96,5 +97,29 @@ func TestCLICancellationAndHostUnavailable(t *testing.T) {
 		if code != 1 || out.Len() != 0 || !strings.Contains(stderr.String(), string(cli.Error(operationError).Code)) {
 			t.Fatal(code, out.String(), stderr.String())
 		}
+	}
+}
+
+func TestSharedRelatedDepth(t *testing.T) {
+	calls := 0
+	fake := &clitest.Fake{Call: func(_ context.Context, _ string, r any) (any, error) {
+		calls++
+		if r.(model.RelatedRequest).Depth > model.MaxRelatedDepth {
+			t.Fatal(r)
+		}
+		return model.RelatedResult{}, nil
+	}}
+	for _, depth := range []int{0, 1, model.MaxRelatedDepth, model.MaxRelatedDepth + 1} {
+		_, err := cli.Execute(context.Background(), fake, "/repo", "related", []byte(fmt.Sprintf(`{"id":"node","depth":%d}`, depth)), false)
+		if (err != nil) != (depth > model.MaxRelatedDepth) {
+			t.Fatalf("depth=%d err=%v", depth, err)
+		}
+	}
+	if calls != 3 {
+		t.Fatal(calls)
+	}
+	depth := cli.Schema(&model.RelatedRequest{})["properties"].(map[string]any)["depth"].(map[string]any)
+	if depth["minimum"] != 0 || depth["maximum"] != model.MaxRelatedDepth {
+		t.Fatal(depth)
 	}
 }
