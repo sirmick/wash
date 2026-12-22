@@ -132,8 +132,9 @@ Search includes source text and searchable path/name text while preserving raw
 path identity separately. CLI/MCP/UI must not implement different escaping or
 ranking rules. Every returned inspectable hit ID must work with Inspect in the
 same root/revision; source chunk IDs retain their exact range and file context.
-Empty Related direction means outgoing, depth 0 means 1; implementation rejects
-negative/excessive depth and reports truncation when budgets limit expansion.
+Empty Related direction means outgoing, depth 0 means 1; the shared
+model.MaxRelatedDepth is 32. Core and adapters reject negative or greater depths
+and report truncation when budgets limit expansion.
 Candidates/unresolved edges are excluded unless IncludeCandidates is true.
 Inspect MaxBytes 0 means 16384; negative values are invalid and maximum is 1 MiB.
 ContextLines defaults to 0, maximum 1000. For current symbols, Location.Range stays
