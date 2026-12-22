@@ -53,7 +53,7 @@ func TestTextWireRejectsMalformed(t *testing.T) {
 }
 func TestRetrievalTextIsReadable(t *testing.T) {
 	values := []any{
-		InspectResult{Location: Location{Path: "main.go"}, Excerpt: Text("func main()")},
+		InspectResult{Location: &Location{Path: "main.go"}, Excerpt: Text("func main()")},
 		SearchHit{Excerpt: Text("func main()")},
 		Commit{Message: Text("func main()"), Author: GitPerson{Name: Text("猫"), Email: Text("a@example.org")}},
 	}

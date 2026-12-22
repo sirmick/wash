@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 53
+revision = 74
 
 [[node]]
   id = "M1"
@@ -55,8 +55,8 @@ revision = 53
   parent = "M1"
   needs = ["contracts"]
   body = "gotreesitter/tag-query adapter, explicit capabilities/errors, exact byte spans and deterministic identities; useful target/entry overview. Reuse tested Canopy facts selectively. No confident name-only resolution."
-  state = "active"
-  revision = 51
+  state = "reported"
+  revision = 73
 
 [[node]]
   id = "history"
@@ -95,8 +95,8 @@ revision = 53
   parent = "M1"
   needs = ["contracts"]
   body = "Git-style freshness, racy-clean checks, exclusions and complete-walk deletion; SQLite/FTS5 active state, deterministic bounded queries, affected-scope invalidation and GC. Failed refresh preserves current index; no retained snapshot subsystem."
-  state = "active"
-  revision = 47
+  state = "done"
+  revision = 72
 
 [[node]]
   id = "scenarios"
@@ -115,8 +115,9 @@ revision = 53
   parent = "M1"
   needs = ["extract"]
   body = "Extraction baseline leaves all calls/imports unresolved. Add tested static import-to-file/package links and useful scoped candidate call targets where evidence supports them; confirmed only with sound language rules. Keep dynamic/shadowed/ambiguous cases explicit. Validate before ingest acceptance; no compiler-wide semantic promise."
-  state = "todo"
-  revision = 32
+  state = "reported"
+  revision = 74
+  overrides = ["2026-12-22: started by Orchestrator before extract (reported): The corrected extraction code at a0ca952a is frozen; remaining extractor work is overview-only role classification. Linking owns separate extract/** paths and cannot be accepted until the baseline extraction review passes.", "2026-12-22: started by Orchestrator before extract (active): Read-only review of immutable linking candidate can run in parallel with baseline extraction review. Resolve acceptance and integration remain gated on accepted extract."]
 
 [[node]]
   id = "adapters"
@@ -125,5 +126,5 @@ revision = 53
   parent = "M1"
   needs = ["contracts"]
   body = "Implement thin testable transports over model.Operations using fake operations first. Same root scope, defaults, validation, readable wire and errors; stdio MCP, bounded output/cancellation and read-only mode. No engine/storage duplication or invented success. Real engine wiring remains interfaces node."
-  state = "todo"
-  revision = 50
+  state = "reported"
+  revision = 69

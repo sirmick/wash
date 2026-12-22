@@ -87,14 +87,17 @@ type InspectRequest struct {
 type InspectResult struct {
 	Meta
 	// Historical repeats the selector only after verifying its exact retained change provenance.
-	Historical   *HistoricalSource `json:"historical,omitempty"`
-	Location     Location          `json:"location"`
-	File         *FileRecord       `json:"file,omitempty"`
-	Definition   *Definition       `json:"definition,omitempty"`
-	Reference    *Reference        `json:"reference,omitempty"`
-	Excerpt      Text              `json:"excerpt"`
-	ExcerptRange *Range            `json:"excerpt_range,omitempty"`
-	Truncated    bool              `json:"truncated"`
+	Historical *HistoricalSource `json:"historical,omitempty"`
+	// Location is absent for non-file nodes (components and Git commits).
+	Location     *Location   `json:"location,omitempty"`
+	Component    *Component  `json:"component,omitempty"`
+	Commit       *Commit     `json:"commit,omitempty"`
+	File         *FileRecord `json:"file,omitempty"`
+	Definition   *Definition `json:"definition,omitempty"`
+	Reference    *Reference  `json:"reference,omitempty"`
+	Excerpt      Text        `json:"excerpt"`
+	ExcerptRange *Range      `json:"excerpt_range,omitempty"`
+	Truncated    bool        `json:"truncated"`
 }
 type SearchCorpus string
 
