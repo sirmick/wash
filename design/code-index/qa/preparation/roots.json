@@ -1,0 +1,10 @@
+{
+  "wash": "/home/mcloonan/wash/tmp/source-graph-corpus/wash",
+  "redoubt": "/home/mcloonan/wash/tmp/source-graph-corpus/redoubt",
+  "flask": "/home/mcloonan/wash/tmp/source-graph-corpus/flask",
+  "ripgrep": "/home/mcloonan/wash/tmp/source-graph-corpus/ripgrep",
+  "curl": "/home/mcloonan/wash/tmp/source-graph-corpus/curl",
+  "fmt": "/home/mcloonan/wash/tmp/source-graph-corpus/fmt",
+  "vite": "/home/mcloonan/wash/tmp/source-graph-corpus/vite",
+  "prometheus": "/home/mcloonan/wash/tmp/source-graph-corpus/prometheus"
+}
