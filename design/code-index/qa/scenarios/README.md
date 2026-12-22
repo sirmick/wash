@@ -26,7 +26,8 @@ Each scenario contains a live `primary/` repo, optional `peer/`, `manifest.json`
 31 checkpoints across 12 scenarios, with relative root names and no scratch paths.
 Before/intermediate/after manifests capture SHA-256, size, mode, nanosecond mtime,
 source syntax, eligibility, HEAD/tree/refs, ordered parents, parent-relative changes,
-known-object presence and historical path probes. Canonical schema v2 uses
+known-object presence and historical path probes. Root commits have an empty-tree
+delta with null parent/ordinal and `base: empty_tree`; this is not a synthetic parent. Canonical schema v2 uses
 `git.working_tree_changes`, computed from actual file bytes/modes against HEAD blobs;
 it bypasses Git index stat-cache decisions. Recipes preserve every source
 version needed to replay transitions. Re-run into a new root to inspect earlier
@@ -57,8 +58,10 @@ provided `index_root`; it must not mutate the live sources. The request supplies
 - checkpoint `exclude_patterns` (currently literal beta.py exclusion) and
   `refresh_request`: normal, fail_before_publish or cancel_before_publish.
 
-Return JSON `{ "status": "PASS|FAIL|BLOCKED", "evidence": [...], "gaps": [...] }`
-and exit 0. Nonzero exit, malformed JSON, FAIL or 120-second timeout aborts replay,
+Return a JSON object `{ "status": "PASS|FAIL|BLOCKED", "evidence": [...], "gaps": [...] }`
+and exit 0. `evidence` must be a list of strings or objects; `gaps` must be a list
+of strings. Validation uses explicit exceptions and remains enabled under Python `-O`. Launch OSError (recorded as exit 127), nonzero exit, malformed JSON/shape, FAIL or
+120-second timeout aborts replay,
 retaining checkpoint and adapter evidence for diagnosis. PASS must be grounded in
 saved exact CLI/API calls, outputs, source/index revisions and comparisons; merely
 accepting the request does not pass acceptance. BLOCKED is a legitimate gap result.
@@ -90,3 +93,13 @@ objects. Physically missing/corrupted object handling and shallow ancestors are 
 simulated here (the prepared public corpus already supplies shallow-history cases).
 Ref rewind retains abandoned objects, allowing reachability filtering to be tested
 without relying on pruning or reflog expiry. Merge changes retain parent ordinals.
+
+Adapter regression command (normal and optimized builder subprocesses):
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 design/code-index/qa/scenarios/verify-adapter.py \
+  --root "$WASH_FIXTURES/adapter-verification-1"
+```
+
+See `REVIEW_FOLLOWUP_REPORT.md` for the current verification after root-delta and
+adapter fixes; prior reports preserve the original failures and intermediate results.

@@ -1,0 +1,1373 @@
+{
+  "source_runs": [
+    {
+      "canonical_sha256": "1d4c41dc1370de354d554b2a31bf761d3943e2f16e9652ede7d323f57c649782",
+      "check_count": 52,
+      "checkpoint_count": 31,
+      "checks": [
+        "identical canonical manifests across independent builds",
+        "canonical equality build 3",
+        "canonical equality build 4",
+        "canonical equality build 5",
+        "forced clean porcelain remains diagnostic",
+        "content oracle detects edit despite clean porcelain",
+        "porcelain excluded from canonical truth",
+        "unchanged complete source and Git state",
+        "touch changes mtime only",
+        "same size and restored mtime with different hash",
+        "same-size content delta preserved",
+        "rename changes definition syntax",
+        "delete removes path",
+        "deleted content delta preserved",
+        "caller source unchanged across deletion",
+        "same-name addition and parameter shadow",
+        "import redirected with unchanged call syntax",
+        "move preserves bytes with new path",
+        "exclusion changes eligibility without deleting bytes",
+        "independent checkout content delta preserved",
+        "independent checkout bytes remain baseline",
+        "root commit has empty-tree additions oracle",
+        "two ordered merge parents and distinct parent deltas",
+        "fast-forward gains exactly one direct descendant",
+        "rewind removes reachable commit but retains object",
+        "rewrite produces new sibling and excludes old history",
+        "historical deleted path available only before",
+        "nonexistent path unavailable at both revisions",
+        "failed-refresh staging bytes and parse-error setup",
+        "failure and cancellation adapter requests explicit",
+        "all index runs marked BLOCKED",
+        "existing output refused",
+        "protected path refused /home/mcloonan/redoubt/new-fixture",
+        "protected path refused /home/mcloonan/wash/tmp/source-graph-corpus/new-fixture",
+        "Git connectivity failed_refresh/primary",
+        "Git connectivity fast_forward/primary",
+        "Git connectivity historical_deleted_path/primary",
+        "Git connectivity import_target/primary",
+        "Git connectivity independent_checkouts/primary",
+        "Git connectivity move_exclusion/primary",
+        "Git connectivity rename_delete/primary",
+        "Git connectivity rewind_rewrite/primary",
+        "Git connectivity same_name_shadow/primary",
+        "Git connectivity same_size_restored_mtime/primary",
+        "Git connectivity two_parent_merge/primary",
+        "Git connectivity unchanged_touch/primary",
+        "Git connectivity independent_checkouts/peer",
+        "timing probe changes ctime nanoseconds within same second",
+        "timing probe immediate bytes remain visible",
+        "delayed probe crosses ctime second",
+        "delayed Git status observes changed bytes",
+        "delayed content change remains visible"
+      ],
+      "git_connectivity": [
+        {
+          "exit": 0,
+          "repo": "failed_refresh/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "fast_forward/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "historical_deleted_path/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "import_target/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "independent_checkouts/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "move_exclusion/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "rename_delete/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "rewind_rewrite/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "same_name_shadow/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "same_size_restored_mtime/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "two_parent_merge/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "unchanged_touch/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "independent_checkouts/peer",
+          "stderr": "",
+          "stdout": ""
+        }
+      ],
+      "index_acceptance": "BLOCKED; no adapter or integrated implementation",
+      "repeated_builds": 5,
+      "scenario_count": 12,
+      "status": "PASS",
+      "timing": {
+        "delayed": {
+          "manifest": {
+            "files": [
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "sha256": "4002d9caca8a8dd18ff9646e92fe9b06544f4a50206fe3d6a64c6ba430fd5274",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "sha256": "7c810518eb232e45e0660cc9809fd58ab2249bc8fc75fd2aa5b543b38bd5baa6",
+                "size": 55,
+                "syntax": {
+                  "calls": [
+                    {
+                      "line": 4,
+                      "text": "value"
+                    }
+                  ],
+                  "definitions": [
+                    {
+                      "line": 3,
+                      "name": "run",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": [
+                    "from alpha import value"
+                  ]
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "sha256": "0397240570f7c6cac382b04ed7a2ae6e29d5faea121c3e854e6b3c16ac5be8c2",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              }
+            ],
+            "git": {
+              "head": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+              "history": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "parent_changes": [
+                    {
+                      "base": "empty_tree",
+                      "name_status": [
+                        "A\talpha.py",
+                        "A\tapp.py",
+                        "A\tbeta.py"
+                      ],
+                      "parent": null,
+                      "parent_ordinal": null
+                    }
+                  ],
+                  "parents": [],
+                  "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+                }
+              ],
+              "known_objects_present": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "present": true
+                }
+              ],
+              "path_probes": [
+                {
+                  "available": true,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "alpha.py",
+                  "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                },
+                {
+                  "available": false,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "never.py",
+                  "sha256": null
+                }
+              ],
+              "refs": [
+                "refs/heads/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418"
+              ],
+              "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8",
+              "working_tree_changes": [
+                {
+                  "after": {
+                    "mode": "100644",
+                    "sha256": "4002d9caca8a8dd18ff9646e92fe9b06544f4a50206fe3d6a64c6ba430fd5274"
+                  },
+                  "before": {
+                    "mode": "100644",
+                    "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                  },
+                  "kind": "modified",
+                  "path": "alpha.py"
+                }
+              ]
+            }
+          },
+          "observations": {
+            "files": [
+              {
+                "ctime_ns": 1797980065228521264,
+                "device": 49,
+                "inode": 5049656,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "size": 27
+              },
+              {
+                "ctime_ns": 1797980064069516481,
+                "device": 49,
+                "inode": 5049655,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "size": 55
+              },
+              {
+                "ctime_ns": 1797980064068516478,
+                "device": 49,
+                "inode": 5049657,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "size": 27
+              }
+            ],
+            "git_status_porcelain": " M alpha.py\n"
+          }
+        },
+        "immediate": {
+          "manifest": {
+            "files": [
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "sha256": "01e0e0c901b581c837a822bac0404836d2d32872342fbfbb324d884733c9fa82",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "sha256": "7c810518eb232e45e0660cc9809fd58ab2249bc8fc75fd2aa5b543b38bd5baa6",
+                "size": 55,
+                "syntax": {
+                  "calls": [
+                    {
+                      "line": 4,
+                      "text": "value"
+                    }
+                  ],
+                  "definitions": [
+                    {
+                      "line": 3,
+                      "name": "run",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": [
+                    "from alpha import value"
+                  ]
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "sha256": "0397240570f7c6cac382b04ed7a2ae6e29d5faea121c3e854e6b3c16ac5be8c2",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              }
+            ],
+            "git": {
+              "head": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+              "history": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "parent_changes": [
+                    {
+                      "base": "empty_tree",
+                      "name_status": [
+                        "A\talpha.py",
+                        "A\tapp.py",
+                        "A\tbeta.py"
+                      ],
+                      "parent": null,
+                      "parent_ordinal": null
+                    }
+                  ],
+                  "parents": [],
+                  "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+                }
+              ],
+              "known_objects_present": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "present": true
+                }
+              ],
+              "path_probes": [
+                {
+                  "available": true,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "alpha.py",
+                  "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                },
+                {
+                  "available": false,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "never.py",
+                  "sha256": null
+                }
+              ],
+              "refs": [
+                "refs/heads/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418"
+              ],
+              "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8",
+              "working_tree_changes": [
+                {
+                  "after": {
+                    "mode": "100644",
+                    "sha256": "01e0e0c901b581c837a822bac0404836d2d32872342fbfbb324d884733c9fa82"
+                  },
+                  "before": {
+                    "mode": "100644",
+                    "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                  },
+                  "kind": "modified",
+                  "path": "alpha.py"
+                }
+              ]
+            }
+          },
+          "observations": {
+            "files": [
+              {
+                "ctime_ns": 1797980064100844157,
+                "device": 49,
+                "inode": 5049656,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "size": 27
+              },
+              {
+                "ctime_ns": 1797980064069516481,
+                "device": 49,
+                "inode": 5049655,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "size": 55
+              },
+              {
+                "ctime_ns": 1797980064068516478,
+                "device": 49,
+                "inode": 5049657,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "size": 27
+              }
+            ],
+            "git_status_porcelain": ""
+          }
+        },
+        "index_debug_before": "alpha.py\n  ctime: 1797980064:59282740\n  mtime: 1700000000:0\n  dev: 49\tino: 5049656\n  uid: 1447391350\tgid: 1447391350\n  size: 27\tflags: 0\n",
+        "note": "Immediate detection can vary with Git/filesystem stat precision; delayed detection and content changes are required.",
+        "same_second_status_detected_edit": false
+      }
+    },
+    {
+      "canonical_sha256": "1d4c41dc1370de354d554b2a31bf761d3943e2f16e9652ede7d323f57c649782",
+      "check_count": 52,
+      "checkpoint_count": 31,
+      "checks": [
+        "identical canonical manifests across independent builds",
+        "canonical equality build 3",
+        "canonical equality build 4",
+        "canonical equality build 5",
+        "forced clean porcelain remains diagnostic",
+        "content oracle detects edit despite clean porcelain",
+        "porcelain excluded from canonical truth",
+        "unchanged complete source and Git state",
+        "touch changes mtime only",
+        "same size and restored mtime with different hash",
+        "same-size content delta preserved",
+        "rename changes definition syntax",
+        "delete removes path",
+        "deleted content delta preserved",
+        "caller source unchanged across deletion",
+        "same-name addition and parameter shadow",
+        "import redirected with unchanged call syntax",
+        "move preserves bytes with new path",
+        "exclusion changes eligibility without deleting bytes",
+        "independent checkout content delta preserved",
+        "independent checkout bytes remain baseline",
+        "root commit has empty-tree additions oracle",
+        "two ordered merge parents and distinct parent deltas",
+        "fast-forward gains exactly one direct descendant",
+        "rewind removes reachable commit but retains object",
+        "rewrite produces new sibling and excludes old history",
+        "historical deleted path available only before",
+        "nonexistent path unavailable at both revisions",
+        "failed-refresh staging bytes and parse-error setup",
+        "failure and cancellation adapter requests explicit",
+        "all index runs marked BLOCKED",
+        "existing output refused",
+        "protected path refused /home/mcloonan/redoubt/new-fixture",
+        "protected path refused /home/mcloonan/wash/tmp/source-graph-corpus/new-fixture",
+        "Git connectivity failed_refresh/primary",
+        "Git connectivity fast_forward/primary",
+        "Git connectivity historical_deleted_path/primary",
+        "Git connectivity import_target/primary",
+        "Git connectivity independent_checkouts/primary",
+        "Git connectivity move_exclusion/primary",
+        "Git connectivity rename_delete/primary",
+        "Git connectivity rewind_rewrite/primary",
+        "Git connectivity same_name_shadow/primary",
+        "Git connectivity same_size_restored_mtime/primary",
+        "Git connectivity two_parent_merge/primary",
+        "Git connectivity unchanged_touch/primary",
+        "Git connectivity independent_checkouts/peer",
+        "timing probe changes ctime nanoseconds within same second",
+        "timing probe immediate bytes remain visible",
+        "delayed probe crosses ctime second",
+        "delayed Git status observes changed bytes",
+        "delayed content change remains visible"
+      ],
+      "git_connectivity": [
+        {
+          "exit": 0,
+          "repo": "failed_refresh/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "fast_forward/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "historical_deleted_path/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "import_target/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "independent_checkouts/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "move_exclusion/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "rename_delete/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "rewind_rewrite/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "same_name_shadow/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "same_size_restored_mtime/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "two_parent_merge/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "unchanged_touch/primary",
+          "stderr": "",
+          "stdout": ""
+        },
+        {
+          "exit": 0,
+          "repo": "independent_checkouts/peer",
+          "stderr": "",
+          "stdout": ""
+        }
+      ],
+      "index_acceptance": "BLOCKED; no adapter or integrated implementation",
+      "repeated_builds": 5,
+      "scenario_count": 12,
+      "status": "PASS",
+      "timing": {
+        "delayed": {
+          "manifest": {
+            "files": [
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "sha256": "4002d9caca8a8dd18ff9646e92fe9b06544f4a50206fe3d6a64c6ba430fd5274",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "sha256": "7c810518eb232e45e0660cc9809fd58ab2249bc8fc75fd2aa5b543b38bd5baa6",
+                "size": 55,
+                "syntax": {
+                  "calls": [
+                    {
+                      "line": 4,
+                      "text": "value"
+                    }
+                  ],
+                  "definitions": [
+                    {
+                      "line": 3,
+                      "name": "run",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": [
+                    "from alpha import value"
+                  ]
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "sha256": "0397240570f7c6cac382b04ed7a2ae6e29d5faea121c3e854e6b3c16ac5be8c2",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              }
+            ],
+            "git": {
+              "head": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+              "history": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "parent_changes": [
+                    {
+                      "base": "empty_tree",
+                      "name_status": [
+                        "A\talpha.py",
+                        "A\tapp.py",
+                        "A\tbeta.py"
+                      ],
+                      "parent": null,
+                      "parent_ordinal": null
+                    }
+                  ],
+                  "parents": [],
+                  "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+                }
+              ],
+              "known_objects_present": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "present": true
+                }
+              ],
+              "path_probes": [
+                {
+                  "available": true,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "alpha.py",
+                  "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                },
+                {
+                  "available": false,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "never.py",
+                  "sha256": null
+                }
+              ],
+              "refs": [
+                "refs/heads/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418"
+              ],
+              "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8",
+              "working_tree_changes": [
+                {
+                  "after": {
+                    "mode": "100644",
+                    "sha256": "4002d9caca8a8dd18ff9646e92fe9b06544f4a50206fe3d6a64c6ba430fd5274"
+                  },
+                  "before": {
+                    "mode": "100644",
+                    "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                  },
+                  "kind": "modified",
+                  "path": "alpha.py"
+                }
+              ]
+            }
+          },
+          "observations": {
+            "files": [
+              {
+                "ctime_ns": 1797980088228672606,
+                "device": 49,
+                "inode": 5054883,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "size": 27
+              },
+              {
+                "ctime_ns": 1797980087066611558,
+                "device": 49,
+                "inode": 5054882,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "size": 55
+              },
+              {
+                "ctime_ns": 1797980087066611558,
+                "device": 49,
+                "inode": 5054884,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "size": 27
+              }
+            ],
+            "git_status_porcelain": " M alpha.py\n"
+          }
+        },
+        "immediate": {
+          "manifest": {
+            "files": [
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "sha256": "01e0e0c901b581c837a822bac0404836d2d32872342fbfbb324d884733c9fa82",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "sha256": "7c810518eb232e45e0660cc9809fd58ab2249bc8fc75fd2aa5b543b38bd5baa6",
+                "size": 55,
+                "syntax": {
+                  "calls": [
+                    {
+                      "line": 4,
+                      "text": "value"
+                    }
+                  ],
+                  "definitions": [
+                    {
+                      "line": 3,
+                      "name": "run",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": [
+                    "from alpha import value"
+                  ]
+                }
+              },
+              {
+                "eligible": true,
+                "mode": 420,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "sha256": "0397240570f7c6cac382b04ed7a2ae6e29d5faea121c3e854e6b3c16ac5be8c2",
+                "size": 27,
+                "syntax": {
+                  "calls": [],
+                  "definitions": [
+                    {
+                      "line": 1,
+                      "name": "value",
+                      "parameters": []
+                    }
+                  ],
+                  "imports": []
+                }
+              }
+            ],
+            "git": {
+              "head": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+              "history": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "parent_changes": [
+                    {
+                      "base": "empty_tree",
+                      "name_status": [
+                        "A\talpha.py",
+                        "A\tapp.py",
+                        "A\tbeta.py"
+                      ],
+                      "parent": null,
+                      "parent_ordinal": null
+                    }
+                  ],
+                  "parents": [],
+                  "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8"
+                }
+              ],
+              "known_objects_present": [
+                {
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "present": true
+                }
+              ],
+              "path_probes": [
+                {
+                  "available": true,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "alpha.py",
+                  "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                },
+                {
+                  "available": false,
+                  "commit": "2b7d31a5c69691f6d4cbe4691d2b920bf1bac418",
+                  "path": "never.py",
+                  "sha256": null
+                }
+              ],
+              "refs": [
+                "refs/heads/main 2b7d31a5c69691f6d4cbe4691d2b920bf1bac418"
+              ],
+              "tree": "517bc8892387b561844f02bb1fd26bb29d7c8ff8",
+              "working_tree_changes": [
+                {
+                  "after": {
+                    "mode": "100644",
+                    "sha256": "01e0e0c901b581c837a822bac0404836d2d32872342fbfbb324d884733c9fa82"
+                  },
+                  "before": {
+                    "mode": "100644",
+                    "sha256": "9e81d414a7e1075d755be5a538ad32605ff3ad043e20b4be9b8ce9835a135dc3"
+                  },
+                  "kind": "modified",
+                  "path": "alpha.py"
+                }
+              ]
+            }
+          },
+          "observations": {
+            "files": [
+              {
+                "ctime_ns": 1797980087100380248,
+                "device": 49,
+                "inode": 5054883,
+                "mtime_ns": 1700000000000000000,
+                "path": "alpha.py",
+                "size": 27
+              },
+              {
+                "ctime_ns": 1797980087066611558,
+                "device": 49,
+                "inode": 5054882,
+                "mtime_ns": 1700000000000000000,
+                "path": "app.py",
+                "size": 55
+              },
+              {
+                "ctime_ns": 1797980087066611558,
+                "device": 49,
+                "inode": 5054884,
+                "mtime_ns": 1700000000000000000,
+                "path": "beta.py",
+                "size": 27
+              }
+            ],
+            "git_status_porcelain": ""
+          }
+        },
+        "index_debug_before": "alpha.py\n  ctime: 1797980087:58393040\n  mtime: 1700000000:0\n  dev: 49\tino: 5054883\n  uid: 1447391350\tgid: 1447391350\n  size: 27\tflags: 0\n",
+        "note": "Immediate detection can vary with Git/filesystem stat precision; delayed detection and content changes are required.",
+        "same_second_status_detected_edit": false
+      }
+    }
+  ],
+  "adapter_run": {
+    "check_count": 63,
+    "checks": [
+      "missing-normal stops and persists FAIL",
+      "missing-normal preserves checkpoint and observations",
+      "missing-normal preserves launch OSError",
+      "not-executable-normal stops and persists FAIL",
+      "not-executable-normal preserves checkpoint and observations",
+      "not-executable-normal preserves launch OSError",
+      "not-json-normal stops and persists FAIL",
+      "not-json-normal preserves checkpoint and observations",
+      "not-json-normal preserves original output",
+      "not-object-normal stops and persists FAIL",
+      "not-object-normal preserves checkpoint and observations",
+      "not-object-normal preserves original output",
+      "missing-key-normal stops and persists FAIL",
+      "missing-key-normal preserves checkpoint and observations",
+      "missing-key-normal preserves original output",
+      "bad-status-normal stops and persists FAIL",
+      "bad-status-normal preserves checkpoint and observations",
+      "bad-status-normal preserves original output",
+      "evidence-not-list-normal stops and persists FAIL",
+      "evidence-not-list-normal preserves checkpoint and observations",
+      "evidence-not-list-normal preserves original output",
+      "evidence-bad-item-normal stops and persists FAIL",
+      "evidence-bad-item-normal preserves checkpoint and observations",
+      "evidence-bad-item-normal preserves original output",
+      "gaps-not-list-normal stops and persists FAIL",
+      "gaps-not-list-normal preserves checkpoint and observations",
+      "gaps-not-list-normal preserves original output",
+      "gaps-bad-item-normal stops and persists FAIL",
+      "gaps-bad-item-normal preserves checkpoint and observations",
+      "gaps-bad-item-normal preserves original output",
+      "missing-optimized stops and persists FAIL",
+      "missing-optimized preserves checkpoint and observations",
+      "missing-optimized preserves launch OSError",
+      "not-executable-optimized stops and persists FAIL",
+      "not-executable-optimized preserves checkpoint and observations",
+      "not-executable-optimized preserves launch OSError",
+      "not-json-optimized stops and persists FAIL",
+      "not-json-optimized preserves checkpoint and observations",
+      "not-json-optimized preserves original output",
+      "not-object-optimized stops and persists FAIL",
+      "not-object-optimized preserves checkpoint and observations",
+      "not-object-optimized preserves original output",
+      "missing-key-optimized stops and persists FAIL",
+      "missing-key-optimized preserves checkpoint and observations",
+      "missing-key-optimized preserves original output",
+      "bad-status-optimized stops and persists FAIL",
+      "bad-status-optimized preserves checkpoint and observations",
+      "bad-status-optimized preserves original output",
+      "evidence-not-list-optimized stops and persists FAIL",
+      "evidence-not-list-optimized preserves checkpoint and observations",
+      "evidence-not-list-optimized preserves original output",
+      "evidence-bad-item-optimized stops and persists FAIL",
+      "evidence-bad-item-optimized preserves checkpoint and observations",
+      "evidence-bad-item-optimized preserves original output",
+      "gaps-not-list-optimized stops and persists FAIL",
+      "gaps-not-list-optimized preserves checkpoint and observations",
+      "gaps-not-list-optimized preserves original output",
+      "gaps-bad-item-optimized stops and persists FAIL",
+      "gaps-bad-item-optimized preserves checkpoint and observations",
+      "gaps-bad-item-optimized preserves original output",
+      "accept valid PASS",
+      "accept valid FAIL",
+      "accept valid BLOCKED"
+    ],
+    "index_executed": false,
+    "records": [
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 127,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Expecting value: line 1 column 1 (char 0)"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "[Errno 2] No such file or directory: '/tmp/sourcegraph-adapter-followup-1/missing-adapter'",
+          "stdout": ""
+        },
+        "builder_exit": 1,
+        "case": "missing",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 127,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Expecting value: line 1 column 1 (char 0)"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "[Errno 13] Permission denied: '/tmp/sourcegraph-adapter-followup-1/not-executable-adapter'",
+          "stdout": ""
+        },
+        "builder_exit": 1,
+        "case": "not-executable",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Expecting value: line 1 column 1 (char 0)"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "invalid-json\n"
+        },
+        "builder_exit": 1,
+        "case": "not-json",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter response must be an object"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "[]\n"
+        },
+        "builder_exit": 1,
+        "case": "not-object",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter gaps must be a list of strings"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"PASS\",\"evidence\":[]}\n"
+        },
+        "builder_exit": 1,
+        "case": "missing-key",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter status must be PASS, FAIL or BLOCKED"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":[],\"evidence\":[],\"gaps\":[]}\n"
+        },
+        "builder_exit": 1,
+        "case": "bad-status",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter evidence must be a list of strings or objects"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"PASS\",\"evidence\":\"claimed\",\"gaps\":[]}\n"
+        },
+        "builder_exit": 1,
+        "case": "evidence-not-list",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter evidence must be a list of strings or objects"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"PASS\",\"evidence\":[7],\"gaps\":[]}\n"
+        },
+        "builder_exit": 1,
+        "case": "evidence-bad-item",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter gaps must be a list of strings"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"BLOCKED\",\"evidence\":[],\"gaps\":{}}\n"
+        },
+        "builder_exit": 1,
+        "case": "gaps-not-list",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter gaps must be a list of strings"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"BLOCKED\",\"evidence\":[],\"gaps\":[{}]}\n"
+        },
+        "builder_exit": 1,
+        "case": "gaps-bad-item",
+        "optimized": false
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 127,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Expecting value: line 1 column 1 (char 0)"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "[Errno 2] No such file or directory: '/tmp/sourcegraph-adapter-followup-1/missing-adapter'",
+          "stdout": ""
+        },
+        "builder_exit": 1,
+        "case": "missing",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 127,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Expecting value: line 1 column 1 (char 0)"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "[Errno 13] Permission denied: '/tmp/sourcegraph-adapter-followup-1/not-executable-adapter'",
+          "stdout": ""
+        },
+        "builder_exit": 1,
+        "case": "not-executable",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Expecting value: line 1 column 1 (char 0)"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "invalid-json\n"
+        },
+        "builder_exit": 1,
+        "case": "not-json",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter response must be an object"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "[]\n"
+        },
+        "builder_exit": 1,
+        "case": "not-object",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter gaps must be a list of strings"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"PASS\",\"evidence\":[]}\n"
+        },
+        "builder_exit": 1,
+        "case": "missing-key",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter status must be PASS, FAIL or BLOCKED"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":[],\"evidence\":[],\"gaps\":[]}\n"
+        },
+        "builder_exit": 1,
+        "case": "bad-status",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter evidence must be a list of strings or objects"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"PASS\",\"evidence\":\"claimed\",\"gaps\":[]}\n"
+        },
+        "builder_exit": 1,
+        "case": "evidence-not-list",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter evidence must be a list of strings or objects"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"PASS\",\"evidence\":[7],\"gaps\":[]}\n"
+        },
+        "builder_exit": 1,
+        "case": "evidence-bad-item",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter gaps must be a list of strings"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"BLOCKED\",\"evidence\":[],\"gaps\":{}}\n"
+        },
+        "builder_exit": 1,
+        "case": "gaps-not-list",
+        "optimized": true
+      },
+      {
+        "adapter_result": {
+          "checkpoint": "before",
+          "exit": 0,
+          "result": {
+            "evidence": [],
+            "gaps": [
+              "Invalid adapter response: Adapter gaps must be a list of strings"
+            ],
+            "status": "FAIL"
+          },
+          "stderr": "",
+          "stdout": "{\"status\":\"BLOCKED\",\"evidence\":[],\"gaps\":[{}]}\n"
+        },
+        "builder_exit": 1,
+        "case": "gaps-bad-item",
+        "optimized": true
+      }
+    ],
+    "status": "PASS"
+  },
+  "raw_roots": [
+    "/tmp/sourcegraph-review-followup-1",
+    "/tmp/sourcegraph-review-followup-2",
+    "/tmp/sourcegraph-adapter-followup-1"
+  ]
+}

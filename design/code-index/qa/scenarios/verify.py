@@ -60,6 +60,8 @@ f=files('move_exclusion','excluded')
 check('exclusion changes eligibility without deleting bytes',not f['beta.py']['eligible'] and f['beta.py']['sha256']==files('move_exclusion','before')['beta.py']['sha256'])
 check('independent checkout content delta preserved',state('independent_checkouts','diverged')['git']['working_tree_changes'][0]['path']=='alpha.py' and state('independent_checkouts','diverged','peer')['git']['working_tree_changes']==[])
 check('independent checkout bytes remain baseline',files('independent_checkouts','diverged','peer')==files('independent_checkouts','before') and files('independent_checkouts','diverged')['alpha.py']['sha256']!=files('independent_checkouts','diverged','peer')['alpha.py']['sha256'])
+root_commit=state('two_parent_merge','before')['git']['history'][0]
+check('root commit has empty-tree additions oracle',root_commit['parents']==[] and root_commit['parent_changes']==[{'parent_ordinal':None,'parent':None,'base':'empty_tree','name_status':['A\talpha.py','A\tapp.py','A\tbeta.py']}])
 h=state('two_parent_merge','merged')['git']['history'][0]
 check('two ordered merge parents and distinct parent deltas',len(h['parents'])==2 and h['parent_changes'][0]['name_status']==['A\tside.py'] and h['parent_changes'][1]['name_status']==['A\tmain_only.py'])
 h=state('fast_forward','extended')['git']['history']

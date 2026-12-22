@@ -18,6 +18,18 @@ def digest(data):
 def save(path, value):
     path.write_text(json.dumps(value, sort_keys=True, indent=2) + '\n')
 
+def adapter_answer(raw):
+    answer=json.loads(raw)
+    if not isinstance(answer,dict):
+        raise ValueError('Adapter response must be an object')
+    if not isinstance(answer.get('status'),str) or answer['status'] not in ('PASS','FAIL','BLOCKED'):
+        raise ValueError('Adapter status must be PASS, FAIL or BLOCKED')
+    if not isinstance(answer.get('evidence'),list) or not all(isinstance(v,(str,dict)) for v in answer['evidence']):
+        raise ValueError('Adapter evidence must be a list of strings or objects')
+    if not isinstance(answer.get('gaps'),list) or not all(isinstance(v,str) for v in answer['gaps']):
+        raise ValueError('Adapter gaps must be a list of strings')
+    return answer
+
 def safe_root(path):
     root = path.resolve()
     allowed = [Path('/tmp').resolve()]
@@ -136,6 +148,8 @@ class Fixture:
             for ordinal,parent in enumerate(parents):
                 delta=out('diff','--no-renames','--name-status',parent,oid).splitlines()
                 changes.append({'parent_ordinal':ordinal,'parent':parent,'name_status':delta})
+            if not parents:
+                changes.append({'parent_ordinal':None,'parent':None,'base':'empty_tree','name_status':out('diff-tree','--root','--no-commit-id','--no-renames','--name-status','-r',oid).splitlines()})
             history.append({'commit':oid,'tree':out('rev-parse',oid+'^{tree}'),'parents':parents,'parent_changes':changes})
         probes=[]
         for rev in dict.fromkeys([self.baseline,head]):
@@ -167,12 +181,13 @@ class Fixture:
                 result=subprocess.run([self.adapter],input=json.dumps(request).encode(),capture_output=True,timeout=120)
             except subprocess.TimeoutExpired as exc:
                 result=subprocess.CompletedProcess([self.adapter],124,exc.stdout or b'',exc.stderr or b'Adapter timeout')
+            except OSError as exc:
+                result=subprocess.CompletedProcess([self.adapter],127,b'',str(exc).encode())
             try:
-                answer=json.loads(result.stdout)
-                assert answer['status'] in ('PASS','FAIL','BLOCKED') and all(k in answer for k in ('evidence','gaps'))
-            except (ValueError,KeyError,AssertionError,TypeError):
-                answer={'status':'FAIL','evidence':[],'gaps':['Adapter did not return required JSON shape']}
-            self.adapter_results.append({'checkpoint':step['id'],'exit':result.returncode,'result':answer,'stderr':result.stderr.decode(errors='replace')})
+                answer=adapter_answer(result.stdout)
+            except (ValueError,TypeError) as exc:
+                answer={'status':'FAIL','evidence':[],'gaps':['Invalid adapter response: '+str(exc)]}
+            self.adapter_results.append({'checkpoint':step['id'],'exit':result.returncode,'result':answer,'stdout':result.stdout.decode(errors='replace'),'stderr':result.stderr.decode(errors='replace')})
             failed=bool(result.returncode or answer['status']=='FAIL')
         else:
             self.adapter_results.append({'checkpoint':step['id'],'result':{'status':'BLOCKED','evidence':[],'gaps':['No integrated index adapter supplied']}})
