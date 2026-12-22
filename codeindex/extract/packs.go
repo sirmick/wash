@@ -16,7 +16,7 @@ func hasPack(lang string) bool {
 }
 
 // syntaxPack records written expressions, including receivers, without resolving them.
-func syntaxPack(ctx context.Context, f *model.FileFacts, root *gts.Node, lang *gts.Language, src []byte) error {
+func syntaxPack(ctx context.Context, f *model.FileFacts, root *gts.Node, lang *gts.Language, src []byte, lines lineIndex) error {
 	if !hasPack(f.File.Language) {
 		return nil
 	}
@@ -42,7 +42,7 @@ func syntaxPack(ctx context.Context, f *model.FileFacts, root *gts.Node, lang *g
 		}
 		if target != nil && kind != "" {
 			written := target.Text(src)
-			r, _ := model.RangeFor(src, int64(target.StartByte()), int64(target.EndByte()))
+			r, _ := lines.span(int64(target.StartByte()), int64(target.EndByte()))
 			ref := model.Reference{ID: model.ReferenceID(f.File.Path, f.File.Content, Version, string(kind), written, r), File: f.File.ID, Kind: kind, WrittenTarget: written, Range: r}
 			if kind == model.Imports {
 				ref.ImportContext = written

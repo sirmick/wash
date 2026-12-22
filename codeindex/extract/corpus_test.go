@@ -36,7 +36,7 @@ func TestRedoubtDefinitions(t *testing.T) {
 		f, e := New().Extract(context.Background(), model.FileInput{File: model.FileRecord{Path: model.Path(p)}, Content: b})
 		if e != nil {
 			c.Failures++
-			t.Logf("operational failure %s: %v", p, e)
+			t.Errorf("operational failure %s: %v", p, e)
 			continue
 		}
 		c.Definitions += len(f.Definitions)

@@ -12,11 +12,14 @@ import (
 	"sync/atomic"
 )
 
-const Version = "tags-scopes-v1"
+const Version = "tags-scopes-v2"
 const GrammarVersion = "gotreesitter-da7c6cf2afe6"
 const ResolverVersion = "conservative-v1"
 
-type Extractor struct{}
+type Extractor struct {
+	queryBudget int
+	parseLimits gts.ParseWorkLimits
+}
 
 func New() *Extractor { return &Extractor{} }
 
@@ -48,6 +51,10 @@ func (e *Extractor) Extract(ctx context.Context, in model.FileInput) (model.File
 	if err := in.File.Path.Validate(); err != nil {
 		return f, err
 	}
+	lines, err := indexLines(ctx, in.Content)
+	if err != nil {
+		return f, err
+	}
 	f.File.ID = model.FileID(f.File.Path)
 	f.File.Content = model.HashContent(in.Content)
 	f.File.Size = int64(len(in.Content))
@@ -69,6 +76,9 @@ func (e *Extractor) Extract(ctx context.Context, in model.FileInput) (model.File
 	f.Capabilities = e.Capabilities(f.File.Language)
 	// Every byte is owned by one chunk, including malformed and unknown-language text.
 	for start := 0; start < len(in.Content); {
+		if err := ctx.Err(); err != nil {
+			return f, err
+		}
 		end := start + 8192
 		if end > len(in.Content) {
 			end = len(in.Content)
@@ -76,24 +86,25 @@ func (e *Extractor) Extract(ctx context.Context, in model.FileInput) (model.File
 		for end < len(in.Content) && in.Content[end]&0xc0 == 0x80 {
 			end++
 		}
-		r, _ := model.RangeFor(in.Content, int64(start), int64(end))
+		r, _ := lines.span(int64(start), int64(end))
 		f.Chunks = append(f.Chunks, model.TextChunk{ID: model.ChunkID(f.File.Path, f.File.Content, Version, r), Range: r, Text: append([]byte(nil), in.Content[start:end]...)})
 		start = end
 	}
 	if ent == nil {
-		f.File.Disposition = model.DispositionTextOnly
+		f.File.Disposition = model.DispositionUnsupported
 		f.File.Reason = "no registered grammar"
-		return f, nil
+		return f, ctx.Err()
 	}
 	f.File.Disposition = model.DispositionIndexed
 	lang := ent.Language()
 	p := gts.NewParser(lang)
+	p.SetParseWorkLimits(e.parseLimits)
 	var cancel uint32
 	p.SetCancellationFlag(&cancel)
 	stop := context.AfterFunc(ctx, func() { atomic.StoreUint32(&cancel, 1) })
 	defer stop()
 	var tree *gts.Tree
-	var err error
+
 	if ent.TokenSourceFactory != nil {
 		tree, err = p.ParseWithTokenSource(in.Content, ent.TokenSourceFactory(in.Content, lang))
 	} else {
@@ -117,22 +128,30 @@ func (e *Extractor) Extract(ctx context.Context, in model.FileInput) (model.File
 	}
 	root := tree.RootNode()
 	if root.HasError() {
-		r, _ := model.RangeFor(in.Content, 0, int64(len(in.Content)))
+		r, _ := lines.span(0, int64(len(in.Content)))
 		f.Diagnostics = append(f.Diagnostics, model.Diagnostic{Code: "parse_error", Severity: model.Warning, Message: "grammar recovered syntax errors; extracted facts may be incomplete", Path: f.File.Path, Range: &r})
 	}
 	query := grammars.ResolveTagsQuery(*ent)
 	if query == "" {
-		return f, nil
+		return f, ctx.Err()
 	}
 	q, err := gts.NewQuery(query, lang)
 	if err != nil {
 		f.Capabilities.Definitions = model.Capability{Support: model.Unsupported, Reason: err.Error(), Version: Version}
 		f.Capabilities.Calls = f.Capabilities.Definitions
 		f.Diagnostics = append(f.Diagnostics, model.Diagnostic{Code: "query_unsupported", Severity: model.Warning, Message: err.Error(), Path: f.File.Path})
-		return f, nil
+		return f, ctx.Err()
 	}
 	seen := map[model.ID]bool{}
-	for _, m := range q.ExecuteNode(root, lang, in.Content) {
+	cursor := q.Exec(root, lang, in.Content)
+	if e.queryBudget > 0 {
+		cursor.SetMatchWorkBudget(e.queryBudget)
+	}
+	for {
+		m, ok := cursor.NextMatch()
+		if !ok {
+			break
+		}
 		if err = ctx.Err(); err != nil {
 			return f, err
 		}
@@ -146,7 +165,7 @@ func (e *Extractor) Extract(ctx context.Context, in model.FileInput) (model.File
 			continue
 		}
 		for _, c := range m.Captures {
-			r, er := model.RangeFor(in.Content, int64(c.Node.StartByte()), int64(c.Node.EndByte()))
+			r, er := lines.span(int64(c.Node.StartByte()), int64(c.Node.EndByte()))
 			if er != nil {
 				return f, er
 			}
@@ -167,41 +186,19 @@ func (e *Extractor) Extract(ctx context.Context, in model.FileInput) (model.File
 			}
 		}
 	}
-	if err := syntaxPack(ctx, &f, root, lang, in.Content); err != nil {
+	if cursor.DidExceedMatchLimit() {
+		return f, &model.APIError{Code: model.ResourceExhausted, Message: "tag query work limit exceeded"}
+	}
+	if err := syntaxPack(ctx, &f, root, lang, in.Content, lines); err != nil {
 		return f, err
 	}
-	// Definition extents establish conservative lexical containers; no name lookup is inferred.
-	whole, _ := model.RangeFor(in.Content, 0, int64(len(in.Content)))
-	fileScope := model.ScopeID(f.File.Path, f.File.Content, Version, "file", "", whole)
-	f.Scopes = append(f.Scopes, model.Scope{ID: fileScope, File: f.File.ID, Kind: "file", Range: whole})
-	for _, d := range f.Definitions {
-		f.Scopes = append(f.Scopes, model.Scope{ID: model.ScopeID(f.File.Path, f.File.Content, Version, d.Kind, d.Name, d.Range), File: f.File.ID, Kind: d.Kind, Name: d.Name, Range: d.Range})
+
+	if err := assignScopes(ctx, &f, lines); err != nil {
+		return f, err
 	}
-	parent := func(r model.Range) (model.ID, model.ID) {
-		sid := fileScope
-		var did model.ID
-		size := int64(len(in.Content)) + 1
-		for i, d := range f.Definitions {
-			if d.Range.Start.Byte <= r.Start.Byte && d.Range.End.Byte >= r.End.Byte && (d.Range.Start.Byte != r.Start.Byte || d.Range.End.Byte != r.End.Byte) {
-				n := d.Range.End.Byte - d.Range.Start.Byte
-				if n < size {
-					size = n
-					sid = f.Scopes[i+1].ID
-					did = d.ID
-				}
-			}
-		}
-		return sid, did
-	}
-	for i := range f.Definitions {
-		f.Definitions[i].Scope, _ = parent(f.Definitions[i].Range)
-		f.Scopes[i+1].Parent = f.Definitions[i].Scope
-	}
-	for i := range f.References {
-		f.References[i].Scope, f.References[i].Container = parent(f.References[i].Range)
-	}
+
 	sort.Slice(f.Definitions, func(i, j int) bool { return f.Definitions[i].ID < f.Definitions[j].ID })
 	sort.Slice(f.References, func(i, j int) bool { return f.References[i].ID < f.References[j].ID })
 	sort.Slice(f.Scopes, func(i, j int) bool { return f.Scopes[i].ID < f.Scopes[j].ID })
-	return f, nil
+	return f, ctx.Err()
 }

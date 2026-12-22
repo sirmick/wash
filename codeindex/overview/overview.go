@@ -2,24 +2,21 @@
 package overview
 
 import (
-	"bytes"
 	"encoding/json"
+	"github.com/BurntSushi/toml"
 	"github.com/sirmick/wash/codeindex/model"
 	"path"
-	"regexp"
 	"sort"
 	"strings"
 )
 
-const Version = "overview-v1"
-
-var cmake = regexp.MustCompile(`(?im)^[\t ]*(add_library|add_executable)\s*\(\s*([^\s)]+)`)
-var section = regexp.MustCompile(`(?m)^\s*\[([^\]]+)\]`)
+const Version = "overview-v2"
 
 // Build is pure and leaves root/revision metadata to the caller. Component IDs use
 // domain overview.component and tuple (version, file ID, kind, declared name).
 func Build(files []model.FileFacts) model.OverviewResult {
 	out := model.OverviewResult{Components: []model.Component{}, EntryPoints: []model.EntryPoint{}}
+	targets := rustTargets(files)
 	seenComponents := map[model.ID]bool{}
 	for _, f := range files {
 		var text []byte
@@ -45,49 +42,40 @@ func Build(files []model.FileFacts) model.OverviewResult {
 		dir := path.Dir(string(f.File.Path))
 		switch base {
 		case "go.mod":
-			fields := strings.Fields(string(text))
-			for i, v := range fields {
-				if v == "module" && i+1 < len(fields) {
-					add("go-module", fields[i+1])
-					break
-				}
+			if name := moduleName(text); name != "" {
+				add("go-module", name)
 			}
 		case "Cargo.toml":
-			for _, block := range strings.Split(string(text), "[[bin]]")[1:] {
-				block = strings.Split(block, "[")[0]
-				name := tomlValue(block, "name")
-				target := tomlValue(block, "path")
-				add("rust-bin", name+" -> "+target)
-			}
-			for _, m := range section.FindAllSubmatch(text, -1) {
-				s := string(m[1])
-				if s == "workspace" {
+			if c, ok := cargo(text); ok {
+				if c.Workspace != nil {
 					add("rust-workspace", dir)
 				}
-				if s == "package" {
+				if c.Package != nil {
 					add("rust-package", dir)
 				}
-				if s == "lib" {
+				if c.Lib != nil {
 					add("rust-library", dir)
 				}
-			}
-			if bytes.Contains(text, []byte("[[bin]]")) {
-				add("rust-bin-declaration", dir)
-			}
-		case "pyproject.toml":
-			if _, scripts, ok := strings.Cut(string(text), "[project.scripts]"); ok {
-				scripts = strings.Split(scripts, "[")[0]
-				for _, line := range strings.Split(scripts, "\n") {
-					if name, target, ok := strings.Cut(line, "="); ok {
-						add("python-console-script", strings.TrimSpace(name)+" -> "+strings.Trim(strings.TrimSpace(target), "\"'"))
+				for _, bin := range c.Bin {
+					if bin.Name != "" || bin.Path != "" {
+						add("rust-bin", bin.Name+" -> "+bin.Path)
 					}
 				}
 			}
-			if bytes.Contains(text, []byte("[project.scripts]")) {
-				add("python-console-scripts", dir)
+		case "pyproject.toml":
+			var p struct {
+				Project struct {
+					Name    string
+					Scripts map[string]string
+				}
 			}
-			if bytes.Contains(text, []byte("[project]")) {
-				add("python-project", dir)
+			if _, err := toml.Decode(string(text), &p); err == nil {
+				if p.Project.Name != "" {
+					add("python-project", p.Project.Name)
+				}
+				for name, target := range p.Project.Scripts {
+					add("python-console-script", name+" -> "+target)
+				}
 			}
 		case "package.json":
 			var p struct {
@@ -120,54 +108,69 @@ func Build(files []model.FileFacts) model.OverviewResult {
 				}
 			}
 		case "CMakeLists.txt":
-			for _, m := range cmake.FindAllSubmatch(text, -1) {
-				add(strings.ToLower(string(m[1])), string(m[2]))
+			for _, c := range cmakeDeclarations(string(text)) {
+				add(c[0], c[1])
 			}
 		}
-		if f.File.Language == "go" && bytes.Contains(text, []byte("filepath.Base(os.Args[0])")) && bytes.Contains(text, []byte("switch name")) {
-			add("argv0-dispatch", string(f.File.Path))
+		var rustTop, goTop map[int64]bool
+		var noMain, dispatch bool
+		var build string
+		if f.File.Language == "rust" {
+			noMain, rustTop = rustSyntax(text)
+			if noMain {
+				add("rust-no-main", string(f.File.Path))
+			}
 		}
-		if f.File.Language == "rust" && bytes.Contains(text, []byte("#![no_main]")) {
-			add("rust-no-main", string(f.File.Path))
+		if f.File.Language == "go" {
+			goTop, build, dispatch = goSyntax(text)
+			if dispatch {
+				add("argv0-dispatch", string(f.File.Path))
+			}
+		}
+		scopes := map[model.ID]string{}
+		for _, sc := range f.Scopes {
+			scopes[sc.ID] = sc.Kind
 		}
 		for _, d := range f.Definitions {
-			kind := ""
-			condition := ""
+			kind, condition := "", ""
+			ev := []model.ID{d.ID, f.File.ID}
 			if d.Name == "main" && d.Kind == "function" {
 				switch f.File.Language {
 				case "go":
-					if regexp.MustCompile(`(?m)^package\s+main\b`).Match(text) {
+					if goTop[d.Range.Start.Byte] {
 						kind = "go-main"
+						condition = build
 					}
 				case "rust":
-					if !bytes.Contains(text, []byte("#![no_main]")) {
+					if !noMain && rustTop[d.Range.Start.Byte] && len(targets[string(f.File.Path)]) > 0 {
 						kind = "rust-main"
-						condition = "build configuration not evaluated"
+						condition = "manifest bin candidate; build configuration not evaluated"
+						ev = append(ev, targets[string(f.File.Path)]...)
 					}
 				case "c", "cpp":
-					kind = "native-main"
-					condition = "build configuration not evaluated"
+					if scopes[d.Scope] == "file" {
+						kind = "native-main-candidate"
+						condition = "translation-unit main; target membership not evaluated"
+					}
 				}
 			}
-			if d.Name == "_start" && f.File.Language == "rust" && bytes.Contains(text, []byte("#![no_main]")) {
-				kind = "rust-start"
-				condition = "no_main; target configuration not evaluated"
+			if d.Name == "_start" && noMain && rustTop[d.Range.Start.Byte] {
+				kind = "rust-start-candidate"
+				condition = "no_main; linker target not evaluated"
+			}
+			p := "/" + string(f.File.Path) + "/"
+			if kind != "" && (strings.HasSuffix(string(f.File.Path), "_test.go") || strings.Contains(p, "/tests/") || strings.Contains(p, "/test/") || strings.Contains(p, "/examples/") || strings.Contains(p, "/example/")) {
+				kind += "-test-example-candidate"
+				condition += "; test/example source"
 			}
 			if kind != "" {
-				out.EntryPoints = append(out.EntryPoints, model.EntryPoint{Definition: d.ID, Kind: kind, Condition: condition, Provenance: model.Provenance{Method: "declared-syntax", Version: Version, Evidence: []model.ID{d.ID}}})
+				sort.Slice(ev, func(i, j int) bool { return ev[i] < ev[j] })
+				out.EntryPoints = append(out.EntryPoints, model.EntryPoint{Definition: d.ID, Kind: kind, Condition: condition, Provenance: model.Provenance{Method: "declared-syntax", Version: Version, Evidence: ev}})
 			}
 		}
 	}
+
 	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].ID < out.Components[j].ID })
 	sort.Slice(out.EntryPoints, func(i, j int) bool { return out.EntryPoints[i].Definition < out.EntryPoints[j].Definition })
 	return out
-}
-
-func tomlValue(block, key string) string {
-	r := regexp.MustCompile(`(?m)^\s*` + key + `\s*=\s*["']([^"']+)`)
-	m := r.FindStringSubmatch(block)
-	if len(m) > 1 {
-		return m[1]
-	}
-	return ""
 }

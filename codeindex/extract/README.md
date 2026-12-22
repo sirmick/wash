@@ -4,7 +4,8 @@
 implements `model.Resolver`. Constructors need no configuration. Values are
 stateless and usable concurrently. Extraction emits `Version`, `GrammarVersion`
 and `ResolverVersion`; callers must use these in manifest/reuse configuration.
-No external dependencies beyond the existing pinned gotreesitter are added.
+Extraction uses the existing pinned gotreesitter. Overview also uses the authorized
+BurntSushi/toml v1.6.0 parser.
 
 Every eligible input retains all source bytes in owned, contiguous chunks.
 Registry detection is used only when the caller supplies no language override.
@@ -14,7 +15,9 @@ expressions/receivers and import statements. Other grammars may supply tag calls
 All capability dimensions are explicit. Query compilation failures retain text
 and diagnostics; parser operational failures abort extraction. Syntax recovery
 retains facts with a parse_error diagnostic. Parser cancellation is wired to the
-context; query execution itself currently checks cancellation between matches.
+context; query execution checks cancellation between cursor matches, and cursor budget
+exhaustion aborts extraction. Range lookups use one line index, and scope
+assignment uses sorted extents instead of pairwise searches.
 
 Definition spans create lexical containers. These are not a complete binding
 model: block scopes, parameter/local bindings and compiler build selection are
@@ -30,7 +33,9 @@ resolver batch ordering. The corpus tests are measurements, not recall oracles.
 `CODEINDEX_CORPUS` enables tests against the prepared pinned corpus; the standard
 test run skips those local-path-dependent measurements.
 
-Recorded checks are in `corpus-check.txt` and `redoubt-check.txt`. All 758 tracked
+Baseline checks are in `corpus-check.txt` and `redoubt-check.txt`; the corrective
+v2 run, including size/cancellation measurements and forced query/parser limits,
+is in `v2-review-check.txt`. All 758 tracked
 Redoubt .ex/.exs/.erl files were measured: 126 .ex / 2262 definitions; 44 .exs /
 233 definitions; 588 .erl / 12346 definitions. None reported parse errors or
 operational failures. This establishes extraction coverage, not semantic recall.

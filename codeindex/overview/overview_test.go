@@ -6,7 +6,9 @@ import (
 	"github.com/sirmick/wash/codeindex/extract"
 	"github.com/sirmick/wash/codeindex/model"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -50,11 +52,31 @@ func TestPinnedCorpus(t *testing.T) {
 	if root == "" {
 		t.Skip("set CODEINDEX_CORPUS to prepared pinned corpus")
 	}
+	lockBytes, err := os.ReadFile("../../design/code-index/qa/corpus.lock.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lock struct{ Projects []struct{ ID, Commit string } }
+	if err = json.Unmarshal(lockBytes, &lock); err != nil {
+		t.Fatal(err)
+	}
+	pins := map[string]string{}
+	for _, p := range lock.Projects {
+		pins[p.ID] = p.Commit
+	}
 	for _, tc := range []struct {
 		repo  string
 		paths []string
 	}{{"wash", []string{"cmd/wash/main.go", "go.mod"}}, {"redoubt", []string{"Cargo.toml", "kernel/src/main.rs", "libs/wire/elixir/lib/wire.ex", "tools/testbench/src/userland.exs"}}, {"flask", []string{"pyproject.toml", "src/flask/cli.py"}}, {"ripgrep", []string{"Cargo.toml", "crates/core/main.rs"}}, {"curl", []string{"CMakeLists.txt", "src/CMakeLists.txt", "lib/CMakeLists.txt", "src/tool_main.c", "lib/easy.c"}}, {"fmt", []string{"CMakeLists.txt", "include/fmt/format.h"}}, {"vite", []string{"packages/vite/package.json", "packages/vite/src/node/cli.ts"}}, {"prometheus", []string{"cmd/prometheus/main.go", "go.mod"}}} {
 		t.Run(tc.repo, func(t *testing.T) {
+			head, err := exec.Command("git", "-C", filepath.Join(root, tc.repo), "rev-parse", "HEAD").Output()
+			if err != nil || strings.TrimSpace(string(head)) != pins[tc.repo] {
+				t.Fatalf("corpus pin mismatch: %s %s %v", tc.repo, head, err)
+			}
+			status, err := exec.Command("git", "-C", filepath.Join(root, tc.repo), "status", "--porcelain", "--untracked-files=no").Output()
+			if err != nil || len(status) != 0 {
+				t.Fatalf("corpus dirty: %s %s %v", tc.repo, status, err)
+			}
 			var fs []model.FileFacts
 			for _, p := range tc.paths {
 				b, e := os.ReadFile(filepath.Join(root, tc.repo, p))
@@ -67,6 +89,38 @@ func TestPinnedCorpus(t *testing.T) {
 			}
 			o := Build(fs)
 			t.Logf("components=%+v entrypoints=%d", componentNames(o), len(o.EntryPoints))
+			expected := map[string]int{"wash": 1, "redoubt": 0, "flask": 0, "ripgrep": 1, "curl": 1, "fmt": 0, "vite": 0, "prometheus": 1}
+			if len(o.EntryPoints) != expected[tc.repo] {
+				t.Fatalf("%s entrypoint count=%d want=%d", tc.repo, len(o.EntryPoints), expected[tc.repo])
+			}
+			expectedPath := map[string]model.Path{"wash": "cmd/wash/main.go", "ripgrep": "crates/core/main.rs", "curl": "src/tool_main.c", "prometheus": "cmd/prometheus/main.go"}
+			for _, entry := range o.EntryPoints {
+				found := false
+				for _, f := range fs {
+					for _, d := range f.Definitions {
+						if entry.Definition == d.ID {
+							found = true
+							if d.Name != "main" || f.File.Path != expectedPath[tc.repo] {
+								t.Fatalf("wrong entrypoint %s %s", f.File.Path, d.Name)
+							}
+						}
+					}
+				}
+				if !found {
+					t.Fatal("entrypoint has no definition")
+				}
+				if tc.repo == "wash" && !strings.Contains(entry.Condition, "multicall") {
+					t.Fatalf("lost Wash build constraint: %+v", entry)
+				}
+			}
+			wanted := map[string][]string{"wash": {"argv0-dispatch:cmd/wash/main.go"}, "redoubt": {"rust-no-main:kernel/src/main.rs", "rust-workspace:."}, "flask": {"python-console-script:flask -> flask.cli:main"}, "ripgrep": {"rust-bin:rg -> crates/core/main.rs"}, "curl": {"add_executable:${EXE_NAME}", "add_library:${LIB_STATIC}"}, "fmt": {"add_library:fmt"}, "vite": {"npm-bin:vite -> bin/vite.js"}, "prometheus": {"go-module:github.com/prometheus/prometheus"}}
+			names := strings.Join(componentNames(o), "\n")
+			for _, want := range wanted[tc.repo] {
+				if !strings.Contains(names, want) {
+					t.Fatalf("missing %s in %s", want, names)
+				}
+			}
+
 		})
 	}
 }

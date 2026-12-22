@@ -6,13 +6,23 @@ chunk evidence. Component IDs use `(Version, file ID, kind, declared name)` in
 the `overview.component` domain. Results sort by ID and do not mutate inputs.
 
 Recognized declarations: Go module/main and the argv0 dispatch pattern used by
-Wash, Cargo workspace/package/lib/bin, Rust no_main/_start, Python project console
-scripts, npm package/bin/main, and line-oriented CMake library/executable calls.
+Wash, Cargo workspace/package/lib/bin, syntax-checked Rust no_main/_start, Python project console
+scripts, npm package/bin/main, and comment/string-aware CMake library/executable calls. TOML declarations use
+BurntSushi/toml v1.6.0, including quoted keys and multiline values. Malformed
+TOML produces no declarations.
 Build conditions are not evaluated; CMake variable targets remain written text.
 Manifest/script entries are components: no synthetic definition is invented to
 populate EntryPoint.Definition. In particular Flask/Vite mappings remain visible
 without claiming module/import resolution. Redoubt's no_main is a component;
 its custom boot/linker route to init/kmain is not inferred. fmt remains a library
 without a fake main. Overview is an inventory of declared candidates, not a
-build-system interpreter. TOML multiline/quoted-key syntax, CMake macro expansion,
+build-system interpreter. CMake macro expansion,
 registration graphs and automatic component membership are incomplete.
+
+V2 requires manifest-backed Rust binary paths and top-level function syntax for
+main. Library/nested main functions are excluded. Go entries are checked with
+the Go parser and preserve explicit build constraints; test/example paths are
+labeled candidates. C/C++ main and Rust _start remain candidates because target
+selection is not known. Evidence includes the source file and applicable Cargo
+manifest in addition to the definition. Source syntax errors conservatively
+suppress Rust/Go entrypoint classification.
