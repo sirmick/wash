@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 47
+revision = 53
 
 [[node]]
   id = "M1"
@@ -55,8 +55,8 @@ revision = 47
   parent = "M1"
   needs = ["contracts"]
   body = "gotreesitter/tag-query adapter, explicit capabilities/errors, exact byte spans and deterministic identities; useful target/entry overview. Reuse tested Canopy facts selectively. No confident name-only resolution."
-  state = "reported"
-  revision = 45
+  state = "active"
+  revision = 51
 
 [[node]]
   id = "history"
@@ -65,8 +65,8 @@ revision = 47
   parent = "M1"
   needs = ["contracts"]
   body = "System Git, captured HEAD, ordered parents, NUL-safe paths and batch objects. Commit/file history only; no old symbol graphs or automatic checkout. Integrate without mixing historical and current FTS ranking."
-  state = "reported"
-  revision = 41
+  state = "done"
+  revision = 52
 
 [[node]]
   id = "ingest"
@@ -80,13 +80,13 @@ revision = 47
 
 [[node]]
   id = "interfaces"
-  title = "CLI and MCP over the shared operations"
+  title = "Wire real engine into CLI and MCP"
   template = "package"
   parent = "M1"
-  needs = ["extract", "store"]
-  body = "Wire scan/status/overview/inspect/search/related/history; typed errors, scope, bounded results and CLI/MCP parity. Open uses host capability or clear unavailable response. Explain deferred."
+  needs = ["extract", "store", "history", "adapters"]
+  body = "Assemble accepted scanner/extractor/resolver/store/history using the shared adapters. Build runnable codeindex binary with external index paths, canonical configuration/version/reuse semantics, status/search/inspect/related/history/overview and host-unavailable Open. Integration tests and protocol parity before corpus ingestion."
   state = "todo"
-  revision = 2
+  revision = 53
 
 [[node]]
   id = "store"
@@ -117,3 +117,13 @@ revision = 47
   body = "Extraction baseline leaves all calls/imports unresolved. Add tested static import-to-file/package links and useful scoped candidate call targets where evidence supports them; confirmed only with sound language rules. Keep dynamic/shadowed/ambiguous cases explicit. Validate before ingest acceptance; no compiler-wide semantic promise."
   state = "todo"
   revision = 32
+
+[[node]]
+  id = "adapters"
+  title = "Shared CLI and MCP request/response adapters"
+  template = "package"
+  parent = "M1"
+  needs = ["contracts"]
+  body = "Implement thin testable transports over model.Operations using fake operations first. Same root scope, defaults, validation, readable wire and errors; stdio MCP, bounded output/cancellation and read-only mode. No engine/storage duplication or invented success. Real engine wiring remains interfaces node."
+  state = "todo"
+  revision = 50
