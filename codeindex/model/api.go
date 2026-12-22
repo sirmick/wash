@@ -154,6 +154,9 @@ type HistoryRequest struct {
 	Ref    RefName `json:"ref,omitempty"`
 	Path   Path    `json:"path,omitempty"`
 	Enrich bool    `json:"enrich"`
+	// Mode and MaxCommits control explicit ingestion, independently of query pagination.
+	Mode       HistoryMode `json:"mode,omitempty"`
+	MaxCommits int         `json:"max_commits,omitempty"`
 }
 
 // Git identity/message fields remain bytes to avoid lossy UTF-8 conversion. Parent order is intrinsic.

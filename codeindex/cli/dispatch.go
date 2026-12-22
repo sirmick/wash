@@ -175,6 +175,11 @@ func Schema(value any) map[string]any {
 	if t == reflect.TypeOf(model.RelatedRequest{}) {
 		result["properties"].(map[string]any)["depth"] = map[string]any{"type": "integer", "minimum": 0, "maximum": model.MaxRelatedDepth, "description": "0 selects the default depth of 1"}
 	}
+	if t == reflect.TypeOf(model.HistoryRequest{}) {
+		properties := result["properties"].(map[string]any)
+		properties["mode"] = map[string]any{"type": "string", "enum": []string{"", "merge", "replace"}, "description": "Ingestion only: empty defaults to merge; replacement must be explicit"}
+		properties["max_commits"] = map[string]any{"type": "integer", "minimum": 0, "description": "Ingestion only: 0 means unlimited collection, independent of page limit"}
+	}
 	return result
 }
 func schema(t reflect.Type) map[string]any {

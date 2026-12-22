@@ -56,6 +56,17 @@ const (
 	HistoryReplace HistoryMode = "replace"
 )
 
+// Validate checks ingestion controls without defaulting or modifying the request.
+func (r HistoryRequest) Validate() error {
+	if r.MaxCommits < 0 || (r.Mode != "" && r.Mode != HistoryMerge && r.Mode != HistoryReplace) {
+		return &APIError{Code: InvalidArgument, Message: "history mode must be merge or replace; max_commits must be nonnegative"}
+	}
+	if !r.Enrich && (r.Mode != "" || r.MaxCommits != 0) {
+		return &APIError{Code: InvalidArgument, Message: "history ingestion controls require enrich=true"}
+	}
+	return nil
+}
+
 // HistoryCollectRequest is ingestion, not pagination. Empty Refs means HEAD.
 // Mode is explicit. MaxCommits is a declared bound; operational failure/cancellation is an error.
 type HistoryCollectRequest struct {

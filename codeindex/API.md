@@ -143,6 +143,15 @@ entire excerpt, trim context before selected bytes, and set Truncated when selec
 bytes or requested context were omitted. No adapter independently expands context.
 Overview evidence must identify deterministic source facts, not generated claims.
 
+HistoryRequest.Mode and MaxCommits apply only to Enrich=true. Empty Mode defaults
+to merge; replace must be explicit for ref rewrites or a changed selected scope.
+MaxCommits=0 means unlimited collection subject to operational resource limits;
+positive values bound collection and preserve explicit incomplete coverage.
+Negative bounds, unknown modes, or nonzero/nonempty ingestion controls with
+Enrich=false are invalid_argument. PageRequest.Limit controls returned results
+only and never determines ingestion or retention. CLI and MCP advertise these
+same fields; read-only mode still rejects enrichment.
+
 ReadOperations has no implicit enrichment. History Enrich=false reads cached
 coverage. Enrich=true is explicit mutation, must be rejected by read-only/reviewer
 adapters and Snapshot implementations; an authorized Operations implementation
