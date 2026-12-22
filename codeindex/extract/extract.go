@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 )
 
-const Version = "tags-scopes-v2"
+const Version = "tags-scopes-links-v3"
 const GrammarVersion = "gotreesitter-da7c6cf2afe6"
-const ResolverVersion = "conservative-v1"
+const ResolverVersion = "syntactic-links-v2"
 
 type Extractor struct {
 	queryBudget int
@@ -27,7 +27,7 @@ var _ model.Extractor = (*Extractor)(nil)
 
 func (e *Extractor) Capabilities(language string) model.Capabilities {
 	no := model.Capability{Support: model.Unsupported, Reason: "no validated language pack", Version: Version}
-	c := model.Capabilities{Text: model.Capability{Support: model.Supported, Version: Version}, Parse: no, Definitions: no, Calls: no, Imports: no, Resolution: model.Capability{Support: model.Partial, Reason: "syntax containment only; calls remain unresolved", Version: ResolverVersion}}
+	c := model.Capabilities{Text: model.Capability{Support: model.Supported, Version: Version}, Parse: no, Definitions: no, Calls: no, Imports: no, Resolution: model.Capability{Support: model.Partial, Reason: "limited syntactic imports and opt-in lexical call candidates; no compiler resolution", Version: ResolverVersion}}
 	if ent := grammars.DetectLanguageByName(strings.ToLower(language)); ent != nil {
 		c.Parse = model.Capability{Support: model.Partial, Reason: "grammar recovery; see per-file diagnostics", Version: GrammarVersion}
 		if q := grammars.ResolveTagsQuery(*ent); q != "" {
@@ -196,6 +196,8 @@ func (e *Extractor) Extract(ctx context.Context, in model.FileInput) (model.File
 	if err := assignScopes(ctx, &f, lines); err != nil {
 		return f, err
 	}
+
+	linkMetadata(&f, in.Content, root, lang)
 
 	sort.Slice(f.Definitions, func(i, j int) bool { return f.Definitions[i].ID < f.Definitions[j].ID })
 	sort.Slice(f.References, func(i, j int) bool { return f.References[i].ID < f.References[j].ID })
