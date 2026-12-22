@@ -1,6 +1,9 @@
 # Correction: observational Git status in canonical manifests
 
 **PASS: corrected fixture verification. Actual index acceptance remains BLOCKED.**
+Follow-up: `TIMING_REPORT.md` establishes the observed ctime-second boundary cause
+and records two additional five-build runs with delayed timing probes.
+
 Correction parent: `8b001d3d6bf8e0346edea1fd795ba1293bbaa054`.
 
 The orchestrator reran verify.py at

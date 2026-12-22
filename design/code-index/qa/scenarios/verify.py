@@ -4,11 +4,14 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import re
+import time
 import build
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--root',type=Path,required=True)
 parser.add_argument('--repeats',type=int,default=3)
+parser.add_argument('--timing',action='store_true',help='Observe same-second versus delayed ctime stat-cache behavior')
 args=parser.parse_args()
 if args.repeats < 2:parser.error('--repeats must be at least 2')
 root=build.safe_root(args.root)
@@ -87,6 +90,33 @@ for repo in sorted((root/'first').glob('*/primary'))+sorted((root/'first').glob(
     result=subprocess.run(['git','-C',str(repo),'fsck','--connectivity-only','--no-dangling'],capture_output=True,text=True)
     check('Git connectivity '+str(repo.relative_to(root/'first')),result.returncode==0)
     fsck.append({'repo':str(repo.relative_to(root/'first')),'exit':result.returncode,'stdout':result.stdout,'stderr':result.stderr})
-report={'status':'PASS','checks':checks,'check_count':len(checks),'repeated_builds':args.repeats,'scenario_count':len(s),'checkpoint_count':sum(len(c) for c in s.values()),'canonical_sha256':build.digest((root/'first/canonical.json').read_bytes()),'git_connectivity':fsck,'index_acceptance':'BLOCKED; no adapter or integrated implementation'}
+timing=None
+if args.timing:
+    # Same-size source bytes and old restored mtime; only real ctime advances.
+    # Align attempts so creation and immediate edit share the index ctime second.
+    for attempt in range(3):
+        time.sleep(1.05-(time.time()%1))
+        timed=build.Fixture(root,{'id':'timing-'+str(attempt),'steps':[]},recipes['base_files'],None)
+        debug=timed.git('ls-files','--debug','alpha.py').stdout.decode()
+        seconds,nanoseconds=map(int,re.search(r'ctime: (\d+):(\d+)',debug).groups())
+        timed.write('alpha.py','def value():\n    return 77\n')
+        immediate,immediate_obs=timed.manifest(timed.repo)
+        immediate_stat=next(f for f in immediate_obs['files'] if f['path']=='alpha.py')
+        if immediate_stat['ctime_ns']//10**9==seconds:
+            break
+    else:
+        raise AssertionError('Unable to prepare same-second ctime probe in three attempts')
+    check('timing probe changes ctime nanoseconds within same second',immediate_stat['ctime_ns']!=seconds*10**9+nanoseconds)
+    check('timing probe immediate bytes remain visible',immediate['git']['working_tree_changes'][0]['kind']=='modified')
+    time.sleep(1.1)
+    timed.write('alpha.py','def value():\n    return 88\n')
+    delayed,delayed_obs=timed.manifest(timed.repo)
+    delayed_stat=next(f for f in delayed_obs['files'] if f['path']=='alpha.py')
+    check('delayed probe crosses ctime second',delayed_stat['ctime_ns']//10**9>seconds)
+    check('delayed Git status observes changed bytes',delayed_obs['git_status_porcelain']==' M alpha.py\n')
+    check('delayed content change remains visible',delayed['git']['working_tree_changes'][0]['kind']=='modified')
+    timing={'index_debug_before':debug,'immediate':{'manifest':immediate,'observations':immediate_obs},'delayed':{'manifest':delayed,'observations':delayed_obs},'same_second_status_detected_edit':bool(immediate_obs['git_status_porcelain']),'note':'Immediate detection can vary with Git/filesystem stat precision; delayed detection and content changes are required.'}
+    build.save(root/'timing-evidence.json',timing)
+report={'status':'PASS','checks':checks,'check_count':len(checks),'repeated_builds':args.repeats,'timing':timing,'scenario_count':len(s),'checkpoint_count':sum(len(c) for c in s.values()),'canonical_sha256':build.digest((root/'first/canonical.json').read_bytes()),'git_connectivity':fsck,'index_acceptance':'BLOCKED; no adapter or integrated implementation'}
 build.save(root/'verification.json',report)
 print(json.dumps(report,indent=2))

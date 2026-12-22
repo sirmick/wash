@@ -13,6 +13,9 @@ PYTHONDONTWRITEBYTECODE=1 python3 design/code-index/qa/scenarios/build.py \
   --root "$WASH_FIXTURES/scenarios-run-1"
 ```
 
+Add `--timing` to observe same-second and delayed ctime-boundary behavior; see
+`TIMING_REPORT.md` for the reproduced stat-cache cause and exact evidence.
+
 The verifier performs three independent builds by default (`--repeats N`, minimum 2) and compares complete canonical
 manifests, then checks expected transitions and Git connectivity. It writes its
 report beneath the supplied root. A successful build is not an index acceptance
