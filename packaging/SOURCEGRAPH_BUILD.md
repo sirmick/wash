@@ -197,3 +197,51 @@ Failures/retries and limits:
   remain orchestrator/QA responsibilities. This report establishes combined
   build, registration, embedded assets, module/toolchain separation and the
   tested staging paths only.
+
+## Canonical candidate confirmation and concurrent-build repair
+
+Merged canonical `35c853ab27989f2c1892e67b4ef2264e7590ceb7` without conflicts,
+producing merge HEAD `6f8c54537e2e56464884d995ea41a522afeaf42f`.
+Compared to previously validated `d3537084`, canonical changes only `.wash/`
+plan/QA records and the QA files `FINAL_CASES.md`/`acp_attached_probe.py` under
+`design/code-index/qa/wash-integration/`. All product source, frontend,
+generated interfaces, build files and dependency locks are identical.
+The merged tree differed from canonical only by this evidence document.
+
+The additional concurrent final command exposed a build-rule race:
+
+```sh
+make -j4 TEST_APP=1 WASH_DISPLAY=0 PNPM="$R/pnpm-frozen" wash package-tree
+```
+
+`wash` recursively invokes multicall while the parent builds package-tree.
+Both built codeindex through the shared `out/codeindex.tmp`; the second
+chmod failed after the first moved that file. Initial failure is retained in
+`R/build-logs/canonical-wash-package-tree.log`. No consumer code caused it.
+
+Focused fix **89d1a2fdd928a430fed4c771d7fe01e0ece70a00** changes only Makefile:
+use a unique mktemp artifact per invocation, trap cleanup, then atomically
+publish the completed executable. Exact final command above passed with this
+fix (`canonical-wash-package-tree-fixed.log`). Four independent make processes
+building the same private codeindex target also passed. A forced unsupported
+GOARCH build failed as expected, preserved the prior binary's SHA-256 and left
+no temporary files (`concurrent-codeindex.log`).
+
+Final tested build/source HEAD: **89d1a2fdd928a430fed4c771d7fe01e0ece70a00**.
+Compared to canonical35c, only the Makefile race fix and this evidence document
+differ. Verified with:
+
+```sh
+git diff --exit-code 35c853ab HEAD -- . ':(exclude)Makefile' ':(exclude)packaging/SOURCEGRAPH_BUILD.md'
+```
+
+After the final rebuild, all **54 artifact SHA-256 hashes equal** the prior
+combined validation's `artifact-provenance.txt`, covering native standalone,
+multicall and retained ARM64/RISC-V64 outputs. Therefore the earlier focused
+runtime/test evidence applies to byte-identical artifacts. Cross builds and
+broader tests were not needlessly rerun. Fresh schema/import/package guards,
+both layouts' manifests and exact embedded frontend-byte checks, and the actual
+Debian/RPM/Alpine staging probes were rerun and passed. Main/nested compiler
+separation and all earlier stated runtime/package/browser limitations remain.
+No app/backend/importer changes were made. Apply 89d1a2fd atop canonical35c to
+carry the concurrent-build repair into the reviewed build candidate.
