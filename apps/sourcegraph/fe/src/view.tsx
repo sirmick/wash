@@ -26,6 +26,7 @@ export function App(props: {
     let selectionEpoch = 0;
     let bindingEpoch = 0;
     let labelEpoch = 0;
+    let joiningJob: { id: string; binding: string; epoch: number } | undefined;
     const entityKey = (id: string, revision = result()?.revision ?? '') => `${revision}:${id}`;
     const remember = (id: string, value: S.InspectResult) => setEntities(previous => ({ ...previous, [entityKey(id, value.revision)]: value }));
     const entity = (id: string) => entities()[entityKey(id)];
@@ -48,7 +49,7 @@ export function App(props: {
     };
     const update = (part: Partial<Saved>) => { setSaved({ ...saved(), ...part }); bus.saveState(saved()); };
     const client = new Client(m => bus.send(m), (j, mutation) => { if (j.binding_id !== saved().binding)
-        return; if (mutation || job()?.id === j.id) {
+        return; if (mutation || job()?.id === j.id || (joiningJob?.id === j.id && joiningJob.epoch === bindingEpoch && joiningJob.binding === j.binding_id)) {
         if (!Number.isSafeInteger(j.sequence)) {
             setError({code:'unsupported', message:'Job sequence exceeds exact browser integer range; check status explicitly.', retryable:false});
             return;
@@ -59,23 +60,60 @@ export function App(props: {
         update({ jobID: j.id });
     } });
     const fail = (e: unknown) => setError(e as S.APIError);
-    const run = async (fn: () => Promise<unknown>) => { setError(undefined); try {
+    const currentBinding = (binding: string, epoch: number) => epoch === bindingEpoch && binding === saved().binding;
+    const attachJob = async (binding: string, epoch: number, id: string) => {
+        const joining = { id, binding, epoch };
+        joiningJob = joining;
+        try {
+            const r = await client.request({ kind: 'source_job_get', job_id: id });
+            if (!currentBinding(binding, epoch)) return;
+            if (!r.job || r.job.binding_id !== binding || r.job.id !== id)
+                throw { code: 'io_failure', message: 'Job does not belong to the selected folder.', retryable: false };
+            client.job(r.job, true);
+        } finally { if (joiningJob === joining) joiningJob = undefined; }
+    };
+    const rejoin = async (binding: string, epoch: number, previousJob = '') => {
+        // Subscribe before the snapshot/get so a completion cannot fall into
+        // the gap between fetching a running job and starting its updates.
+        await client.request({ kind: 'source_subscribe', binding_id: binding });
+        if (!currentBinding(binding, epoch)) return;
+        const r = await client.request({ kind: 'source_binding_get', binding_id: binding });
+        if (!currentBinding(binding, epoch)) return;
+        const id = r.active_job_id || previousJob;
+        if (id) await attachJob(binding, epoch, id);
+    };
+    const run = async (fn: () => Promise<unknown>) => { const epoch = bindingEpoch; setError(undefined); try {
         await fn();
     }
     catch (e) {
+        if (epoch !== bindingEpoch) return;
         fail(e);
-    } };
-    const resume = () => run(async () => { if (saved().jobID) {
-        const r = await client.request({ kind: 'source_job_get', job_id: saved().jobID });
-        if (r.job) {
-            setJob(r.job);
-            await client.request({ kind: 'source_subscribe', binding_id: saved().binding });
+        const active = (e as S.APIError & { active_job_id?: string });
+        if (active.code === 'busy' && active.active_job_id && saved().binding) {
+            try { await attachJob(saved().binding, epoch, active.active_job_id); }
+            catch (joinError) { if (epoch === bindingEpoch) fail(joinError); }
         }
-    } });
-    const recover = () => run(async () => { if (!saved().root)
-        return; const r = await client.request({ kind: 'source_select_root', arguments: { root: saved().root } }); if (!r.binding)
-        throw { code: 'io_failure', message: 'Binding unavailable' }; update({ binding: r.binding.binding_id }); await client.request({ kind: 'source_binding_get', binding_id: r.binding.binding_id }); await resume(); await check(); await load(saved().view); if (saved().selection)
-        select(saved().selection); });
+    } };
+    const recover = async () => {
+        const previous = saved();
+        if (!previous.root) return;
+        const epoch = ++bindingEpoch;
+        page?.invalidate();
+        selectionEpoch++;
+        await run(async () => {
+            const r = await client.request({ kind: 'source_select_root', arguments: { root: previous.root } });
+            if (epoch !== bindingEpoch) return;
+            if (!r.binding) throw { code: 'io_failure', message: 'Binding unavailable' };
+            const binding = r.binding.binding_id;
+            update({ root: r.binding.root, binding });
+            await rejoin(binding, epoch, binding === previous.binding ? previous.jobID : '');
+            if (!currentBinding(binding, epoch)) return;
+            await check();
+            if (!currentBinding(binding, epoch)) return;
+            if (status()?.indexed) await load(previous.view);
+            if (currentBinding(binding, epoch) && previous.selection) select(previous.selection);
+        });
+    };
     const bus = createAppBus<S.WireSDKResponse>(props, { onMsg: m => { if (m.kind === 'source_launch') {
             const root = (m as unknown as {
                 root: string;
@@ -94,7 +132,7 @@ export function App(props: {
             void recover();
         }, onReconnect: () => { void recover(); } });
     onMount(() => bus.send({ kind: 'source_window_ready' }));
-    onCleanup(() => { page?.invalidate(); client.dispose(); });
+    onCleanup(() => { bindingEpoch++; page?.invalidate(); client.dispose(); });
     const check = () => run(async () => { const b = saved().binding; const r = await client.call(b, 'status', { root: saved().root }); if (b === saved().binding)
         setStatus(r); });
     const load = async (view: View = saved().view, more = false) => {
@@ -128,7 +166,7 @@ export function App(props: {
                 setBusy(false);
         }
     };
-    const bind = () => run(async () => {
+    const bind = async () => {
         const epoch = ++bindingEpoch;
         labelEpoch++;
         page?.invalidate();
@@ -138,17 +176,20 @@ export function App(props: {
         setEntities({});
         setStatus(undefined);
         setJob(undefined);
+        update({ root: '', binding: '', selection: '', jobID: '' });
+        await run(async () => {
         const r = await client.request({ kind: 'source_select_root', arguments: { root: folder() } });
         if (epoch !== bindingEpoch)
             return;
         if (!r.binding)
             throw { code: 'io_failure', message: 'Binding missing' };
         update({ root: r.binding.root, binding: r.binding.binding_id, selection: '', jobID: '' });
-        await client.request({ kind: 'source_binding_get', binding_id: r.binding.binding_id });
-        await client.request({ kind: 'source_subscribe', binding_id: r.binding.binding_id });
+        await rejoin(r.binding.binding_id, epoch);
+        if (!currentBinding(r.binding.binding_id, epoch)) return;
         await check();
-        if (status()?.indexed) await load('overview');
-    });
+        if (currentBinding(r.binding.binding_id, epoch) && status()?.indexed) await load('overview');
+        });
+    };
     const select = (id: string) => { update({ selection: id }); const epoch = ++selectionEpoch; setInspect(undefined); void (async () => { try {
         const r = await client.call(saved().binding, 'inspect', { root: saved().root, revision: result()?.revision, id, max_bytes: 8192, context_lines: 3 });
         if (epoch === selectionEpoch) {
@@ -180,11 +221,18 @@ export function App(props: {
         await client.call(saved().binding, 'history', { root: saved().root, ref: ref(), enrich: true, max_commits: limit, mode: 'merge', limit: 40 });
         setNotice('History updated. Reload the view to see the cached commits.');
     });
+    const cancelJob = () => {
+        const current = job(), binding = saved().binding, epoch = bindingEpoch;
+        if (!current || terminal(current)) return;
+        return run(async () => {
+            const r = await client.request({ kind: 'source_job_cancel', job_id: current.id });
+            if (currentBinding(binding, epoch) && job()?.id === current.id && r.job) client.job(r.job);
+        });
+    };
     const pick = (id: string, title: string) => <Button variant="ghost" title={id} onClick={() => select(id)}>{title}</Button>;
     return <div class="sg"><Show when={picking()}><FilePicker open={picking()} mode="directory" host={props.host} hostInstanceID={props.instance} start={folder() || saved().root} onConfirm={path => { setFolder(path); setPicking(false); void bind(); }} onCancel={() => setPicking(false)} data-testid="sourcegraph-folder-picker"/></Show><style>{`
  .sg{display:flex;flex-direction:column;width:100%;min-width:0}.sg header>label{flex:1;max-width:420px}.sg header,.sg nav,.sg .controls{display:flex;gap:6px;padding:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid ${tokens.borderMenu}}.sg .body{display:grid;grid-template-columns:150px minmax(230px,1fr) minmax(260px,32%);flex:1;min-height:0}.sg aside,.sg main{overflow:auto;padding:12px;border-right:1px solid ${tokens.borderMenu}}.sg nav{flex-direction:column;align-items:stretch}.sg section{margin-bottom:18px}.sg article{padding:8px 0;border-bottom:1px solid ${tokens.borderMenu}}.sg pre{white-space:pre-wrap;overflow-wrap:anywhere}.sg small{color:${tokens.fgMuted};display:block}.sg .error{color:${tokens.fgDanger};padding:10px}.sg input{max-width:100%}.sg h2{font-size:15px;margin:16px 0 10px}.sg details{margin:6px 0;color:${tokens.fgMuted}}.sg summary{cursor:pointer;font-size:12px}.sg .empty-state{padding:48px 20px;text-align:center;color:${tokens.fgMuted}}.sg .search-snippet{margin:6px 0;color:${tokens.fg};font:${tokens.type.monoSm};max-height:5em;overflow:hidden}.sg .source-path{margin:4px 0}.sg .digest{font-size:11px;overflow-wrap:anywhere}.sg .coverage-summary{padding:8px 0;font-size:12px}.sg article{overflow-wrap:anywhere}.sg button{max-width:100%}.sg footer{padding:6px;overflow-wrap:anywhere}.sg svg text{fill:${tokens.fg};font-size:11px}.sg svg line{stroke:${tokens.fgMuted}}@media(max-width:720px){.sg .body{grid-template-columns:1fr 1fr}.sg nav{grid-column:1/-1;flex-direction:row}}
- `}</style><header><FolderOpen size={16}/><strong>Source graph</strong><SearchField aria-label="Absolute source folder" placeholder="/absolute/source/folder" value={folder()} onInput={e => setFolder(e.currentTarget.value)}/><Button onClick={() => setPicking(true)}>Browse…</Button><Button onClick={bind}>Select folder</Button><Button disabled={!saved().binding} onClick={() => scan(false)}>{status()?.indexed ? 'Refresh' : 'Build index'}</Button><Button disabled={!saved().binding} onClick={() => scan(true)}>Verify content</Button><Button disabled={!job() || terminal(job()!)} onClick={() => run(async () => { const r = await client.request({ kind: 'source_job_cancel', job_id: job()!.id }); if (r.job)
-        setJob(r.job); })}>Cancel job</Button></header>
+ `}</style><header><FolderOpen size={16}/><strong>Source graph</strong><SearchField aria-label="Absolute source folder" placeholder="/absolute/source/folder" value={folder()} onInput={e => setFolder(e.currentTarget.value)}/><Button onClick={() => setPicking(true)}>Browse…</Button><Button onClick={bind}>Select folder</Button><Button disabled={!saved().binding} onClick={() => scan(false)}>{status()?.indexed ? 'Refresh' : 'Build index'}</Button><Button disabled={!saved().binding} onClick={() => scan(true)}>Verify content</Button><Button disabled={!job() || terminal(job()!)} onClick={cancelJob}>Cancel job</Button></header>
  <Show when={error()}>{e => <div role="alert" class="error">{e().code}: {e().message}<Show when={e().current_revision}> Current revision: {e().current_revision}. Reload this view explicitly.</Show></div>}</Show><Show when={notice()}><div role="status">{notice()}</div></Show>
  <div class="body"><nav><For each={['overview', 'search', 'related', 'history'] as View[]}>{v => <Button aria-pressed={saved().view === v} style={{ background: saved().view === v ? tokens.bgRowSelected : tokens.bgMenu }} disabled={!saved().binding || (v === 'related' && !saved().selection)} onClick={() => load(v)}>{({overview: 'Overview', search: 'Search', related: 'Relationships', history: 'History'})[v]}</Button>}</For><Button disabled={!saved().binding} onClick={() => open({ directory: '.' })}>Open root in Files</Button><Button disabled={!saved().binding} onClick={check}>Check status</Button><small>{status() ? status()!.indexed ? `Index available · refresh on demand` : 'Not indexed. Build explicitly.' : 'Select a source folder.'}</small></nav>
  <main><div class="controls"><Button disabled={!saved().binding || busy()} onClick={() => load()}><RefreshCcw size={13}/> Reload view</Button></div>

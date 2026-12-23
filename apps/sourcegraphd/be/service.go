@@ -33,6 +33,11 @@ func (m *Manager) Handle(who Principal, r p.SDKRequest) p.SDKResponse {
 		if e == nil {
 			b := g.binding
 			out.Binding = &b
+			// A new window has no persisted job ID. Reveal only this binding's
+			// owned writer so it can subscribe/get without submitting a mutation.
+			if j := m.jobs[m.writer]; j != nil && j.Owner == g.owner && j.Job.BindingID == r.BindingID {
+				out.ActiveJobID = j.Job.ID
+			}
 			out.APIVersion = p.APIVersion
 			out.SchemaHash = p.SchemaHash
 		}
