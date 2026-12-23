@@ -51,7 +51,24 @@ initial Go scan failed `invalid_argument: noncanonical or duplicate fact ID` in
 TestLifecycle, TestStatReuse, and TestSubprocessParity. extract/linkmeta.go fileMeta
 changed file Scope.Name after ScopeID creation; store correctly rejected the
 noncanonical scope. Reported to orchestrator for extractor-owner correction.
-This document will record the corrected commit and final checks before handoff.
+Correction candidate `2cc81e2e1099de46b58acdd7cb2d6718bd539341` was merged locally
+with orchestrator authorization while independent review runs. Tested merged HEAD:
+`428361117c99f373eb8ab196cb8ab1d0c11599bb`. It includes shared API ccbc3cb0,
+resolver ca8b6913, store export dc61cdde, engine 09b9986c and the v5 identity fix.
+
+Final `go test -race ./...` exited 0: cli, cmd/codeindex, engine, extract, history,
+mcpserver, model, overview, scan and store PASS (clitest has no tests). The formerly
+failing TestLifecycle, TestStatReuse and TestSubprocessParity pass. The three
+cross-build commands above were repeated against this merged HEAD and all exited
+0. `file` again confirmed the three statically linked target executables; rebuilt
+amd64 `--help` exited 0. The runtime stream-fd warnings remain as documented above.
+Final documentation-only handoff commit follows this tested implementation HEAD.
+
+Executable paths are under
+`/home/mcloonan/wash/.wash/local/runtime/f1f89f555c2c5a664ab980433a29a079/`:
+`codeindex-linux-amd64`, `codeindex-linux-arm64`, `codeindex-linux-riscv64`.
+Only amd64 was executed. Independent identity-fix review and integration acceptance
+are still required; these passing tests do not constitute acceptance.
 
 ## Next independent QA
 
