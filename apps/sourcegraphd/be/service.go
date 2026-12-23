@@ -45,11 +45,14 @@ func (m *Manager) Handle(who Principal, r p.SDKRequest) p.SDKResponse {
 func (m *Manager) Register(bus *sdk.Bus) {
 	for _, kind := range []string{"source_call", "source_job_get", "source_job_cancel", "source_subscribe", "source_unsubscribe", "source_binding_get", "source_binding_provision", "source_binding_revoke"} {
 		sdk.HandleFrom(bus, kind, func(c *sdk.Conn, _ string, raw json.RawMessage, from wire.Sender) (p.SDKResponse, error) {
-			var r p.SDKRequest
-			if e := strictJSON(raw, &r); e != nil {
+			var envelope struct {
+				p.SDKRequest
+				RequestID string `json:"req_id,omitempty"`
+			}
+			if e := strictJSON(raw, &envelope); e != nil {
 				return p.SDKResponse{Error: api("invalid_argument", "invalid source envelope")}, nil
 			}
-			return m.Handle(Principal{Sender: from, Root: c.Session().Root}, r), nil
+			return m.Handle(Principal{Sender: from, Root: c.Session().Root}, envelope.SDKRequest), nil
 		})
 	}
 }

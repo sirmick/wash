@@ -191,35 +191,63 @@ func admission(b p.Binding, op string, args json.RawMessage) (bool, *p.APIError)
 	}
 	return mutation, nil
 }
+
+// strictJSON rejects duplicate keys at every level before typed decoding. The
+// security-sensitive fields cannot use JSON null as a false/empty assertion.
 func strictJSON(raw []byte, out any) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
-	t, e := d.Token()
-	if e != nil || t != json.Delim('{') {
-		return fmt.Errorf("expected object")
-	}
-	seen := map[string]bool{}
-	for d.More() {
-		t, e = d.Token()
-		if e != nil {
-			return e
-		}
-		k := t.(string)
-		if seen[k] {
-			return fmt.Errorf("duplicate field")
-		}
-		seen[k] = true
-		var v json.RawMessage
-		if e = d.Decode(&v); e != nil {
-			return e
-		}
-	}
-	if _, e = d.Token(); e != nil {
+	if e := uniqueValue(d, ""); e != nil {
 		return e
 	}
-	if _, e = d.Token(); e != io.EOF {
+	if _, e := d.Token(); e != io.EOF {
 		return fmt.Errorf("trailing JSON")
 	}
 	d = json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
 	return d.Decode(out)
+}
+func uniqueValue(d *json.Decoder, key string) error {
+	t, e := d.Token()
+	if e != nil {
+		return e
+	}
+	if t == nil {
+		switch key {
+		case "root", "enrich", "read_only", "owner_session", "native_context", "binding_id", "provision":
+			return fmt.Errorf("null security field")
+		}
+		return nil
+	}
+	delim, ok := t.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delim {
+	case '{':
+		seen := map[string]bool{}
+		for d.More() {
+			t, e := d.Token()
+			if e != nil {
+				return e
+			}
+			k, ok := t.(string)
+			if !ok || seen[k] {
+				return fmt.Errorf("duplicate or invalid object key")
+			}
+			seen[k] = true
+			if e = uniqueValue(d, k); e != nil {
+				return e
+			}
+		}
+	case '[':
+		for d.More() {
+			if e = uniqueValue(d, ""); e != nil {
+				return e
+			}
+		}
+	default:
+		return fmt.Errorf("unexpected delimiter")
+	}
+	_, e = d.Token()
+	return e
 }

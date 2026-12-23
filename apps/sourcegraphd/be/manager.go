@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -37,6 +38,7 @@ type workerSlot struct {
 	used          time.Time
 }
 type Manager struct {
+	lockFile    *os.File
 	mu          sync.Mutex
 	opts        ManagerOptions
 	now         func() time.Time
@@ -109,7 +111,20 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 			m.jobs[r.Job.ID] = r
 		}
 	}
+	lock, e := os.OpenFile(filepath.Join(o.StateDir, "service.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if e != nil {
+		return nil, e
+	}
+	if e = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
+		lock.Close()
+		return nil, fmt.Errorf("Source service state already owned: %w", e)
+	}
+	m.lockFile = lock
 	m.sweepLocked()
+	if e = m.persistLocked(); e != nil {
+		m.Close()
+		return nil, e
+	}
 	return m, nil
 }
 func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
@@ -118,6 +133,10 @@ func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
 	m.sweepLocked()
 	if m.closed {
 		return p.CallResponse{Error: api("host_unavailable", "service closed")}
+	}
+	encoded, err := json.Marshal(p.Frame{V: p.Version, Type: "call", ID: "000000000000000000000000000000000000000000000000", Operation: r.Operation, Arguments: r.Arguments})
+	if err != nil || len(encoded) > p.MaxFrameBytes {
+		return p.CallResponse{Error: api("resource_exhausted", "source call exceeds frame capacity")}
 	}
 	g, e := m.authorize(who, r.BindingID)
 	if e != nil {
@@ -327,6 +346,11 @@ func (m *Manager) persistLocked() error {
 	for _, j := range m.jobs {
 		if j.Mutation {
 			copy := *j
+			if copy.Job.Error != nil && len(copy.Job.Error.Message) > 4096 {
+				errCopy := *copy.Job.Error
+				errCopy.Message = "error detail unavailable in durable lifecycle record"
+				copy.Job.Error = &errCopy
+			}
 			copy.Job.Result = nil
 			copy.Job.Progress = nil
 			copy.Job.ResultUnavailable = true
@@ -345,7 +369,27 @@ func (m *Manager) persistLocked() error {
 	if e = os.WriteFile(path+".tmp", raw, 0600); e != nil {
 		return e
 	}
-	return os.Rename(path+".tmp", path)
+	f, e := os.OpenFile(path+".tmp", os.O_RDWR, 0600)
+	if e != nil {
+		return e
+	}
+	e = f.Sync()
+	closeErr := f.Close()
+	if e != nil {
+		return e
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if e = os.Rename(path+".tmp", path); e != nil {
+		return e
+	}
+	dir, e := os.Open(m.opts.StateDir)
+	if e != nil {
+		return e
+	}
+	defer dir.Close()
+	return dir.Sync()
 }
 func (m *Manager) Close() {
 	m.mu.Lock()
@@ -366,4 +410,8 @@ func (m *Manager) Close() {
 	}
 	m.mu.Unlock()
 	m.wg.Wait()
+	if m.lockFile != nil {
+		_ = syscall.Flock(int(m.lockFile.Fd()), syscall.LOCK_UN)
+		_ = m.lockFile.Close()
+	}
 }

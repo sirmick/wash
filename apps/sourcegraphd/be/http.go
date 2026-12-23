@@ -2,6 +2,7 @@ package sourcegraphd
 
 import (
 	"encoding/json"
+	"fmt"
 	p "github.com/sirmick/wash/internal/sourceproto"
 	"github.com/sirmick/wash/pkg/wire"
 	"io"
@@ -76,7 +77,15 @@ func (m *Manager) HTTPHandler() http.Handler {
 	})
 }
 func (m *Manager) ServeHTTP() (*http.Server, error) {
-	// A pre-existing socket is never blindly removed: it may belong to a live service.
+	// State-directory lock establishes sole ownership before stale socket cleanup.
+	if st, e := os.Lstat(m.opts.SocketPath); e == nil {
+		if st.Mode()&os.ModeSocket == 0 {
+			return nil, fmt.Errorf("source socket path is not a socket")
+		}
+		if e = os.Remove(m.opts.SocketPath); e != nil {
+			return nil, e
+		}
+	}
 	l, e := net.Listen("unix", m.opts.SocketPath)
 	if e != nil {
 		return nil, e

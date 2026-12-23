@@ -53,7 +53,20 @@ func fixtureWorker() {
 				send(p.Frame{V: p.Version, Type: "host_open", ID: f.ID, CallbackID: "cb", Location: &p.Location{Root: json.RawMessage(`{}`), Path: json.RawMessage(`"."`)}})
 				continue
 			}
+			if mode == "oversized" {
+				fmt.Fprintln(os.Stdout, strings.Repeat("x", p.MaxFrameBytes+1))
+				return
+			}
+			if mode == "blocked" {
+				continue
+			}
 			if f.Operation == "scan" {
+				if mode == "complete" {
+					go func(id string) {
+						time.Sleep(25 * time.Millisecond)
+						send(p.Frame{V: p.Version, Type: "result", ID: id, Result: json.RawMessage(`{"published":true}`)})
+					}(f.ID)
+				}
 				continue
 			}
 			send(p.Frame{V: p.Version, Type: "result", ID: f.ID, Result: json.RawMessage(`{"indexed":false}`)})
@@ -188,7 +201,7 @@ func TestAdmissionCancelRejoin(t *testing.T) {
 	}
 }
 func TestWorkerFailures(t *testing.T) {
-	for _, mode := range []string{"crash", "badhello", "malformed", "callback"} {
+	for _, mode := range []string{"crash", "badhello", "malformed", "callback", "oversized"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("SOURCE_FIXTURE_MODE", mode)
 			m, w, b := setup(t)
@@ -244,5 +257,101 @@ func TestStrictIndexIdentityAndSymlinks(t *testing.T) {
 	}
 	if _, e = rootIndex(alias, ""); e == nil {
 		t.Fatal("symlink root accepted")
+	}
+}
+
+func TestWorkerAndReadCaps(t *testing.T) {
+	t.Setenv("SOURCE_FIXTURE_MODE", "blocked")
+	m, w, b := setup(t)
+	m.opts.MaxWorkers = 2
+	first := call(t, m, w, b, "status", "{}")
+	second := call(t, m, w, b, "status", "{}")
+	if r := m.Call(w, p.CallRequest{BindingID: b.BindingID, Operation: "status", Arguments: json.RawMessage(`{}`)}); r.Error == nil || r.Error.Code != "busy" {
+		t.Fatal("read cap", r)
+	}
+	b2, _, e := m.Provision(w, p.ProvisionRequest{Root: t.TempDir()})
+	if e != nil {
+		t.Fatal(e)
+	}
+	third := call(t, m, w, *b2, "status", "{}")
+	b3, _, e := m.Provision(w, p.ProvisionRequest{Root: t.TempDir()})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if r := m.Call(w, p.CallRequest{BindingID: b3.BindingID, Operation: "status", Arguments: json.RawMessage(`{}`)}); r.Error == nil || r.Error.Code != "busy" {
+		t.Fatal("worker cap", r)
+	}
+	for _, j := range []p.Job{first, second, third} {
+		m.Job(w, j.ID, true)
+		terminal(t, m, w, j.ID)
+	}
+	call(t, m, w, *b3, "status", "{}") // LRU idle process may now be evicted.
+}
+func TestDetachedMutationCompletesAndRejoins(t *testing.T) {
+	t.Setenv("SOURCE_FIXTURE_MODE", "complete")
+	m, w, b := setup(t)
+	if e := m.Subscribe(w, b.BindingID, true); e != nil {
+		t.Fatal(e)
+	}
+	j := call(t, m, w, b, "scan", "{}")
+	m.ForgetInstance(w.Sender.InstanceID)
+	w.Sender.InstanceID = "replacement"
+	again, creds, e := m.Provision(w, p.ProvisionRequest{Root: b.Root})
+	if e != nil || creds != nil || again.BindingID != b.BindingID {
+		t.Fatal("UI rejoin", e)
+	}
+	got := terminal(t, m, w, j.ID)
+	if got.State != "succeeded" || string(got.Result) != `{"published":true}` {
+		t.Fatal(got)
+	}
+	// Cancel after publication must retain the actual successful result.
+	if after := m.Job(w, j.ID, true); after.Job.State != "succeeded" {
+		t.Fatal(after)
+	}
+}
+func TestCallbackContainment(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	if e := os.Symlink(outside, filepath.Join(root, "escape")); e != nil {
+		t.Fatal(e)
+	}
+	raw, _ := json.Marshal(map[string]string{"absolute_path": root})
+	b := p.Binding{Root: root}
+	for _, path := range []string{"../elsewhere", "/etc/passwd", "escape/file"} {
+		v, _ := json.Marshal(path)
+		if callbackScope(b, p.Location{Root: raw, Path: v}) == nil {
+			t.Fatal("accepted path", path)
+		}
+	}
+	if e := callbackScope(b, p.Location{Root: raw, Path: json.RawMessage(`"missing"`)}); e != nil {
+		t.Fatal(e)
+	}
+}
+func TestInterruptedRecoveryAndDurableBounds(t *testing.T) {
+	dir := t.TempDir()
+	rows := []*jobRecord{{Job: p.Job{ID: "interrupted", State: "running", StartedAt: time.Now().Format(time.RFC3339Nano)}, Mutation: true, Owner: "ui:test"}}
+	raw, _ := json.Marshal(rows)
+	if e := os.WriteFile(filepath.Join(dir, "jobs.json"), raw, 0600); e != nil {
+		t.Fatal(e)
+	}
+	m, e := NewManager(ManagerOptions{StateDir: dir})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	j := m.jobs["interrupted"].Job
+	if j.State != "failed" || !j.OutcomeUnknown || j.Error.Retryable {
+		t.Fatal(j)
+	}
+	if _, e = NewManager(ManagerOptions{StateDir: dir}); e == nil {
+		t.Fatal("second state owner accepted")
+	}
+}
+func TestNestedSecurityFields(t *testing.T) {
+	for _, raw := range []string{`{"provision":{"root":"/tmp","read_only":null}}`, `{"provision":{"root":"/tmp","read_only":true,"read_only":false}}`} {
+		var r p.SDKRequest
+		if strictJSON([]byte(raw), &r) == nil {
+			t.Fatal("accepted malformed policy", raw)
+		}
 	}
 }

@@ -3,6 +3,7 @@ package sourcegraphd
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	p "github.com/sirmick/wash/internal/sourceproto"
@@ -11,11 +12,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
 type pendingCall struct {
+	ctx       context.Context
+	cancel    context.CancelFunc
 	operation string
 	result    chan p.Frame
 	callbacks map[string]bool
@@ -27,6 +31,7 @@ type child struct {
 	mu      sync.Mutex
 	pending map[string]*pendingCall
 	done    chan struct{}
+	reaped  chan struct{}
 	once    sync.Once
 	binding p.Binding
 	open    func(context.Context, p.Binding, p.Location) (string, *p.APIError)
@@ -68,7 +73,12 @@ func (m *Manager) childFor(b p.Binding, w *workerSlot) (*child, error) {
 	c := w.child
 	m.mu.Unlock()
 	if c != nil {
-		return c, nil
+		select {
+		case <-c.done:
+			c.Close()
+		default:
+			return c, nil
+		}
 	}
 	path, e := ResolveWorker(m.opts.WorkerPath)
 	if e != nil {
@@ -138,8 +148,9 @@ func startChild(path string, b p.Binding, open func(context.Context, p.Binding, 
 		_ = cmd.Wait()
 		return nil, e
 	}
+	c.reaped = make(chan struct{})
 	go c.read(reader)
-	go func() { _ = cmd.Wait(); c.fail() }()
+	go func() { _ = cmd.Wait(); c.fail(); close(c.reaped) }()
 	return c, nil
 }
 func workerEnvironment(env []string) []string {
@@ -155,6 +166,9 @@ func workerEnvironment(env []string) []string {
 func (c *child) send(f p.Frame) error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
+	if f, ok := c.input.(*os.File); ok {
+		_ = f.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	}
 	return p.WriteFrame(c.input, f)
 }
 func (c *child) fail() {
@@ -169,6 +183,9 @@ func (c *child) fail() {
 func (c *child) Close() {
 	if c != nil {
 		c.fail()
+		if c.reaped != nil {
+			<-c.reaped
+		}
 	}
 }
 func (c *child) read(r *bufio.Reader) {
@@ -187,32 +204,43 @@ func (c *child) read(r *bufio.Reader) {
 		switch f.Type {
 		case "result":
 			delete(c.pending, f.ID)
+			pending.cancel()
 			pending.result <- f
 			c.mu.Unlock()
 		case "host_open":
-			if pending.operation != "open" || f.Location == nil || pending.callbacks[f.CallbackID] {
+			if pending.operation != "open" || f.Location == nil || len(pending.callbacks) > 0 {
 				c.mu.Unlock()
 				return
 			}
 			pending.callbacks[f.CallbackID] = true
 			c.mu.Unlock()
-			go c.callback(f)
+			go c.callback(pending.ctx, f)
 		default:
 			c.mu.Unlock()
 			return
 		}
 	}
 }
-func (c *child) callback(f p.Frame) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+func (c *child) callback(parent context.Context, f p.Frame) {
+	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 	defer cancel()
-	state, e := c.open(ctx, c.binding, *f.Location)
+	var state string
+	e := callbackScope(c.binding, *f.Location)
+	if e == nil {
+		if ctx.Err() != nil {
+			e = api("canceled", "open no longer pending")
+		} else {
+			state, e = c.open(ctx, c.binding, *f.Location)
+		}
+	}
 	if err := c.send(p.Frame{V: p.Version, Type: "host_result", CallbackID: f.CallbackID, State: state, Error: e}); err != nil {
 		c.fail()
 	}
 }
 func (c *child) Call(ctx context.Context, id, op string, args json.RawMessage) (json.RawMessage, *p.APIError, error) {
-	pending := &pendingCall{operation: op, result: make(chan p.Frame, 1), callbacks: map[string]bool{}}
+	callbackCtx, callbackCancel := context.WithCancel(ctx)
+	defer callbackCancel()
+	pending := &pendingCall{ctx: callbackCtx, cancel: callbackCancel, operation: op, result: make(chan p.Frame, 1), callbacks: map[string]bool{}}
 	c.mu.Lock()
 	c.pending[id] = pending
 	c.mu.Unlock()
@@ -239,4 +267,56 @@ func (c *child) Call(ctx context.Context, id, op string, args json.RawMessage) (
 			}
 		}
 	}
+}
+
+// Callback paths are inventory output, but still cross a process trust boundary.
+func callbackScope(b p.Binding, l p.Location) *p.APIError {
+	var root map[string]json.RawMessage
+	if json.Unmarshal(l.Root, &root) != nil {
+		return api("invalid_argument", "invalid callback root")
+	}
+	var absolute string
+	if json.Unmarshal(root["absolute_path"], &absolute) != nil || absolute != b.Root {
+		return api("invalid_argument", "callback root differs from binding")
+	}
+	var path string
+	if json.Unmarshal(l.Path, &path) != nil {
+		var encoded struct {
+			Base64 string `json:"base64"`
+		}
+		if strictJSON(l.Path, &encoded) != nil {
+			return api("invalid_argument", "invalid callback path")
+		}
+		raw, e := base64.StdEncoding.DecodeString(encoded.Base64)
+		if e != nil {
+			return api("invalid_argument", "invalid callback path")
+		}
+		path = string(raw)
+	}
+	if path == "" || strings.ContainsRune(path, 0) || filepath.IsAbs(path) || filepath.Clean(path) != path || !inside(b.Root, filepath.Join(b.Root, path)) {
+		return api("invalid_argument", "callback path escapes binding")
+	}
+	realRoot, e := filepath.EvalSymlinks(b.Root)
+	if e != nil {
+		return api("host_unavailable", "bound root unavailable")
+	}
+	target := filepath.Join(b.Root, path)
+	for {
+		real, e := filepath.EvalSymlinks(target)
+		if e == nil {
+			if !inside(realRoot, real) {
+				return api("invalid_argument", "callback path escapes physical root")
+			}
+			break
+		}
+		if !os.IsNotExist(e) {
+			return api("io_failure", "cannot verify callback path")
+		}
+		parent := filepath.Dir(target)
+		if parent == target {
+			return api("invalid_argument", "callback root unavailable")
+		}
+		target = parent
+	}
+	return nil
 }

@@ -1,0 +1,60 @@
+# Source service backend
+
+`com.wash.sourcegraphd` is a singleton SDK background app. It passes domain JSON
+unchanged to the independent `codeindex serve --worker` executable. It has no
+engine/parser dependencies and never performs a query or starts a scan on bind.
+
+`NewManager(ManagerOptions)` creates a private state owner. `Register(*sdk.Bus)`
+installs generated Source SDK envelopes; `ServeHTTP` serves the generated binding,
+call, job-get and cancel envelopes on its mode-0600 Unix socket. The state
+directory is mode 0700 and exclusively locked for the manager lifetime. The
+standalone shim is `apps/sourcegraphd/be/cmd`.
+
+Provisioning accepts only router-attested `com.wash.sourcegraph` and
+`com.wash.agentd` senders. Source UI supplies a root within SDK Session.Root and
+cannot assert read-only policy or owner session. UI provisioning returns no
+bearer credentials. Agentd supplies its stable hosted owner key and actual
+capability-derived ReadOnly flag. Agentd must retain credentials server-side,
+check hosted liveness/policy before forwarding, and revoke on hosted stop.
+Credentials expire after 24 hours and are never persisted. Instance disappearance
+revokes agent credentials and detaches subscribers; it does not cancel work.
+
+The UI owner is stable for the same lexical root in the same native context.
+Reprovisioning from another Source window restores access to that binding's jobs.
+Hosted agent owners are isolated by agentd instance and hosted key. Joining a
+busy job is possible only for its existing owner. Unrelated owners cannot see or
+cancel it. Subscribers receive targeted events for authorized bindings only.
+
+Defaults: four child processes, two concurrent reads per process, one mutation
+globally (therefore also one writer per database), no admission queue. Idle
+workers expire after two minutes; admitting a new binding may evict the oldest
+idle worker. Results are transient: at most 256 jobs, ten minutes for completed
+reads/results. At most 64 mutation lifecycle records persist for 24 hours, without
+arguments, excerpts, progress or operation results. Large durable error messages
+are replaced by an explicit unavailable-detail message. Settings and a clock are
+injectable for tests. Completed result loss is explicit `result_unavailable`.
+
+Mutation admission syncs lifecycle metadata before execution. Interrupted running
+records become failed `io_failure`, `retryable:false`, `outcome_unknown:true`.
+Transport loss has the same conservative outcome; published databases are never
+deleted or replayed. Cancellation sends a cancel frame and waits for the actual
+terminal result. A cancel after success preserves success. Service exit kills
+and reaps children. Window close merely detaches.
+
+Workers resolve from the real executable's sibling `codeindex`, then its parent
+(for `out/single`), then PATH. A selected executable failure never falls through
+to another candidate. Tests may inject an absolute executable. Child stdin/stdout
+use bounded generated framing and version/API/schema handshake; stderr is drained
+without storing source or diagnostics. Source credential environment variables
+are removed from the worker environment. Native callbacks require a pending Open,
+a single callback, matching root, and lexical/physical path containment before
+calling the injected NativeOpen adapter.
+
+Run the fixture-process tests with the main module Go toolchain:
+
+```
+GOTOOLCHAIN=go1.25.10 GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/wash-m2-go-build go test -race ./apps/sourcegraphd/be/...
+```
+
+Fixture-process tests are not evidence of actual engine integration. Acceptance
+also requires the separately built real worker and native/router integration.
