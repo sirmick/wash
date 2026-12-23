@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 176
+revision = 183
 
 [[node]]
   id = "M1"
@@ -243,5 +243,15 @@ revision = 176
   parent = "M2"
   needs = ["m2-agent", "m2-backend", "m2-sdk-raw"]
   body = "Repair final integrated QA thread m2-qa-live-agent-source-injection. Reproduce actual agent_start dispatch with real SDK/router/service and fake ACP; preserve trusted grants, lifecycle and response correlation. Independent review and resident QA retest required."
+  state = "done"
+  revision = 183
+
+[[node]]
+  id = "m2-image-startup"
+  title = "Retain native image target across frontend startup"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-native"]
+  body = "Root-owned fix for m2-qa-native-image-first-open. Preserve accepted native image target for initial stateless frontend scan; test target delivery and actual browser decode. No UI delegation."
   state = "active"
-  revision = 175
+  revision = 182
