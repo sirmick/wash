@@ -66,3 +66,35 @@ Final service evidence is retained under the assigned runtime directory as
 `service-final-tests.txt`; the test log includes fixture tests, real worker
 integration and no real-worker skips. The clean commit is reported separately to
 the orchestrator so review can bind its verdict to an immutable checkout.
+
+Resolver follow-up after frozen `633083ad`: shared `internal/sourceclient`
+lookup now advances only past absent candidates. Lstat distinguishes absent
+paths from existing dangling links; following Stat failures, directories,
+nonregular/nonexecutable files and inspection errors are final. Explicit absolute
+overrides remain the sole candidate and now fail during lookup if invalid or
+absent. PATH scanning follows the same rule and retains Go ErrDot protection.
+Tests include actual dangling/valid symlinks and FIFO, injected permission/I/O
+errors at sibling/parent/first-PATH positions with a valid later PATH candidate,
+legitimate absent-to-parent/PATH lookup, and paths containing spaces/literal `$`.
+Full real-worker/raw-SDK service race regression is retained separately as
+`service-resolver-followup-tests.txt` in the assigned runtime directory. No other
+service implementation, engine, M1 index or packaging files changed.
+
+Revocation/state correction after dependency `31595e89`: reproduced both original
+reviewer overlay probes before editing (revoked instance received terminal data;
+legacy jobs.json.tmp symlink overwrote the unrelated sentinel). The unchanged
+probes pass after correction. Retained logs: `revocation-state-before.txt` and
+`revocation-state-after.txt` in the service runtime directory.
+
+New tests cover revocation during a running operation, denied get/cancel and HTTP
+tokens, legitimate other-window access, explicit reprovision/resubscribe,
+ForgetInstance cleanup, stale-authorization defense, and a barrier showing a
+blocked already-inflight event does not hold the manager lock. The in-flight
+boundary is documented in README; no retroactive withdrawal is claimed.
+State tests cover untouched legacy temp links/sentinels, regular0600 replacement,
+rejected symlink/dangling/directory/FIFO jobs and lock leaves, valid reopen, and
+injected rename failure preserving old bytes with no unique-temp residue.
+`service-revocation-state-tests.txt` records the full helper/service race suite
+using the exact corrected `codeindex-timeout-reviewed` binary, without real-worker
+skips. Independent fresh service review and upstream/package acceptance remain
+separate gates.
