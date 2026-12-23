@@ -1,0 +1,68 @@
+{
+  "status": "PASS",
+  "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+  "qa_commit": "774de7dc2088fab5e4690ff38aa32b2e12976f9d",
+  "manifest_sha256": "3a6e048e85e755e45ed39d2464df5107368b20175e250a7a5f0e807c0d898497",
+  "full_runtime_manifest_sha256": "d6f3a20ae4ff5a2a4fe5d625b080247e63b5b3d4798c4447e13bb63c7392998e",
+  "release_binary": "/home/mcloonan/wash/tmp/source-graph-release/a8d5c42a/codeindex-linux-amd64",
+  "projects": [
+    {
+      "project": "wash",
+      "status": "PASS",
+      "revision": "7e1bcd2c59be4909f457bdb1a21fb01d8aaa0d47f830204863f23edc35135607",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/wash/index.sqlite",
+      "bytes": 528818176
+    },
+    {
+      "project": "redoubt",
+      "status": "PASS",
+      "revision": "e398c74aa9d55613b097f12899f376e8a162366bc6c3555790224c9288c05882",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/redoubt/index.sqlite",
+      "bytes": 890101760
+    },
+    {
+      "project": "flask",
+      "status": "PASS",
+      "revision": "a8fedf96e2dea9ea8b29d7284a69343021d0e8714828ab53add4efab33197edb",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/flask/index.sqlite",
+      "bytes": 19927040
+    },
+    {
+      "project": "ripgrep",
+      "status": "PASS",
+      "revision": "4cd7f3645a8e929e4af1d6e88368039810871aef1c2f0183e039b24c1523b37f",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/ripgrep/index.sqlite",
+      "bytes": 52191232
+    },
+    {
+      "project": "curl",
+      "status": "PASS",
+      "revision": "fe08d4bdd65deca2e901a10ac5bea69bf867ab98f52ac8abaa6e004861d5d07e",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/curl/index.sqlite",
+      "bytes": 260603904
+    },
+    {
+      "project": "fmt",
+      "status": "PASS",
+      "revision": "2e2d1c81064d22e675e316221f540800e6acb31dca2ccd9114d3f1df9172cf5d",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/fmt/index.sqlite",
+      "bytes": 58175488
+    },
+    {
+      "project": "vite",
+      "status": "PASS",
+      "revision": "be1871d088670c196df295623d68f57dad9965938f512501f127984e69f7ec9d",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/vite/index.sqlite",
+      "bytes": 141180928
+    },
+    {
+      "project": "prometheus",
+      "status": "PASS",
+      "revision": "2fcc675b0a48e9cad1f5081fd37d1961ccb7654ef4f6889a575d25461b1cfcb2",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/prometheus/index.sqlite",
+      "bytes": 495366144
+    }
+  ],
+  "seed_cases": 18,
+  "checks": "Eight preserved DB/current root/revision matches through static CGO0 CLI, source HEAD pins, full runtime manifest digest and release digest; no mutation commands."
+}

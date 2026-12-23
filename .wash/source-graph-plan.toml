@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 89
+revision = 91
 
 [[node]]
   id = "M1"
@@ -26,9 +26,9 @@ revision = 89
   template = "step"
   parent = "M1"
   needs = ["ingest", "scenarios"]
-  body = "Functional QA on exact integrated commit: user CLI/MCP journeys, seeds, clean/incremental/GC equality, stale/new/deleted definitions, rollback, history scope and target builds. Record PASS/FAIL/BLOCKED and known limits. Independent review before milestone completion."
-  state = "todo"
-  revision = 14
+  body = "Completed by independent resident Functional QA result c75633875bc98e4189b793ec9032af0a (product a8d5c42a, QA774de7dc): all8 indexes/60 anchors/18 claim sets, CLI/MCP/history/refresh/clean/GC and supplied rollback tests PASS. Root reviewed FINAL_REPORT/FINAL_MANIFEST/collector and independently verified all8 preserved DB root/revisions, source pins and manifest/release hashes. Evidence: design/code-index/qa/integration/FINAL_REPORT.md; runtime release/a8d5c42a/owner-acceptance-check.json. Explicit memory/parser/history/native-target/inference limitations retained."
+  state = "done"
+  revision = 91
 
 [[node]]
   id = "contracts"
