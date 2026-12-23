@@ -5,8 +5,8 @@ from driver import Candidate,Recorder,QA,sha,save,require,git
 from supplement import MCP
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--base',type=pathlib.Path,required=True);ap.add_argument('--module',type=pathlib.Path,required=True);a=ap.parse_args()
-    output=a.base/'extra-gates';require(not output.exists(),'Extra gates already exist');output.mkdir();rec=Recorder(output,600)
+    ap=argparse.ArgumentParser();ap.add_argument('--base',type=pathlib.Path,required=True);ap.add_argument('--module',type=pathlib.Path,required=True);ap.add_argument('--label',default='extra-gates');a=ap.parse_args()
+    require('/' not in a.label and a.label not in ('.','..'),'Safe label required');output=a.base/a.label;require(not output.exists(),'Extra gates already exist');output.mkdir();rec=Recorder(output,600)
     cfg=json.loads((a.base/'candidate.json').read_text());require(git(a.module,'rev-parse','HEAD').decode().strip()==cfg['source_commit'],'Wrong exact test checkout')
     require(not git(a.module,'status','--porcelain'),'Test checkout dirty')
     for key in ('binary','helper'):require(sha(pathlib.Path(cfg[key]).read_bytes())==cfg[key+'_sha256'],'Artifact mismatch')

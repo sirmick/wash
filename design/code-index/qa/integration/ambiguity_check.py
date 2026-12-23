@@ -18,8 +18,8 @@ def main():
         if phase=='deleted':(root/'lib/one.go').unlink()
         scan=c.query('scan',root,index,{'verify':True});revision=meta(scan,root);export=c.export(root,index)
         require(sha((root/'main.go').read_bytes())==caller_hash,'Caller was edited')
-        caller=next(d for f in export['files'] if f['file']['path']=='main.go' for d in f['definitions'] if d['name']=='Caller')
-        target_ids={d['id'] for f in export['files'] for d in f['definitions'] if d['name']=='Target'}
+        caller=next(d for f in export['files'] if f['file']['path']=='main.go' for d in (f['definitions'] or []) if d['name']=='Caller')
+        target_ids={d['id'] for f in export['files'] for d in (f['definitions'] or []) if d['name']=='Target'}
         edges=[e for e in export['resolution']['edges'] if e['from']==caller['id'] and e['kind']=='calls']
         require(not any(e['state']=='confirmed' for e in edges),'Syntax candidates were promoted to confirmed calls')
         candidates=[e for e in edges if e['state']=='candidate']
