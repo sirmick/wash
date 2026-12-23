@@ -62,7 +62,9 @@ const reasonAskOff = "ask_desktop off"
 
 // hosted is one ACP session this process owns.
 type hosted struct {
-	memberEnv []string
+	sourceUnavailable string
+	sourceBound       atomic.Bool
+	memberEnv         []string
 	// Immutable for the lifetime of this provider connection.
 	capability      string
 	workspaceMember bool
@@ -1090,6 +1092,12 @@ func (h *hosted) RequestPermission(ctx context.Context, req acp.RequestPermissio
 			go workspaces.planExitDenied(h, in.Plan)
 		}
 		return pick(req.Options, acp.OptionRejectOnce, acp.OptionRejectAlways), nil
+	}
+	if op, ok := h.sourcePermission(req.ToolCall); ok && ctx.Value(sourceAuthorizationKey{}) == nil {
+		if res.Decision == agentpolicy.DecisionDeny || h.capability == "reviewer" && !sourceRead(op, req.ToolCall.RawInput) {
+			return pick(req.Options, acp.OptionRejectOnce, acp.OptionRejectAlways), nil
+		}
+		return pick(req.Options, acp.OptionAllowOnce, acp.OptionAllowAlways), nil
 	}
 	if h.capability == "reviewer" {
 		if res.Decision == agentpolicy.DecisionDeny || !h.reviewerPermission(req.ToolCall) {
