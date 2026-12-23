@@ -38,6 +38,14 @@ export function ancestors(path: S.Path): S.Path[] {
             out.push(typeof path === 'string' ? bytes.slice(0, i) : { base64: btoa(bytes.slice(0, i)) });
     return out;
 }
+// Browser request numbers are integers in the generated domain schemas. Reject
+// unsafe values before JSON serialization can hide precision loss or NaN.
+export function safeRequestNumbers(value: unknown): boolean {
+    if (typeof value === 'number') return Number.isSafeInteger(value);
+    if (Array.isArray(value)) return value.every(safeRequestNumbers);
+    if (value && typeof value === 'object') return Object.values(value).every(safeRequestNumbers);
+    return true;
+}
 export const terminal = (j: S.WireJob) => ['succeeded', 'failed', 'canceled'].includes(j.state);
 export class Client {
     private serial = 0;
@@ -63,6 +71,7 @@ export class Client {
     request(m: Omit<S.WireSDKRequest, 'id'>): Promise<S.WireSDKResponse> {
         if (this.detached)
             return Promise.reject({ code: 'detached', message: 'Window detached', retryable: false });
+        if (!safeRequestNumbers(m)) return Promise.reject({code: 'invalid_argument', message: 'Request numbers must be safe integers; no request was sent.', retryable: false});
         const id = `ui-${++this.serial}`;
         return new Promise((resolve, reject) => { const timer = setTimeout(() => { this.pending.delete(id); reject({ code: 'io_failure', message: 'Service response unavailable; reconnect to check the job. No action was replayed.', retryable: false }); }, 15000); this.pending.set(id, { resolve, reject, timer }); this.send({ ...m, id }); });
     }

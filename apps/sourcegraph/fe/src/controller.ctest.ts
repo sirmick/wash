@@ -19,3 +19,11 @@ it('distinguishes mutation tracking from cached history reads',async()=>{
  await c.call('b','history',{root:'/repo',enrich:true,max_commits:100});
  expect(mutations).toEqual([true,false,true]);c.dispose();
 });
+
+it('rejects unsafe request integers and non-finite values before serialization',async()=>{
+ const sent:WireSDKRequest[]=[];const c=new Client(m=>sent.push(m),()=>{});
+ for(const max_bytes of [Number.MAX_SAFE_INTEGER+1,NaN,Infinity,1.5]) {
+  await expect(c.call('b','inspect',{root:'/repo',id:'file',max_bytes})).rejects.toMatchObject({code:'invalid_argument'});
+ }
+ expect(sent).toHaveLength(0);c.dispose();
+});
