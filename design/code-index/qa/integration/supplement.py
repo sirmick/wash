@@ -41,7 +41,9 @@ def pages(candidate,op,root,index,base,key):
         if cursor:request['cursor']=cursor
         if revision:request['revision']=revision
         answer=candidate.query(op,root,index,request);revision=meta(answer,root,revision)
-        require(answer==candidate.query(op,root,index,request),op+' repeated page differs')
+        repeated=candidate.query(op,root,index,request)
+        require(repeated is not None,op+' repeated query failed; inspect recorded command error')
+        require(answer==repeated,op+' repeated page differs')
         items.extend(answer.get(key) or [])
         cursor=answer.get('next_cursor');
         if not cursor:return items,revision
