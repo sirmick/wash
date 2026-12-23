@@ -1,5 +1,5 @@
 Name:           wash
-Version:        0.27.0
+Version:        0.27.1
 Release:        1%{?dist}
 Summary:        Lightweight remote-admin desktop environment
 
@@ -207,6 +207,9 @@ fi
 exit 0
 
 %changelog
+* Wed Dec 23 2026 sirmick <sirmick@gmail.com> - 0.27.1-1
+- Reuse standalone binaries across the browser and smoke tests to finish release CI.
+
 * Wed Dec 23 2026 sirmick <sirmick@gmail.com> - 0.27.0-1
 - Add Source graph, the local codeindex worker and hosted agent tools.
 - Show terminal input, remote commit coverage and review outcomes.

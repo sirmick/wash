@@ -1,3 +1,10 @@
+wash (0.27.1-1) unstable; urgency=medium
+
+  * Reuse the standalone build across the browser and smoke tests.
+  * Allow the full release test job 45 minutes on GitHub runners.
+
+ -- Michael <sirmick@gmail.com>  Wed, 23 Dec 2026 11:38:02 +0000
+
 wash (0.27.0-1) unstable; urgency=medium
 
   * Add Source graph for local repository indexing, symbol search,
