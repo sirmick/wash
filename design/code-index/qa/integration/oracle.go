@@ -1,3 +1,5 @@
+//go:build ignore
+
 // QA maintenance bridge; compile against the assigned isolated codeindex module.
 package main
 
