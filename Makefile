@@ -1322,10 +1322,9 @@ disks-test: vm-image
 # what ships now, so it gets the full suite (e2e-test). standalone-smoke covers
 # the per-app-binary layout's UNIQUE risk surface — separate-process spawn of
 # out/wash-<app> — NOT a re-run of the whole suite (app logic is identical).
-# Build the 29 binaries + a launch/spawn + single-file spec against them.
+# test-app already builds the standalone binaries, including the test app.
 .PHONY: standalone-smoke
 standalone-smoke: test-app
-	$(MAKE) TEST_APP=1 all
 	cd e2e && $(PNPM) install --ignore-workspace --silent && $(PNPM) exec playwright install chromium
 	cd e2e && $(PNPM) exec playwright test single-file.spec.ts kiosk-test-app.spec.ts --workers=1
 
