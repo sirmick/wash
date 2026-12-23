@@ -37,7 +37,7 @@ class MCP:
 def pages(candidate,op,root,index,base,key):
     cursor=None;items=[];revision=None;seen=set()
     for _ in range(10000):
-        request={**base,'limit':10}
+        request={**base,'limit':100 if op=='overview' else 10}
         if cursor:request['cursor']=cursor
         if revision:request['revision']=revision
         answer=candidate.query(op,root,index,request);revision=meta(answer,root,revision)
