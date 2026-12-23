@@ -1,0 +1,248 @@
+{
+  "scope": "Final v6 project batch 1; all-eight acceptance still pending",
+  "status": "PASS",
+  "candidate": {
+    "api_reference_commit": "09b9986ce612df3568f0804d983c5e17227e64bf",
+    "binary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/codeindex",
+    "binary_sha256": "55830d05ca298e4f252c1e233ab1b19579aaa3d3c59b9db31844b9f5d2a86d99",
+    "binary_size": 32440783,
+    "driver_commit": "3feba8934c8064e78e4c300f67115fa55fc9c792",
+    "helper": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/oracle",
+    "helper_sha256": "9cf89716ad6c2261f220a009c8c27612d030538cc9a11a542b2438497a704684",
+    "helper_source_sha256": "971e540a989f9aa120ed53789aa564811cd21a0148f5beecb4f77615b34bd5d3",
+    "module": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/product-a8d5c42a/codeindex",
+    "module_tree": "8be8cb2d1d42b875c4f3d41265ff8baef9cb9cfb",
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "source_commit": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+    "source_tree": "69d208d2830c67e2de9e3a9c61a5333e9fedf481"
+  },
+  "projects": [
+    {
+      "driver": "3feba8934c8064e78e4c300f67115fa55fc9c792",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/prometheus/index.sqlite",
+      "index_bytes": 495366144,
+      "maintenance": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/maintenance/prometheus/report.json",
+      "prefix": {
+        "bytes": 1168055,
+        "capabilities": {
+          "calls": {
+            "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+            "support": "unsupported",
+            "version": "tags-scopes-links-v6"
+          },
+          "definitions": {
+            "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+            "support": "unsupported",
+            "version": "tags-scopes-links-v6"
+          },
+          "imports": {
+            "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+            "support": "unsupported",
+            "version": "tags-scopes-links-v6"
+          },
+          "parse": {
+            "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+            "support": "unsupported",
+            "version": "gotreesitter-da7c6cf2afe6"
+          },
+          "resolution": {
+            "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+            "support": "unsupported",
+            "version": "syntactic-links-v3"
+          },
+          "text": {
+            "support": "supported",
+            "version": "tags-scopes-links-v6"
+          }
+        },
+        "diagnostics": [
+          {
+            "code": "parse_accepted_prefix",
+            "message": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+            "path": "cmd/promtool/testdata/rules_large.yml",
+            "range": {
+              "end": {
+                "byte": 1168055,
+                "column": 0,
+                "line": 40011
+              },
+              "start": {
+                "byte": 956217,
+                "column": 53,
+                "line": 32767
+              }
+            },
+            "severity": "warning"
+          }
+        ],
+        "disposition": "text_only",
+        "path": "cmd/promtool/testdata/rules_large.yml",
+        "revision": "7a387d9746309b4479e19526f6d62613163ca6faab911f30bfbea41413206060",
+        "sha256": "638a946a91220e2d61a96c505587dca3a74e21d7c6f3fdcd1c94a1a403e994a0",
+        "status": "PASS",
+        "suffix_query": "job10000",
+        "witnesses": [
+          {
+            "content": "638a946a91220e2d61a96c505587dca3a74e21d7c6f3fdcd1c94a1a403e994a0",
+            "id": "93e1b6db20f5157ae2036d2016ff9e296683b59dafa3613b781f23615528a96a",
+            "range": {
+              "end": {
+                "byte": 1168055,
+                "column": 0,
+                "line": 40011
+              },
+              "start": {
+                "byte": 1163264,
+                "column": 10,
+                "line": 39847
+              }
+            }
+          }
+        ]
+      },
+      "primary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/01-prometheus-wash/prometheus/primary.json",
+      "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+      "project": "prometheus",
+      "revision": "2fcc675b0a48e9cad1f5081fd37d1961ccb7654ef4f6889a575d25461b1cfcb2",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/prometheus",
+      "root_identity": {
+        "absolute_path": "/home/mcloonan/wash/tmp/source-graph-corpus/prometheus",
+        "host": "local",
+        "id": "98b5c2674248087e3d308808abb79980d65465ec8e64fcd554d39e1cfbdbdf48"
+      },
+      "status": "PASS",
+      "supplement": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/01-prometheus-wash/prometheus/result.json"
+    },
+    {
+      "driver": "d870c4fd458b2c1309e68868753b0e2e42536712",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/wash/index.sqlite",
+      "index_bytes": 528818176,
+      "maintenance": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/maintenance/wash/report.json",
+      "primary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/01-prometheus-wash/wash/primary.json",
+      "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+      "project": "wash",
+      "revision": "7e1bcd2c59be4909f457bdb1a21fb01d8aaa0d47f830204863f23edc35135607",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/wash",
+      "root_identity": {
+        "absolute_path": "/home/mcloonan/wash/tmp/source-graph-corpus/wash",
+        "host": "local",
+        "id": "9ee4d79a93537650eae2eed9329a61a00f862dd4dd96c690037f2767b55e192e"
+      },
+      "status": "PASS",
+      "supplement": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/01-prometheus-wash/wash/result.json"
+    }
+  ],
+  "batch_report": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/01-prometheus-wash/report.json",
+  "extra_gates": {
+    "driver": "e525d5209f21930bd4cb9996c7bc9514a0813ae1",
+    "independent_ambiguity_report": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/extra-gates-2/same-module/report.json",
+    "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+    "read_only_export_unchanged": true,
+    "read_only_mcp_transcript": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/extra-gates-2/read-only-mcp/transcript.json",
+    "rejected_history_enrichment": {
+      "error": {
+        "code": "unsupported",
+        "message": "history enrichment disabled in read-only mode",
+        "retryable": false
+      }
+    },
+    "scope": "Supplied private-hook cancellation/rollback tests; independent candidate-state invalidation and real read-only subprocess nonmutation. No invented public fault API.",
+    "status": "PASS",
+    "supplied_tests": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/extra-gates-2/commands/0001-supplied-engine-extraction-tests"
+  },
+  "retained_extra_harness_failure": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/extra-gates/failure-note.json",
+  "initial_scans": [
+    {
+      "project": "prometheus",
+      "command": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/01-prometheus-wash/commands/0001-scan/command.json",
+      "seconds": 38.08024441730231,
+      "peak_rss_kib": 1235968,
+      "exit": 0
+    },
+    {
+      "project": "wash",
+      "command": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/01-prometheus-wash/commands/0153-scan/command.json",
+      "seconds": 10.095444362610579,
+      "peak_rss_kib": 1554000,
+      "exit": 0
+    }
+  ],
+  "prefix_check": {
+    "bytes": 1168055,
+    "capabilities": {
+      "calls": {
+        "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+        "support": "unsupported",
+        "version": "tags-scopes-links-v6"
+      },
+      "definitions": {
+        "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+        "support": "unsupported",
+        "version": "tags-scopes-links-v6"
+      },
+      "imports": {
+        "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+        "support": "unsupported",
+        "version": "tags-scopes-links-v6"
+      },
+      "parse": {
+        "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+        "support": "unsupported",
+        "version": "gotreesitter-da7c6cf2afe6"
+      },
+      "resolution": {
+        "reason": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+        "support": "unsupported",
+        "version": "syntactic-links-v3"
+      },
+      "text": {
+        "support": "supported",
+        "version": "tags-scopes-links-v6"
+      }
+    },
+    "diagnostics": [
+      {
+        "code": "parse_accepted_prefix",
+        "message": "accepted_prefix: parser covered bytes [0,956217) of 1168055; syntax facts omitted",
+        "path": "cmd/promtool/testdata/rules_large.yml",
+        "range": {
+          "end": {
+            "byte": 1168055,
+            "column": 0,
+            "line": 40011
+          },
+          "start": {
+            "byte": 956217,
+            "column": 53,
+            "line": 32767
+          }
+        },
+        "severity": "warning"
+      }
+    ],
+    "disposition": "text_only",
+    "path": "cmd/promtool/testdata/rules_large.yml",
+    "revision": "7a387d9746309b4479e19526f6d62613163ca6faab911f30bfbea41413206060",
+    "sha256": "638a946a91220e2d61a96c505587dca3a74e21d7c6f3fdcd1c94a1a403e994a0",
+    "status": "PASS",
+    "suffix_query": "job10000",
+    "witnesses": [
+      {
+        "content": "638a946a91220e2d61a96c505587dca3a74e21d7c6f3fdcd1c94a1a403e994a0",
+        "id": "93e1b6db20f5157ae2036d2016ff9e296683b59dafa3613b781f23615528a96a",
+        "range": {
+          "end": {
+            "byte": 1168055,
+            "column": 0,
+            "line": 40011
+          },
+          "start": {
+            "byte": 1163264,
+            "column": 10,
+            "line": 39847
+          }
+        }
+      }
+    ]
+  }
+}
