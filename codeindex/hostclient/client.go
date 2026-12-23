@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -21,12 +20,18 @@ import (
 	"github.com/sirmick/wash/codeindex/model"
 )
 
-type Config struct{ Socket, Token, BindingID, Root, Index string }
+type Config struct {
+	Socket, Token, BindingID, Root, Index string
+	// ExchangeTimeout bounds one HTTP exchange; zero uses ten seconds. This is
+	// local transport configuration, not a source argument or cancellation claim.
+	ExchangeTimeout time.Duration
+}
 type ProxyOperations struct {
-	client    *http.Client
-	transport *http.Transport
-	token     string
-	binding   hostproto.Binding
+	client          *http.Client
+	transport       *http.Transport
+	token           string
+	binding         hostproto.Binding
+	exchangeTimeout time.Duration
 }
 
 var _ model.Operations = (*ProxyOperations)(nil)
@@ -54,10 +59,16 @@ func New(ctx context.Context, c Config) (*ProxyOperations, error) {
 	if !filepath.IsAbs(c.Socket) || c.Token == "" || c.BindingID == "" {
 		return nil, api(model.HostUnavailable, "attached Source credentials unavailable")
 	}
+	if c.ExchangeTimeout < 0 {
+		return nil, api(model.InvalidArgument, "exchange timeout must be nonnegative")
+	}
+	if c.ExchangeTimeout == 0 {
+		c.ExchangeTimeout = 10 * time.Second
+	}
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", c.Socket)
 	}, DisableCompression: true, MaxConnsPerHost: 4}
-	p := &ProxyOperations{transport: transport, token: c.Token, client: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return fmt.Errorf("redirect forbidden") }}}
+	p := &ProxyOperations{exchangeTimeout: c.ExchangeTimeout, transport: transport, token: c.Token, client: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return fmt.Errorf("redirect forbidden") }}}
 	var response hostproto.BindingResponse
 	if e := p.request(ctx, "GET", "/source/binding?binding_id="+url.QueryEscape(c.BindingID), nil, &response); e != nil {
 		p.Close()
@@ -93,7 +104,8 @@ func (p *ProxyOperations) BoundConfig() (cli.Config, bool) {
 }
 func (p *ProxyOperations) Close() error { p.transport.CloseIdleConnections(); return nil }
 func (p *ProxyOperations) request(ctx context.Context, method, path string, in, out any) error {
-	ctx, stop := context.WithTimeout(ctx, 10*time.Second)
+	caller := ctx
+	ctx, stop := context.WithTimeout(ctx, p.exchangeTimeout)
 	defer stop()
 	var body io.Reader
 	if in != nil {
@@ -114,8 +126,11 @@ func (p *ProxyOperations) request(ctx context.Context, method, path string, in, 
 	req.Header.Set("Content-Type", "application/json")
 	res, e := p.client.Do(req)
 	if e != nil {
+		if caller.Err() != nil {
+			return caller.Err()
+		}
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return api(model.IOFailure, "Source exchange deadline exceeded; operation outcome unknown")
 		}
 		return api(model.IOFailure, "Source connection lost; operation outcome may be unknown")
 	}
@@ -168,9 +183,6 @@ func (p *ProxyOperations) call(ctx context.Context, operation string, request, r
 	}
 	var accepted hostproto.CallResponse
 	if e = p.request(context.WithoutCancel(ctx), "POST", "/source/call", hostproto.CallRequest{BindingID: p.binding.BindingID, Operation: operation, Arguments: raw}, &accepted); e != nil {
-		if errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) {
-			return api(model.IOFailure, "Source submission outcome unknown")
-		}
 		return e
 	}
 	if accepted.Error != nil {
