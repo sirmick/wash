@@ -4,10 +4,10 @@ import argparse,json,os,pathlib,re,selectors,subprocess,sys,time
 from driver import Candidate,Recorder,QA,sha,save,require,meta,pathtext,raw,git,inspect_evidence
 
 class MCP:
-    def __init__(self,binary,root,index,folder):
+    def __init__(self,binary,root,index,folder,read_only=False):
         self.folder=folder;folder.mkdir(parents=True);self.events=[];self.seq=0
         self.err=(folder/'stderr').open('wb')
-        self.argv=[str(binary),'serve','--mcp','--root',str(root),'--index',str(index),'--read-only=false']
+        self.argv=[str(binary),'serve','--mcp','--root',str(root),'--index',str(index),'--read-only='+str(read_only).lower()]
         self.p=subprocess.Popen(self.argv,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=self.err,text=True,bufsize=1)
         self.sel=selectors.DefaultSelector();self.sel.register(self.p.stdout,selectors.EVENT_READ)
         self.request('initialize',{'protocolVersion':'2025-03-26','capabilities':{},'clientInfo':{'name':'codeindex-functional-qa','version':'1'}})
