@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 156
+revision = 157
 
 [[node]]
   id = "M1"
@@ -200,8 +200,8 @@ revision = 156
   parent = "M2"
   needs = ["m2-wire"]
   body = "Implement fixed-binding codeindexworker, hostcallback, sharedProxyOperations, attachedCLI/MCP and postcommit cancellation correctness against generated protocol. No Wash SDK import."
-  state = "reported"
-  revision = 155
+  state = "done"
+  revision = 157
   overrides = ["2026-12-23: started by Orchestrator before m2-wire (reported): Final wire ae763f4a is frozen and under fresh independent review. Implement separate runtime files against that immutable API while review runs; do not alter reviewed generator/model fields without coordination. Acceptance gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (active): Frozen final wire correction is in independent review on native6017e966; combine immutable runtime with that tested correction now, acceptance remains gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (active): Immutable runtime includes final wire correction; read-only runtime review can run alongside separate wire audit. Acceptance remains gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (reported): Wire independently passed at6017e966 and is being accepted; focused runtime review correction can proceed."]
 
 [[node]]
