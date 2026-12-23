@@ -54,3 +54,22 @@ Keep the original FE id and compose a fresh reply envelope; do not copy the
 remote SDK-owned req_id or its different kind into the FE reply. Void handlers
 receive the same original raw data and attested sender as non-void handlers.
 Returning nil from the non-void handlers still means an empty success response.
+
+Request kinds used by `RawCall`, `HandleRaw`, and `HandleFromRaw` are limited to
+252 UTF-8 bytes, reserving room for `_ok`/`_err` within the 256-byte routing field
+limit. Void handler and emitted event kinds may use all 256 bytes. Invalid
+request kinds are rejected before a send or registration; a failed handler
+response is replaced by a checked error envelope, never JSON null.
+
+All SDK writes share an admission gate. A canceled `RawCall` waiting behind
+another SDK writer returns without starting a write or closing the connection.
+Once its own transport write is committed, cancellation/deadline expiry may
+close the **shared SDK connection** to interrupt a blocked or partially written
+frame. This also disconnects unrelated calls using that connection. The write
+and its cancellation callback finish before `RawCall` returns, so no writer or
+pending waiter is abandoned. Cancellation racing write completion may have this
+same connection-wide effect; the remote operation's outcome is not established.
+After the send completes, cancellation while awaiting a reply removes only that
+call's waiter. The transport supplied to `ConnectWith` must release blocked I/O
+on `Close`, and callers must not write to that transport behind the SDK's gate.
+The standard stream and in-memory SDK test transports satisfy that requirement.
