@@ -36,12 +36,12 @@ export function Project(props:{summary:ProjectSummary;root:string;choose:(lang:s
         <table><thead><tr><th>File type</th><th>Files</th><th>Lines</th><th>Code</th><th>Comments</th><th>Blank</th></tr></thead>
             <tbody><For each={all()?rows():rows().slice(0,5)}>{(row,i)=>
                 <tr><th scope="row"><span class="project-dot" style={{background:colors[i()%colors.length]}}/>
-                    <Show when={row.language} fallback="Other text"><button class="sg-link" onClick={()=>props.choose(row.language)} title={'Browse '+language(row.language)+' files'}>{language(row.language)}</button></Show>
+                    <Show when={row.language} fallback="Other text"><button data-wash-hit class="sg-link" onClick={()=>props.choose(row.language)} title={'Browse '+language(row.language)+' files'}>{language(row.language)}</button></Show>
                 </th><td>{number(row.files)}</td><td>{number(row.lines)}</td>
                 <td>{row.code || row.comments ? number(row.code):'—'}</td><td>{row.code || row.comments ? number(row.comments):'—'}</td><td>{number(row.blank)}</td></tr>
             }</For></tbody>
         </table>
-        <Show when={rows().length>5}><button class="sg-link project-more" aria-expanded={all()} onClick={()=>setAll(!all())}>{all()?'Show fewer types':'Show all file types'}</button></Show>
+        <Show when={rows().length>5}><button data-wash-hit class="sg-link project-more" aria-expanded={all()} onClick={()=>setAll(!all())}>{all()?'Show fewer types':'Show all file types'}</button></Show>
         <small>{number(props.summary.tests)} test files · {number(props.summary.generated)} generated · {number(props.summary.vendored)} vendored</small>
         <small>Code and comments are estimates. Other lines include documentation and data. File categories can overlap.</small>
     </section>;
@@ -68,7 +68,7 @@ export function SearchTools(p:SearchProps) {
         </div>
         <div class="controls">
             <div class="modes" role="group" aria-label="Search mode"><For each={modes}>{m=>
-                <button type="button" aria-pressed={mode()===m} onClick={()=>p.change({mode:m,symbolKind:''},true)}>{labels[m]}</button>
+                <button data-wash-hit type="button" aria-pressed={mode()===m} onClick={()=>p.change({mode:m,symbolKind:''},true)}>{labels[m]}</button>
             }</For></div>
             <select aria-label="Language" value={p.state.language||''} onChange={e=>p.change({language:e.currentTarget.value},true)}>
                 <option value="">All languages</option>
@@ -82,7 +82,7 @@ export function SearchTools(p:SearchProps) {
             </Show>
             <input aria-label="Path prefix" placeholder="Path prefix" value={p.state.prefix||''} onInput={e=>p.change({prefix:e.currentTarget.value})}/>
             <Show when={p.state.language||p.state.symbolKind||p.state.prefix}>
-                <button class="sg-link" type="button" onClick={()=>p.change({language:'',prefix:'',symbolKind:''},true)}>Clear filters</button>
+                <button data-wash-hit class="sg-link" type="button" onClick={()=>p.change({language:'',prefix:'',symbolKind:''},true)}>Clear filters</button>
             </Show>
         </div>
     </form>;
@@ -95,7 +95,7 @@ export function Hit(props:{hit:SearchHit;query:string;select:(id:string)=>void;r
     return <article class="sg-hit">
         <div class="hit-header">
             <Show when={symbol()} fallback={<FileCode size={15}/>}><Braces size={15}/></Show>
-            <button class="sg-link hit-title" onClick={()=>props.select(hit().id)}>{symbol()?.name || path() || hit().commit}</button>
+            <button data-wash-hit class="sg-link hit-title" onClick={()=>props.select(hit().id)}>{symbol()?.name || path() || hit().commit}</button>
             <Show when={symbol()}>{s=><small>{s().kind}</small>}</Show>
             <div class="hit-actions">
                 <Button variant="ghost" size="sm" onClick={()=>props.related(hit().file_id || hit().id)}><Network size={13}/> Related</Button>
@@ -105,7 +105,7 @@ export function Hit(props:{hit:SearchHit;query:string;select:(id:string)=>void;r
         <Show when={symbol()}>{s=><small>{path()} · Line {s().line}</small>}</Show>
         <Show when={hit().kind==='file'&&hit().symbols?.length}>
             <div class="hit-outline"><For each={hit().symbols}>{s=>
-                <button onClick={()=>props.related(s.id)} title={'Show relationships for '+s.name}><span>{s.kind}</span> {s.name}</button>
+                <button data-wash-hit onClick={()=>props.related(s.id)} title={'Show relationships for '+s.name}><span>{s.kind}</span> {s.name}</button>
             }</For></div>
         </Show>
         <Show when={hit().excerpt}><pre class="search-snippet">{snippet(hit().excerpt,props.query)}</pre></Show>

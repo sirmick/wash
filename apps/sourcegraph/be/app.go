@@ -27,7 +27,7 @@ func init() {
 	if err != nil {
 		panic(err)
 	}
-	def = &sdk.AppDef{Manifest: sdk.Manifest{ID: "com.wash.sourcegraph", Name: "Source graph", Version: version.Version, ProtocolVersion: sdk.ProtocolVersion, Element: "wash-app-sourcegraph", Surface: sdk.SurfaceWindow, Icon: "network", Instancing: sdk.InstancingMulti, Window: &sdk.WindowHints{DefaultWidth: 1120, DefaultHeight: 740}}, Assets: sub, OnReady: ready}
+	def = &sdk.AppDef{Manifest: sdk.Manifest{ID: "com.wash.sourcegraph", Name: "Source graph", Version: version.Version, ProtocolVersion: sdk.ProtocolVersion, Element: "wash-app-sourcegraph", Surface: sdk.SurfaceWindow, Icon: "network", Instancing: sdk.InstancingMulti, Window: &sdk.WindowHints{DefaultWidth: 1120, DefaultHeight: 600}}, Assets: sub, OnReady: ready}
 	registry.Register(&registry.App{Name: "wash-sourcegraph", Manifest: def.Manifest, Assets: sub, Run: func(ctx context.Context) error { return sdk.Run(ctx, def) }})
 }
 func Def() *sdk.AppDef { return def }

@@ -4,6 +4,10 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// Each journey covers a full scan or checkout lookup plus graph navigation.
+// The scan alone has a 45s budget, longer than the suite's 25s default.
+test.describe.configure({ timeout: 75_000 });
+
 test('Source graph real service preview', async ({ page }, testInfo) => {
   const cache = mkdtempSync(join(tmpdir(), 'sourcegraph-cache-'));
   const router = await startRouter({

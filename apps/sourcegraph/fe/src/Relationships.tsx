@@ -151,7 +151,7 @@ export function Relationships(p:Props) {
     }).filter(g=>g.rows.length));
     const rowNode=(id:string)=>{
         const n=data().nodes.get(id)!;
-        return n.fact?<button class="rel-name" title={display(n.fact.path)} onClick={()=>inspect(id)}
+        return n.fact?<button data-wash-hit class="rel-name" title={display(n.fact.path)} onClick={()=>inspect(id)}
             onDblClick={()=>navigate(id)} onContextMenu={e=>context(e,n)}>{nodeTitle(n)}</button>:<span>{nodeTitle(n)}</span>;
     };
     const closeOutside=(e:PointerEvent)=>{ if(!filterPanel?.contains(e.target as HTMLElement))setFilterOpen(false); };
@@ -196,8 +196,8 @@ export function Relationships(p:Props) {
                 </div></Show>
             </div>
             <div class="rel-toggle">
-                <button aria-pressed={!list()} onClick={()=>setList(false)}><Network size={14}/> Graph</button>
-                <button aria-pressed={list()} onClick={()=>setList(true)}><List size={14}/> List</button>
+                <button data-wash-hit aria-pressed={!list()} onClick={()=>setList(false)}><Network size={14}/> Graph</button>
+                <button data-wash-hit aria-pressed={list()} onClick={()=>setList(true)}><List size={14}/> List</button>
             </div>
         </div>
         <Show when={pending()}><small class="rel-message" role="status">Loading relationships…</small></Show>
@@ -213,7 +213,7 @@ export function Relationships(p:Props) {
                     <h2>{group.category} · {group.rows.length}</h2>
                     <For each={group.rows}>{l=><div class="rel-row">
                         <div>{rowNode(l.from)} → {rowNode(l.to)}</div>
-                        <button onClick={()=>evidence(l)} title="Inspect source evidence">{label(l)} · {edgeName(l)} ↗</button>
+                        <button data-wash-hit onClick={()=>evidence(l)} title="Inspect source evidence">{label(l)} · {edgeName(l)} ↗</button>
                         <small>{data().nodes.get(l.from===center()?l.to:l.from)?.detail}</small>
                     </div>}</For>
                 </div>}</For>
@@ -243,11 +243,11 @@ export function Relationships(p:Props) {
                                 stroke-dasharray={l.edges[0].state==='confirmed'?'none':'6 4'} fill="none" marker-end={`url(#${uid+l.edges[0].state})`}/>
                         </g>}</For>
                     </svg>
-                    <For each={graph().routes}>{l=><button class="rel-line" style={{left:l.x+'px',top:l.y+'px',color:edgeColor(l)}}
+                    <For each={graph().routes}>{l=><button data-wash-hit class="rel-line" style={{left:l.x+'px',top:l.y+'px',color:edgeColor(l)}}
                         title={inferredReason(l) || name(l.edges[0].from)+' → '+name(endpointID(l))+' · '+edgeName(l)+' · Inspect evidence'}
                         onClick={()=>evidence(l)}>{label(l)}</button>}</For>
                     <For each={graph().boxes}>{n=>
-                        <button class="rel-node" data-kind={n.kind} data-node={n.id}
+                        <button data-wash-hit class="rel-node" data-kind={n.kind} data-node={n.id}
                             classList={{center:n.id===center(), selected:n.id===p.selected}}
                             style={{left:n.x+'px',top:n.y+'px',width:width+'px',height:height+'px'}}
                             title={nodeTitle(n)+'\n'+(n.fact?display(n.fact.path):n.detail)}
@@ -268,7 +268,7 @@ export function Relationships(p:Props) {
         <Show when={sites()}>{link=><div class="rel-sites">
             <span>{inferredReason(link()) || label(link())+' · '+edgeName(link())}</span>
             <For each={evidenceIDs(link())}>{(id,i)=>
-                <button aria-pressed={p.selected===id} onClick={()=>inspect(id)}>Evidence {i()+1}</button>
+                <button data-wash-hit aria-pressed={p.selected===id} onClick={()=>inspect(id)}>Evidence {i()+1}</button>
             }</For>
             <Button variant="icon" aria-label="Close evidence" onClick={()=>setSites(undefined)}>×</Button>
         </div>}</Show>
@@ -281,13 +281,13 @@ export function Relationships(p:Props) {
             <span>{view().nodes.size} nodes · {view().links.length} relationships{pages().length?' shown · Partial graph':''}</span>
             <Show when={view().links.some(l=>l.edges[0].state==='confirmed')}><span style={{color:tokens.accentBlue}}>━ Confirmed</span></Show>
             <Show when={view().links.some(l=>l.edges[0].state==='candidate')}>
-                <button class="rel-key" aria-expanded={showKey()} title="What does inferred mean?" onClick={()=>{setSites(undefined);setShowKey(!showKey());}}>┄ Inferred <CircleHelp size={13}/></button>
+                <button data-wash-hit class="rel-key" aria-expanded={showKey()} title="What does inferred mean?" onClick={()=>{setSites(undefined);setShowKey(!showKey());}}>┄ Inferred <CircleHelp size={13}/></button>
             </Show>
             <Show when={pages()[0]}>{next=><Button size="sm" disabled={pending()} onClick={()=>void read(next().id,next().depth,next().cursor)}>More results</Button>}</Show>
             <Show when={expanded().size}><Button size="sm" onClick={()=>{setExpanded(new Set<string>());scheduleFit();}}>Collapse</Button></Show>
             <Show when={!list()}><div class="rel-zoom">
                 <Button variant="icon" aria-label="Zoom out" onClick={()=>scale(.82)}><Minus size={14}/></Button>
-                <button title="Reset zoom" onClick={()=>scale(1/zoom())}>{Math.round(zoom()*100)}%</button>
+                <button data-wash-hit title="Reset zoom" onClick={()=>scale(1/zoom())}>{Math.round(zoom()*100)}%</button>
                 <Button variant="icon" aria-label="Zoom in" onClick={()=>scale(1.22)}><Plus size={14}/></Button>
                 <Button variant="icon" aria-label="Fit graph" title="Fit graph" onClick={()=>fit(true)}><Maximize size={14}/></Button>
             </div></Show>

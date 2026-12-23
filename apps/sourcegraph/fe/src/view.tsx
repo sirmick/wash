@@ -475,7 +475,7 @@ export function App(props: {
       <MenuItem label="Indexer log" onClick={()=>{close();showLog();}}/>
     </Menu>}
  ]}/>
- <div class="context"><FolderOpen size={14}/><button class="folder" title={saved().root||'Open folder'} onClick={()=>setPicking(true)}>{saved().root||'No folder open'}</button>
+ <div class="context"><FolderOpen size={14}/><button data-wash-hit class="folder" title={saved().root||'Open folder'} onClick={()=>setPicking(true)}>{saved().root||'No folder open'}</button>
    <Show when={saved().binding}><Button disabled={!status()||running()} onClick={()=>scan(false)}>{status()?.indexed?'Refresh index':'Index folder'}</Button></Show>
    <Show when={running()}><Button onClick={cancelJob}>Cancel job</Button></Show>
  </div>
@@ -566,7 +566,7 @@ export function App(props: {
         </>}</Show>
     </aside>
  </Show></div>
- <StatusBar data-testid="source-status"><span style={{flex:1,overflow:'hidden','text-overflow':'ellipsis'}}>{saved().root||'Open a folder to begin'}{status()?.indexed?' · Index ready':''}</span><Show when={job()}><button class="folder" style={{flex:'initial'}} onClick={showLog}>{running()?progressLabel(job()?.progress)||(job()?.operation==='history'?'Loading history…':'Indexing…'):job()?.state==='failed'?'Failed — view log':job()?.state==='canceled'?'Canceled':'Complete'}</button></Show></StatusBar></div>;
+ <StatusBar data-testid="source-status"><span style={{flex:1,overflow:'hidden','text-overflow':'ellipsis'}}>{saved().root||'Open a folder to begin'}{status()?.indexed?' · Index ready':''}</span><Show when={job()}><button data-wash-hit class="folder" style={{flex:'initial'}} onClick={showLog}>{running()?progressLabel(job()?.progress)||(job()?.operation==='history'?'Loading history…':'Indexing…'):job()?.state==='failed'?'Failed — view log':job()?.state==='canceled'?'Canceled':'Complete'}</button></Show></StatusBar></div>;
 }
 const componentNames: Record<string,string> = {
     'go-module': 'Go module', 'rust-workspace': 'Rust workspace', 'rust-package': 'Rust package',

@@ -9,7 +9,7 @@ export function Breadcrumbs(props:{path:Path; open?:(dir:Path)=>void}) {
     const crumb=(p:Path)=>typeof p==='string'?p.split('/').pop():display(p);
     return <div class="sg-crumbs" aria-label="Source path">
         <For each={ancestors(props.path)}>{dir=><>
-            <button type="button" title={dir==='.'?'Open root in Files':display(dir)}
+            <button data-wash-hit type="button" title={dir==='.'?'Open root in Files':display(dir)}
                 aria-label={dir==='.'?'Open root in Files':'Open '+display(dir)+' in Files'}
                 disabled={!props.open} onClick={()=>props.open?.(dir)}>
                 {dir==='.'?<FolderOpen size={14}/>:crumb(dir)}
@@ -138,7 +138,7 @@ export function SourcePreview(props:{
                 <span class="source-text"><For each={line.runs}>{s=>{
                     const content=()=>s.marked?<mark>{s.text}</mark>:s.text;
                     return <span style={{color:s.color}}><Show when={s.link} fallback={content()}>{link=>
-                        <button title={hint(link())} onMouseEnter={()=>preview(link())} onMouseLeave={cancelHover}
+                        <button data-wash-hit title={hint(link())} onMouseEnter={()=>preview(link())} onMouseLeave={cancelHover}
                           onClick={e=>act(link(),e.ctrlKey||e.metaKey?'definition':'graph',e)}
                           onContextMenu={e=>{e.preventDefault();setMenu({link:link(),x:e.clientX,y:e.clientY});}}>{content()}</button>
                     }</Show></span>;
