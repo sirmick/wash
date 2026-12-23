@@ -12,7 +12,8 @@ standalone shim is `apps/sourcegraphd/be/cmd`.
 
 Provisioning accepts only router-attested `com.wash.sourcegraph` and
 `com.wash.agentd` senders. Source UI supplies a root within SDK Session.Root and
-cannot assert read-only policy or owner session. UI provisioning returns no
+uses service-derived writable UI policy. Generated zero values (ReadOnly=false,
+OwnerSession="") are accepted; nonzero policy/owner assertions are rejected. UI provisioning returns no
 bearer credentials. Agentd supplies its stable hosted owner key and actual
 capability-derived ReadOnly flag. Agentd must retain credentials server-side,
 check hosted liveness/policy before forwarding, and revoke on hosted stop.
@@ -58,3 +59,14 @@ GOTOOLCHAIN=go1.25.10 GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/w
 
 Fixture-process tests are not evidence of actual engine integration. Acceptance
 also requires the separately built real worker and native/router integration.
+
+Real worker tests require an independently built matching-hash binary:
+
+```
+CODEINDEX_TEST_WORKER=/absolute/path/codeindex go test -race -run TestRealWorker ./apps/sourcegraphd/be
+```
+
+They exercise all eight operations (Open with an injected host callback), verify
+M1 default cache placement/root identity against standalone engine defaults,
+cancel/reopen, and drop real worker traffic before dispatch and after an observed
+successful publication. These do not claim actual display routing.

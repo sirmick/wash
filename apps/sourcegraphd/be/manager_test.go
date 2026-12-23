@@ -23,6 +23,10 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 func fixtureWorker() {
+	if strings.HasPrefix(os.Getenv("SOURCE_FIXTURE_MODE"), "real-") {
+		relayRealWorker()
+		return
+	}
 	r := bufio.NewReader(os.Stdin)
 	if _, e := p.ReadFrame(r); e != nil {
 		return

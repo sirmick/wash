@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	p "github.com/sirmick/wash/internal/sourceproto"
 	"github.com/sirmick/wash/pkg/wire"
@@ -195,6 +196,9 @@ func admission(b p.Binding, op string, args json.RawMessage) (bool, *p.APIError)
 // strictJSON rejects duplicate keys at every level before typed decoding. The
 // security-sensitive fields cannot use JSON null as a false/empty assertion.
 func strictJSON(raw []byte, out any) error {
+	if !utf8.Valid(raw) {
+		return fmt.Errorf("JSON must be UTF-8")
+	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	if e := uniqueValue(d, ""); e != nil {
 		return e

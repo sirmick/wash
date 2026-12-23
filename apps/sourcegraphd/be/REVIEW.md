@@ -28,16 +28,27 @@ The socket test initially failed under the restricted sandbox at listener setup
 (`setsockopt: operation not permitted`); the isolated Unix socket test passed with
 sandbox escalation. No installed Wash process was touched.
 
-SKIP: `TestRealWorkerScanQueryCancelReopen`, because CODEINDEX_TEST_WORKER was not
-provided and the checked-out core has no `serve --worker`. The test is ready for
-an independently built worker; it checks scan, meaningful search evidence,
-overview, an injected native callback, cancellation outcome, service reopen and
-published index usability. It does not replace real router/display QA.
+Actual runtime follow-up: merged `1a218191` (engine/worker/hostclient plus final
+UTF-8 wire hash `de6be3c4`). The independently built real worker artifact is:
+`/home/mcloonan/wash/.wash/local/runtime/84782a704322ad64cb45ae80c7c71313/codeindex-reviewed`.
+
+PASS with CODEINDEX_TEST_WORKER set to that exact binary:
+`TestRealWorkerScanQueryCancelReopen` covers all eight operations, meaningful
+search evidence, history enrichment, injected native callback, cancellation,
+service restart/result-unavailable metadata, and published index usability.
+Standalone engine defaults produce the exact service-selected M1 index path and
+root identity. `TestRealWorkerLostResponsePreservesPublication` uses a test-only
+pipe relay around the actual binary: death before dispatch leaves the baseline
+revision; dropping an observed successful scan result leaves the newly published
+revision. Service reports nonretryable io_failure/outcome_unknown for both,
+without deleting or replaying the index. No engine result is simulated in these
+real-worker tests. These tests do not replace real router/display QA.
 
 Outstanding dependencies and acceptance gaps:
 
-- Actual worker/engine tests, including deterministic death before publication
-  and after publication/before response, require the core worker implementation.
+- Real-worker tests now pass. Cancellation inside the engine transaction uses
+  core owner barrier tests; service fault-injection tests cover before dispatch
+  and loss of an actual published success response.
 - Independent clean review is still required.
 - Shared SDK Conn/Bus decodes app messages to map[string]any before HandleFrom.
   Original duplicate JSON keys and precision above 2^53 are lost at that boundary.
@@ -48,4 +59,4 @@ Outstanding dependencies and acceptance gaps:
   terminal backend provisioning sender requires an explicit ownership contract;
   UI provisioning deliberately returns no bearer credentials.
 - This checkpoint does not claim end-to-end browser or real native display
-  routing, no-UI attached CLI parity, or cancellation barrier coverage.
+  routing or no-UI attached CLI parity.
