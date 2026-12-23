@@ -34,7 +34,7 @@ func onReady(c *sdk.Conn, _ string, _ uint32) {
 		return
 	}
 	bus := sdk.NewBus(c)
-	m, e := NewManager(ManagerOptions{StateDir: filepath.Join(base, "wash", "sourcegraphd"), Bus: bus, IdleInhibit: func(active bool) { _ = c.IdleInhibit(active, "Source jobs") }, Event: func(instance string, j p.Job) {
+	m, e := NewManager(ManagerOptions{StateDir: filepath.Join(base, "wash", "sourcegraphd"), Bus: bus, NativeOpen: OpenNative, IdleInhibit: func(active bool) { _ = c.IdleInhibit(active, "Source jobs") }, Event: func(instance string, j p.Job) {
 		_ = bus.EmitTo(wire.Recipient{InstanceID: instance}, "source_job", p.SDKResponse{Kind: "source_job", Job: &j})
 	}})
 	if e != nil {

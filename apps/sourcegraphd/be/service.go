@@ -52,7 +52,7 @@ func (m *Manager) Register(bus *sdk.Bus) {
 			if e := strictJSON(raw, &envelope); e != nil {
 				return p.SDKResponse{Error: api("invalid_argument", "invalid source envelope")}, nil
 			}
-			return m.Handle(Principal{Sender: from, Root: c.Session().Root}, envelope.SDKRequest), nil
+			return m.Handle(Principal{Sender: from, Root: c.Session().Root, NativeContext: c.Session().NativeContext}, envelope.SDKRequest), nil
 		})
 	}
 }

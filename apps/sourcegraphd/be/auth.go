@@ -22,7 +22,7 @@ import (
 type Principal struct {
 	Sender        wire.Sender
 	Root          string
-	NativeContext json.RawMessage
+	NativeContext string
 }
 type grant struct {
 	binding   p.Binding
