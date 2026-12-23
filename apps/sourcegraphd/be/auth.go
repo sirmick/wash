@@ -140,6 +140,10 @@ func (m *Manager) Revoke(who Principal, id string) *p.APIError {
 		}
 	}
 	delete(g.instances, who.Sender.InstanceID)
+	delete(m.subscribers[who.Sender.InstanceID], id)
+	if len(m.subscribers[who.Sender.InstanceID]) == 0 {
+		delete(m.subscribers, who.Sender.InstanceID)
+	}
 	return nil
 }
 func (m *Manager) ForgetInstance(id string) {

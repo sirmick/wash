@@ -40,6 +40,7 @@ type workerSlot struct {
 type Manager struct {
 	lockFile    *os.File
 	mu          sync.Mutex
+	idleMu      sync.Mutex
 	opts        ManagerOptions
 	now         func() time.Time
 	bindings    map[string]*grant
@@ -83,6 +84,9 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 	if e := os.MkdirAll(o.StateDir, 0700); e != nil {
 		return nil, e
 	}
+	if st, e := os.Lstat(o.StateDir); e != nil || !st.IsDir() {
+		return nil, fmt.Errorf("state directory must be a real directory")
+	}
 	if e := os.Chmod(o.StateDir, 0700); e != nil {
 		return nil, e
 	}
@@ -90,7 +94,22 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 		o.SocketPath = filepath.Join(o.StateDir, "source.sock")
 	}
 	m := &Manager{opts: o, now: o.Now, bindings: map[string]*grant{}, tokens: map[string]credential{}, jobs: map[string]*jobRecord{}, workers: map[string]*workerSlot{}, subscribers: map[string]map[string]bool{}}
-	raw, e := os.ReadFile(filepath.Join(o.StateDir, "jobs.json"))
+	lock, e := openStateRegular(filepath.Join(o.StateDir, "service.lock"), os.O_CREATE|os.O_RDWR)
+	if e != nil {
+		return nil, e
+	}
+	if e = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
+		lock.Close()
+		return nil, fmt.Errorf("Source service state already owned: %w", e)
+	}
+	m.lockFile = lock
+	initialized := false
+	defer func() {
+		if !initialized {
+			m.Close()
+		}
+	}()
+	raw, e := readState(filepath.Join(o.StateDir, "jobs.json"))
 	if e != nil && !os.IsNotExist(e) {
 		return nil, e
 	}
@@ -111,20 +130,12 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 			m.jobs[r.Job.ID] = r
 		}
 	}
-	lock, e := os.OpenFile(filepath.Join(o.StateDir, "service.lock"), os.O_CREATE|os.O_RDWR, 0600)
-	if e != nil {
-		return nil, e
-	}
-	if e = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
-		lock.Close()
-		return nil, fmt.Errorf("Source service state already owned: %w", e)
-	}
-	m.lockFile = lock
 	m.sweepLocked()
 	if e = m.persistLocked(); e != nil {
 		m.Close()
 		return nil, e
 	}
+	initialized = true
 	return m, nil
 }
 func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
@@ -212,9 +223,7 @@ func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
 		cancel()
 		return p.CallResponse{Error: api("io_failure", "cannot persist job admission")}
 	}
-	if m.opts.IdleInhibit != nil {
-		m.opts.IdleInhibit(true)
-	}
+
 	binding := g.binding
 	m.wg.Add(1)
 	go m.execute(ctx, binding, r, j, slot)
@@ -223,6 +232,7 @@ func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
 }
 func (m *Manager) execute(ctx context.Context, b p.Binding, r p.CallRequest, j *jobRecord, w *workerSlot) {
 	defer m.wg.Done()
+	m.updateIdle()
 	// Initialization is serialized per worker; pipe calls themselves are concurrent.
 	c, e := m.childFor(b, w)
 	var result json.RawMessage
@@ -231,7 +241,6 @@ func (m *Manager) execute(ctx context.Context, b p.Binding, r p.CallRequest, j *
 		result, domain, e = c.Call(ctx, j.Job.ID, r.Operation, r.Arguments)
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	j.cancel()
 	j.Job.FinishedAt = m.now().Format(time.RFC3339Nano)
 	j.Job.Sequence++
@@ -268,18 +277,46 @@ func (m *Manager) execute(ctx context.Context, b p.Binding, r p.CallRequest, j *
 		j.Job.State = "failed"
 		j.Job.OutcomeUnknown = true
 	}
+	var recipients []string
 	for instance, bindings := range m.subscribers {
-		if bindings[b.BindingID] && m.opts.Event != nil {
-			m.opts.Event(instance, j.Job)
+		if bindings[b.BindingID] {
+			recipients = append(recipients, instance)
 		}
 	}
+	job := j.Job
+	m.mu.Unlock()
+	m.updateIdle()
+	for _, instance := range recipients {
+		m.deliverEvent(instance, job)
+	}
+}
+
+// Event eligibility is linearized under mu immediately before handing the
+// event to the transport. A delivery already authorized here is in flight and
+// may arrive after concurrent revoke returns; queued/unselected events recheck.
+func (m *Manager) deliverEvent(instance string, job p.Job) {
+	m.mu.Lock()
+	g := m.bindings[job.BindingID]
+	allowed := !m.closed && g != nil && g.instances[instance] && m.subscribers[instance][job.BindingID]
+	event := m.opts.Event
+	m.mu.Unlock()
+	if allowed && event != nil {
+		event(instance, job)
+	}
+}
+func (m *Manager) updateIdle() {
+	if m.opts.IdleInhibit == nil {
+		return
+	}
+	m.idleMu.Lock()
+	defer m.idleMu.Unlock()
+	m.mu.Lock()
 	active := false
 	for _, w := range m.workers {
 		active = active || w.active > 0
 	}
-	if m.opts.IdleInhibit != nil {
-		m.opts.IdleInhibit(active)
-	}
+	m.mu.Unlock()
+	m.opts.IdleInhibit(active)
 }
 func (m *Manager) Job(who Principal, id string, cancel bool) p.JobResponse {
 	m.mu.Lock()
@@ -378,31 +415,7 @@ func (m *Manager) persistLocked() error {
 	if e != nil {
 		return e
 	}
-	path := filepath.Join(m.opts.StateDir, "jobs.json")
-	if e = os.WriteFile(path+".tmp", raw, 0600); e != nil {
-		return e
-	}
-	f, e := os.OpenFile(path+".tmp", os.O_RDWR, 0600)
-	if e != nil {
-		return e
-	}
-	e = f.Sync()
-	closeErr := f.Close()
-	if e != nil {
-		return e
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	if e = os.Rename(path+".tmp", path); e != nil {
-		return e
-	}
-	dir, e := os.Open(m.opts.StateDir)
-	if e != nil {
-		return e
-	}
-	defer dir.Close()
-	return dir.Sync()
+	return replaceState(m.opts.StateDir, raw, os.Rename)
 }
 func (m *Manager) Close() {
 	m.mu.Lock()

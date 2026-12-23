@@ -79,3 +79,26 @@ SDK. Duplicate security fields are rejected before typed decoding. SDK framing
 capacity errors are explicit resource_exhausted envelopes; results are never
 truncated into apparent successes. Browser precision/display constraints belong
 to the Source frontend consumer, not this domain executor.
+
+Revocation removes the caller's subscription as well as its grant and bearer
+credentials. Reprovision restores access but requires a separate subscribe to
+resume pushes. ForgetInstance likewise removes all that instance's subscriptions;
+HTTP credential expiry removes only the bearer credential, not the independently
+attested SDK instance grant. Agentd still owns hosted liveness/revocation.
+Delivery eligibility is checked under the manager lock immediately before passing
+an event to the transport. A send already authorized at that check is in flight
+and can arrive after concurrent revocation returns; it cannot be recalled. Events
+not yet selected recheck current grant/subscription eligibility. Event and idle
+inhibit callbacks run outside the manager lock. Revoke/window closure never
+cancel the operation or retract a published database.
+
+Lifecycle replacement uses a unique exclusively created mode-0600 temporary file
+in the private state directory, with checked write, sync, close, rename and
+cleanup. Existing jobs.json.tmp links are never opened, promoted or deleted.
+State and lock leaves must be regular files; opens reject symlinks and nonregular
+leaves without blocking on FIFOs. A failed rename preserves the prior state and
+cleans its own temporary file. A directory-sync failure after successful rename
+is reported as an uncertain durability outcome, not a claim that replacement
+was rolled back. This protects state leaves against preexisting/swap symlinks;
+it is not a general filesystem sandbox against another process controlling all
+parent directories or the same user account.
