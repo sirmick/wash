@@ -7,13 +7,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -21,6 +19,7 @@ import (
 
 	"github.com/sirmick/wash/internal/acp"
 	"github.com/sirmick/wash/internal/agentpolicy"
+	"github.com/sirmick/wash/internal/sourceclient"
 	p "github.com/sirmick/wash/internal/sourceproto"
 	"github.com/sirmick/wash/internal/swarm"
 	"github.com/sirmick/wash/pkg/sdk"
@@ -68,29 +67,8 @@ func startSources(bus *sdk.Bus) error {
 	return nil
 }
 
-// The first installed candidate is authoritative. A broken selected artifact
-// must not silently run a different binary found later on PATH.
-func sourceExecutable() (string, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.Dir(exe)
-	for _, candidate := range []string{filepath.Join(dir, "codeindex"), filepath.Join(filepath.Dir(dir), "codeindex")} {
-		st, e := os.Stat(candidate)
-		if os.IsNotExist(e) {
-			continue
-		}
-		if e != nil {
-			return "", e
-		}
-		if !st.Mode().IsRegular() || st.Mode().Perm()&0111 == 0 {
-			return "", fmt.Errorf("Source executable is not executable: %s", candidate)
-		}
-		return candidate, nil
-	}
-	return exec.LookPath("codeindex")
-}
+func sourceExecutable() (string, error) { return sourceclient.ResolveExecutable("") }
+
 func reserveSource(servers []acp.McpServer) error {
 	for _, m := range servers {
 		if m.Name == sourceServerName {
