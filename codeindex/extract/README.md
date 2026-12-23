@@ -39,3 +39,25 @@ is in `v2-review-check.txt`. All 758 tracked
 Redoubt .ex/.exs/.erl files were measured: 126 .ex / 2262 definitions; 44 .exs /
 233 definitions; 588 .erl / 12346 definitions. None reported parse errors or
 operational failures. This establishes extraction coverage, not semantic recall.
+
+Accepted-prefix parsing (extractor v6): the pinned parser distinguishes a
+completed deterministic C-parity prefix (`accepted_prefix`) from operational
+aborts. Such a file is published as `text_only`, with all source bytes retained
+in chunks, every syntax/resolution capability unsupported for that file, and no
+syntax facts or inferred links. `parse_accepted_prefix` warns over the suffix
+`[root.EndByte(), source length)`. Other early stops, parser errors, nil trees or
+roots, and cancellation still fail extraction. Recovered full trees retain the
+existing behavior. No grammar or source-language override is applied.
+
+Run the generated regression and optional exact Prometheus fixture integration:
+
+```
+CODEINDEX_PROMETHEUS_YAML=/path/to/prometheus/cmd/promtool/testdata/rules_large.yml go test ./extract -run 'Test(AcceptedPrefix|PinnedPrometheusAcceptedPrefix|PrefixResourceAndCancellation)' -v
+```
+
+The optional fixture is hash-checked against source pin
+`a207b18efa17111cde9efef8db1ed63fe5d22f8c`. Both fixtures exercise real
+extract/store/engine publication, suffix search and inspection, byte-exact chunk
+reassembly, explicit capability/disposition/coverage, absence of inferred links,
+and repeated/refresh/clean logical-fact equality (excluding operational stat
+metadata).

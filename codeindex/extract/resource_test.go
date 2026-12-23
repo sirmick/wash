@@ -67,3 +67,21 @@ func TestUnknownSizeAndInflightCancellation(t *testing.T) {
 		t.Logf("bytes=%d canceled=%s", len(src), time.Since(start))
 	}
 }
+
+// The accepted-prefix exception must never swallow cancellation or parser work
+// exhaustion, including on inputs which otherwise produce accepted_prefix.
+func TestPrefixResourceAndCancellation(t *testing.T) {
+	src := append([]byte("groups:\n  - name: example\n    rules:\n"), bytes.Repeat([]byte("      - record: example\n        expr: vector(1)\n        labels:\n          job: job1\n"), 10000)...)
+	in := model.FileInput{File: model.FileRecord{Path: "rules.yml"}, Content: src}
+	for _, limits := range []gts.ParseWorkLimits{{NodeLimit: 1}, {IterationLimit: 1}} {
+		if _, err := (&Extractor{parseLimits: limits}).Extract(context.Background(), in); err == nil {
+			t.Fatal("prefix resource abort downgraded")
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	_, err := New().Extract(ctx, in)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected cancellation, got %v", err)
+	}
+}
