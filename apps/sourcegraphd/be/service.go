@@ -1,0 +1,55 @@
+package sourcegraphd
+
+import (
+	"encoding/json"
+	p "github.com/sirmick/wash/internal/sourceproto"
+	"github.com/sirmick/wash/pkg/sdk"
+	"github.com/sirmick/wash/pkg/wire"
+)
+
+func (m *Manager) Handle(who Principal, r p.SDKRequest) p.SDKResponse {
+	out := p.SDKResponse{Kind: r.Kind + "_ok", ID: r.ID}
+	switch r.Kind {
+	case "source_binding_provision":
+		if r.Provision == nil {
+			out.Error = api("invalid_argument", "provision required")
+		} else {
+			out.Binding, out.Credentials, out.Error = m.Provision(who, *r.Provision)
+		}
+	case "source_binding_revoke":
+		out.Error = m.Revoke(who, r.BindingID)
+	case "source_call":
+		v := m.Call(who, p.CallRequest{BindingID: r.BindingID, Operation: r.Operation, Arguments: r.Arguments})
+		out.Job, out.Error, out.ActiveJobID = v.Job, v.Error, v.ActiveJobID
+	case "source_job_get", "source_job_cancel":
+		v := m.Job(who, r.JobID, r.Kind == "source_job_cancel")
+		out.Job, out.Error = v.Job, v.Error
+	case "source_subscribe", "source_unsubscribe":
+		out.Error = m.Subscribe(who, r.BindingID, r.Kind == "source_subscribe")
+	case "source_binding_get":
+		m.mu.Lock()
+		g, e := m.authorize(who, r.BindingID)
+		out.Error = e
+		if e == nil {
+			b := g.binding
+			out.Binding = &b
+			out.APIVersion = p.APIVersion
+			out.SchemaHash = p.SchemaHash
+		}
+		m.mu.Unlock()
+	default:
+		out.Error = api("invalid_argument", "unknown source transport operation")
+	}
+	return out
+}
+func (m *Manager) Register(bus *sdk.Bus) {
+	for _, kind := range []string{"source_call", "source_job_get", "source_job_cancel", "source_subscribe", "source_unsubscribe", "source_binding_get", "source_binding_provision", "source_binding_revoke"} {
+		sdk.HandleFrom(bus, kind, func(c *sdk.Conn, _ string, raw json.RawMessage, from wire.Sender) (p.SDKResponse, error) {
+			var r p.SDKRequest
+			if e := strictJSON(raw, &r); e != nil {
+				return p.SDKResponse{Error: api("invalid_argument", "invalid source envelope")}, nil
+			}
+			return m.Handle(Principal{Sender: from, Root: c.Session().Root}, r), nil
+		})
+	}
+}
