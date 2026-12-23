@@ -97,6 +97,8 @@ func NewIdentityWithToken(appID string, proto int, version string, pid int, toke
 // Theme, …) drop in here as new optional fields; no protocol bump
 // needed as long as we only add — never rename or remove.
 type Session struct {
+	// NativeContext identifies this router lifetime; it is not a secret or index identity.
+	NativeContext string `json:"native_context,omitempty"`
 	// Root is the fs sandbox; "" means unconfined. Apps that
 	// touch the filesystem (wash-fm, wash-fs) MUST treat every
 	// path as relative to this prefix when it's non-empty.

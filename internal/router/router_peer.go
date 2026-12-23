@@ -53,6 +53,14 @@ func (r *Router) handleRouterPeerMsg(from *AppInstance, data json.RawMessage) er
 		return nil
 	}
 	switch probe.Kind {
+	case "open.location":
+		return r.nativeOpen(from, data, probe.ID, probe.ReqID)
+	case "open.location_cancel":
+		r.nativeCancel(from, probe.ReqID)
+		return nil
+	case "native.location_ack":
+		r.nativeAccept(from, data)
+		return nil
 	case "runtime.query":
 		return r.replyRuntimeQuery(from, probe.ID, probe.ReqID)
 	}
