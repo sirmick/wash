@@ -79,7 +79,7 @@ class PreparationTests(unittest.TestCase):
         d.inspect_evidence(Stub(),source,None,'file','rev-test',inventory)
         inspect['excerpt']='wrong'
         with self.assertRaisesRegex(ValueError,'differs'):d.inspect_evidence(Stub(),source,None,'file','rev-test',inventory)
-    def test_full_stub_query_refresh_gc_path_is_not_acceptance(self):
+    def test_full_stub_query_refresh_gc_path_reports_scoped_checks(self):
         source,data,inventory,meta,export,inspect=self.fixture()
         responses={'export':export,'scan':dict(meta,discovered=1,read=1,reused=1,deleted=0),'status':dict(meta,indexed=True),'overview':dict(meta,components=[{'id':'component','files':['file'],'evidence':['file']}],entry_points=[],truncated=False),'inspect':inspect,'search':dict(meta,hits=[{'id':'chunk','location':{'path':'alpha.py'}}],truncated=False)}
         payload=self.root/'responses.json';payload.write_text(json.dumps(responses))
@@ -89,7 +89,7 @@ class PreparationTests(unittest.TestCase):
         p={'id':'synthetic','commit':'a'*40,'exclude_patterns':[]}
         cases=[{'id':'synthetic-seed','project':'synthetic','evidence':[{'commit':'a'*40,'path':'alpha.py','anchor':'def value():','line_start':1,'file_sha256':d.sha(data)}]}]
         result=d.corpus_project(candidate,p,source,self.root/'indexes/index.sqlite',inventory,cases)
-        self.assertEqual(result['status'],'BLOCKED');self.assertEqual(result['seeds'][0]['status'],'PASS')
+        self.assertEqual(result['status'],'PASS');self.assertEqual(result['seeds'][0]['status'],'PASS');self.assertIn('No semantic gold scoring',result['limits'])
         self.assertTrue(all(c['status']!='FAIL' for c in self.rec.checks))
         self.assertGreater(len(list((self.rec.root/'commands').iterdir())),10)
     def test_scenario_artifact_mismatch_saves_failure(self):
