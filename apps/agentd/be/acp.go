@@ -1519,8 +1519,10 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 		return agentproto.Send(conn, wire.Recipient{InstanceID: from.InstanceID}, agentproto.DefaultPrompt{Text: stored})
 	})
 
-	// agent_start: launch an adapter and open a session.
-	sdk.HandleFromVoid(bus, "agent_start", func(conn *sdk.Conn, _ string, req agentproto.AgentStart, from wire.Sender) error {
+	// Launches retain arrival order and one active start, but must not block
+	// SDK dispatch: Source provisioning awaits a reply on this same bus.
+	launches := newLaunchQueue(svcConn.Done())
+	start := func(conn *sdk.Conn, req agentproto.AgentStart, from wire.Sender) error {
 		h, err := startSession(req, svcConn)
 		if err != nil {
 			log.Printf("agentd: acp start catalog=%s model=%s agent=%s cwd=%s: %v", req.Catalog, req.Model, req.Agent, req.Cwd, err)
@@ -1528,6 +1530,12 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 				return agentproto.Send(conn, wire.Recipient{InstanceID: from.InstanceID}, agentproto.AgentStarted{Error: err.Error(), ReqID: req.ReqID})
 			}
 			return nil
+		}
+		select {
+		case <-svcConn.Done():
+			h.retire()
+			return nil
+		default:
 		}
 		// The stored default prompt goes first, ahead of whatever the
 		// launcher was given (default prompt.go). Applied HERE rather than in
@@ -1548,6 +1556,16 @@ func registerACPHandlers(bus *sdk.Bus, svcConn *sdk.Conn) {
 			return nil
 		}
 		return agentproto.Send(conn, wire.Recipient{InstanceID: from.InstanceID}, agentproto.AgentStarted{Key: h.key, SessionID: h.sessionID, ReqID: req.ReqID})
+	}
+	sdk.HandleFromVoid(bus, "agent_start", func(conn *sdk.Conn, _ string, req agentproto.AgentStart, from wire.Sender) error {
+		if !launches.submit(func() {
+			if err := start(conn, req, from); err != nil {
+				log.Printf("agentd: agent_started req_id=%s: %v", req.ReqID, err)
+			}
+		}) && from.InstanceID != "" {
+			return agentproto.Send(conn, wire.Recipient{InstanceID: from.InstanceID}, agentproto.AgentStarted{Error: "Agent launch queue is full or shutting down; retry shortly.", ReqID: req.ReqID})
+		}
+		return nil
 	})
 
 	// agent_prompt: another turn on a live session.

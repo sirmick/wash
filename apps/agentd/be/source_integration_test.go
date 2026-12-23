@@ -22,6 +22,7 @@ import (
 	sourcegraphd "github.com/sirmick/wash/apps/sourcegraphd/be"
 	"github.com/sirmick/wash/internal/acp"
 	"github.com/sirmick/wash/internal/agentpolicy"
+	"github.com/sirmick/wash/internal/agentproto"
 	p "github.com/sirmick/wash/internal/sourceproto"
 	"github.com/sirmick/wash/internal/wiretest"
 	"github.com/sirmick/wash/pkg/sdk"
@@ -30,7 +31,7 @@ import (
 
 // The pipe router supplies attestation; the service manager, worker, MCP server,
 // SDK client and agentd HTTP proxy are real. No provider/inference is invoked.
-func sourceSDKFixture(t *testing.T, m *sourcegraphd.Manager, root string) (*sdk.Conn, *sdk.Bus) {
+func sourceSDKFixture(t *testing.T, m *sourcegraphd.Manager, root string) (*sdk.Conn, *sdk.Bus, func(agentproto.AgentStart) agentproto.AgentStarted) {
 	t.Helper()
 	pp := wiretest.NewPipePair()
 	t.Cleanup(pp.Close)
@@ -59,6 +60,8 @@ func sourceSDKFixture(t *testing.T, m *sourcegraphd.Manager, root string) (*sdk.
 	}
 	t.Cleanup(func() { conn.Close() })
 	bus := sdk.NewBus(conn)
+	registerACPHandlers(bus, conn)
+	replies := make(chan agentproto.AgentStarted, 8)
 	go conn.Run(context.Background())
 	go func() {
 		for {
@@ -72,6 +75,19 @@ func sourceSDKFixture(t *testing.T, m *sourcegraphd.Manager, root string) (*sdk.
 			}
 			msg, ok := evt.(wire.EvtAppMsg)
 			if !ok {
+				continue
+			}
+			var kind struct {
+				Kind string `json:"kind"`
+			}
+			json.Unmarshal(msg.Data, &kind)
+			if kind.Kind == "agent_started" {
+				var reply agentproto.AgentStarted
+				json.Unmarshal(msg.Data, &reply)
+				replies <- reply
+				continue
+			}
+			if !strings.HasPrefix(kind.Kind, "source_") {
 				continue
 			}
 			var req p.SDKRequest
@@ -93,7 +109,24 @@ func sourceSDKFixture(t *testing.T, m *sourcegraphd.Manager, root string) (*sdk.
 			}
 		}
 	}()
-	return conn, bus
+	return conn, bus, func(req agentproto.AgentStart) agentproto.AgentStarted {
+		t.Helper()
+		data, _ := json.Marshal(req)
+		var fields map[string]any
+		json.Unmarshal(data, &fields)
+		fields["kind"] = "agent_start"
+		frame, _ := wire.EncodeEvt(wire.NewEvtAppMsgFrom(0, fields, wire.Sender{AppID: "com.wash.ai", InstanceID: "launcher-fixture"}))
+		if err := router.WriteFrame(wire.Frame{Flags: wire.FlagEnd, Channel: 1, Payload: frame}); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case reply := <-replies:
+			return reply
+		case <-time.After(15 * time.Second):
+			t.Fatal("registered agent_start timed out")
+			return agentproto.AgentStarted{}
+		}
+	}
 }
 
 type sourceMCPFixture struct {
@@ -191,6 +224,8 @@ func TestSourceRealEngineWorktreeMCP(t *testing.T) {
 		t.Skip("requires independently built CODEINDEX_TEST_WORKER")
 	}
 	withState(t, 0)
+	withStateDir(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	base := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(base, "cache"))
 	bin := filepath.Join(base, "bin")
@@ -232,7 +267,7 @@ func TestSourceRealEngineWorktreeMCP(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer serviceHTTP.Close()
-	conn, bus := sourceSDKFixture(t, m, base)
+	conn, bus, launchFromBus := sourceSDKFixture(t, m, base)
 	socket := filepath.Join(socketDir, "agent.sock")
 	listener, e := net.Listen("unix", socket)
 	if e != nil {
@@ -259,7 +294,20 @@ func TestSourceRealEngineWorktreeMCP(t *testing.T) {
 	}()
 	makeHost := func(key, root, capability string) *hosted {
 		t.Helper()
-		h, err := startHostedCapability("codex", root, conn, sessionLaunch{capability: capability})
+		var h *hosted
+		var err error
+		if capability == "" {
+			reply := launchFromBus(agentproto.AgentStart{Agent: "codex", Cwd: root, ReqID: key})
+			if reply.ReqID != key || reply.Error != "" {
+				t.Fatalf("registered start: %+v", reply)
+			}
+			h = lookupHosted(reply.Key)
+			if h == nil {
+				t.Fatal("started host missing")
+			}
+		} else {
+			h, err = startHostedCapability("codex", root, conn, sessionLaunch{capability: capability})
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -270,6 +318,11 @@ func TestSourceRealEngineWorktreeMCP(t *testing.T) {
 		hosts = append(hosts, h)
 		return h
 	}
+	bad := launchFromBus(agentproto.AgentStart{Agent: "no-such-adapter", Cwd: repo, ReqID: "failed-launch"})
+	if bad.ReqID != "failed-launch" || bad.Error == "" || bad.Key != "" {
+		t.Fatalf("uncorrelated launch failure: %+v", bad)
+	}
+
 	var bindings []p.Binding
 	var rootIDs []string
 	var lastResumed *hosted
