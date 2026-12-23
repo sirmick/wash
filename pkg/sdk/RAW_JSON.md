@@ -7,6 +7,8 @@ values, null arrays, or duplicate fields for strict application validation:
 sdk.RawCall(ctx, bus, recipient, kind, payload) (json.RawMessage, error)
 sdk.HandleRaw(bus, kind, func(*sdk.Conn, string, json.RawMessage) (json.RawMessage, error))
 sdk.HandleFromRaw(bus, kind, func(*sdk.Conn, string, json.RawMessage, wire.Sender) (json.RawMessage, error))
+sdk.HandleRawVoid(bus, kind, func(*sdk.Conn, string, json.RawMessage) error)
+sdk.HandleFromRawVoid(bus, kind, func(*sdk.Conn, string, json.RawMessage, wire.Sender) error)
 bus.EmitRaw(kind, payload) error
 bus.EmitRawTo(recipient, kind, payload) error
 ```
@@ -42,3 +44,13 @@ Register a raw handler instead of a legacy handler for a given kind; registering
 both is an error. Raw handlers run only for their selected kinds and transport
 (origin own-FE or cross-app). All unselected routes continue through existing
 legacy `any`/map decoding. No application is migrated automatically.
+
+Use `HandleRawVoid` for an asynchronous FE request and `HandleFromRawVoid` for
+cross-app pushes such as `source_job`. These handlers never send an automatic
+reply, including on error (errors are logged, as with legacy void handlers).
+An asynchronous request handler must spawn a goroutine before `RawCall`, return
+promptly, and later use `EmitRaw` to send its explicit correlated FE result.
+Keep the original FE id and compose a fresh reply envelope; do not copy the
+remote SDK-owned req_id or its different kind into the FE reply. Void handlers
+receive the same original raw data and attested sender as non-void handlers.
+Returning nil from the non-void handlers still means an empty success response.

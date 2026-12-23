@@ -89,3 +89,11 @@ use Export for consistency across all datasets.
 Validation is in engine_test.go and cmd/codeindex/main_test.go. Native tests are
 Linux amd64. ARM64 and RISC-V64 cross-builds do not establish native execution.
 Corpus-wide performance and independent functional review remain separate gates.
+
+M2 Open now accepts the shared explicit directory selector (`.` for root), using
+a scoped snapshot/revision and delegating live existence/type checks to HostOpener.
+Regular ID Open carries inventory-derived IndexedText; no filename guessing.
+After Scan/History publication succeeds, completion uses a bounded noncancelled
+context, so late caller cancellation cannot describe a committed publication as
+canceled. Internal before/after hooks have deterministic engine regression tests;
+no production hook environment variables or index format changes were added.
