@@ -596,7 +596,7 @@ function Meta(p: {
 }) {
     const total = (field: 'files' | 'parse_errors') => (p.result.coverage ?? []).reduce((sum, row) => sum + row[field], 0);
     return <section class="coverage-summary">
-        <small>{integerLabel(total('files'))} files discovered · {(p.result.coverage ?? []).filter(c => c.language).length} file types<Show when={total('parse_errors')}> · {integerLabel(total('parse_errors'))} syntax warnings</Show>{p.result.truncated ? ' · More results available' : ''}</small>
+        <small>{integerLabel(total('files'))} files discovered · {(p.result.coverage ?? []).filter(c => c.language).length} recognized file types<Show when={total('parse_errors')}> · {integerLabel(total('parse_errors'))} syntax warnings</Show>{p.result.truncated ? ' · More components available' : ''}</small>
         <details><summary>Coverage &amp; diagnostics</summary>
             <small>Index version {p.result.revision}</small>
             <For each={p.result.coverage}>{c => <small>{c.language || 'Other files'}: {integerLabel(c.indexed)} indexed / {integerLabel(c.files)} files · {integerLabel(c.text_only)} text only · {integerLabel(c.parse_errors)} syntax warnings · {integerLabel(c.unsupported)} unsupported · {integerLabel(c.skipped)} skipped · {integerLabel(c.binary)} binary · {integerLabel(c.errors)} errors · calls {c.capabilities?.calls?.support ?? 'unknown'}, resolution {c.capabilities?.resolution?.support ?? 'unknown'}</small>}</For>

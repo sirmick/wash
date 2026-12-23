@@ -41,7 +41,7 @@ export function Project(props:{summary:ProjectSummary;root:string;choose:(lang:s
                 <td>{row.code || row.comments ? number(row.code):'—'}</td><td>{row.code || row.comments ? number(row.comments):'—'}</td><td>{number(row.blank)}</td></tr>
             }</For></tbody>
         </table>
-        <Show when={rows().length>5}><button class="sg-link project-more" aria-expanded={all()} onClick={()=>setAll(!all())}>{all()?'Show fewer types':'Show all '+rows().length+' types'}</button></Show>
+        <Show when={rows().length>5}><button class="sg-link project-more" aria-expanded={all()} onClick={()=>setAll(!all())}>{all()?'Show fewer types':'Show all file types'}</button></Show>
         <small>{number(props.summary.tests)} test files · {number(props.summary.generated)} generated · {number(props.summary.vendored)} vendored</small>
         <small>Code and comments are estimates. Other lines include documentation and data. File categories can overlap.</small>
     </section>;
