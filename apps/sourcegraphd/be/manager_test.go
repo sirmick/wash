@@ -46,6 +46,10 @@ func fixtureWorker() {
 		}
 		switch f.Type {
 		case "call":
+			if mode == "echo" {
+				send(p.Frame{V: p.Version, Type: "result", ID: f.ID, Result: f.Arguments})
+				continue
+			}
 			if mode == "crash" {
 				return
 			}
@@ -358,4 +362,67 @@ func TestNestedSecurityFields(t *testing.T) {
 			t.Fatal("accepted malformed policy", raw)
 		}
 	}
+}
+
+func TestJobRecordAndDurableRetentionBounds(t *testing.T) {
+	t.Run("transient admission", func(t *testing.T) {
+		t.Setenv("SOURCE_FIXTURE_MODE", "blocked")
+		m, w, b := setup(t)
+		m.opts.MaxJobs = 2
+		first := call(t, m, w, b, "status", "{}")
+		second := call(t, m, w, b, "status", "{}")
+		other, _, e := m.Provision(w, p.ProvisionRequest{Root: t.TempDir()})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if r := m.Call(w, p.CallRequest{BindingID: other.BindingID, Operation: "status", Arguments: json.RawMessage(`{}`)}); r.Error == nil || r.Error.Code != "busy" {
+			t.Fatal("running record bound bypassed", r)
+		}
+		m.Job(w, first.ID, true)
+		terminal(t, m, w, first.ID)
+		third := call(t, m, w, *other, "status", "{}")
+		if m.Job(w, first.ID, false).Error == nil {
+			t.Fatal("oldest completed result not evicted")
+		}
+		for _, id := range []string{second.ID, third.ID} {
+			m.Job(w, id, true)
+			terminal(t, m, w, id)
+		}
+	})
+	t.Run("durable cap and expiry", func(t *testing.T) {
+		t.Setenv("SOURCE_FIXTURE_MODE", "complete")
+		m, w, b := setup(t)
+		m.opts.MaxDurable = 2
+		for i := 0; i < 4; i++ {
+			terminal(t, m, w, call(t, m, w, b, "scan", "{}").ID)
+		}
+		read := func() []jobRecord {
+			raw, e := os.ReadFile(filepath.Join(m.opts.StateDir, "jobs.json"))
+			if e != nil {
+				t.Fatal(e)
+			}
+			var records []jobRecord
+			if e = json.Unmarshal(raw, &records); e != nil {
+				t.Fatal(e)
+			}
+			return records
+		}
+		records := read()
+		if len(records) != 2 {
+			t.Fatalf("durable bound: %d", len(records))
+		}
+		for _, r := range records {
+			if len(r.Job.Result) != 0 || !r.Job.ResultUnavailable {
+				t.Fatal("durable result leak", r)
+			}
+		}
+		m.mu.Lock()
+		future := time.Now().Add(25 * time.Hour)
+		m.now = func() time.Time { return future }
+		m.mu.Unlock()
+		m.Sweep()
+		if len(read()) != 0 {
+			t.Fatal("expired metadata retained")
+		}
+	})
 }

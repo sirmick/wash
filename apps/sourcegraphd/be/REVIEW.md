@@ -11,7 +11,7 @@ Main-module dependencies and Go toolchain are unchanged.
 Fresh validation command:
 
 ```
-GOTOOLCHAIN=go1.25.10 GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/wash-m2-go-build go test -race -count=1 -v ./apps/sourcegraphd/be/...
+CODEINDEX_TEST_WORKER=/home/mcloonan/wash/.wash/local/runtime/84782a704322ad64cb45ae80c7c71313/codeindex-reviewed GOTOOLCHAIN=go1.25.10 GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/wash-m2-go-build go test -race -count=1 -v ./apps/sourcegraphd/be/...
 ```
 
 PASS: manager authorization/admission, read-only grant enforcement, forged roots
@@ -50,13 +50,19 @@ Outstanding dependencies and acceptance gaps:
   core owner barrier tests; service fault-injection tests cover before dispatch
   and loss of an actual published success response.
 - Independent clean review is still required.
-- Shared SDK Conn/Bus decodes app messages to map[string]any before HandleFrom.
-  Original duplicate JSON keys and precision above 2^53 are lost at that boundary.
-  Service rejects malformed security values it receives; HTTP and worker strict
-  framing reject duplicate fields, but original SDK duplicate/number preservation
-  requires an owner-provided SDK seam. This was reported to the orchestrator.
+- Raw SDK dependency `6f699a01` is integrated. Service control routes use
+  HandleFromRaw; events use EmitRawTo. Actual SDK pipe + fixture worker roundtrip
+  preserves 2^53+1, int64 maximum, null arrays and tagged paths in results/events;
+  original duplicate policy fields reach strict validation and are rejected with
+  full APIError. This closes the service-side map-normalization gap. Consumer
+  app/agent migrations and integrated parity remain their respective owners.
 - Provisioning currently accepts only Source UI and agentd. A distinct attached
   terminal backend provisioning sender requires an explicit ownership contract;
   UI provisioning deliberately returns no bearer credentials.
 - This checkpoint does not claim end-to-end browser or real native display
   routing or no-UI attached CLI parity.
+
+Final service evidence is retained under the assigned runtime directory as
+`service-final-tests.txt`; the test log includes fixture tests, real worker
+integration and no real-worker skips. The clean commit is reported separately to
+the orchestrator so review can bind its verdict to an immutable checkout.

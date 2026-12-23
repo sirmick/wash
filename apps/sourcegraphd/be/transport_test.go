@@ -56,8 +56,8 @@ func TestSDKProvisionAttestationAndCorrelation(t *testing.T) {
 	bus := sdk.NewBus(c)
 	m.Register(bus)
 	go func() { _ = c.Run(context.Background()) }()
-	send := func(app string) p.SDKResponse {
-		msg := wire.NewEvtAppMsgFrom(0, map[string]any{"kind": "source_binding_provision", "req_id": "correlation", "id": "ui-request", "provision": map[string]any{"root": binding.Root}}, wire.Sender{AppID: app, InstanceID: "source-window"})
+	send := func(app string, payload any) p.SDKResponse {
+		msg := wire.NewEvtAppMsgFrom(0, payload, wire.Sender{AppID: app, InstanceID: "source-window"})
 		raw, e := wire.EncodeEvt(msg)
 		if e != nil {
 			t.Fatal(e)
@@ -93,13 +93,49 @@ func TestSDKProvisionAttestationAndCorrelation(t *testing.T) {
 		}
 		return resp
 	}
-	if r := send("com.wash.fake"); r.Error == nil || r.Error.Code != "unsupported" {
+	payload := map[string]any{"kind": "source_binding_provision", "req_id": "correlation", "id": "ui-request", "provision": map[string]any{"root": binding.Root}}
+	if r := send("com.wash.fake", payload); r.Error == nil || r.Error.Code != "unsupported" {
 		t.Fatal("unattested sender accepted", r)
 	}
-	r := send("com.wash.sourcegraph")
+	r := send("com.wash.sourcegraph", payload)
 	if r.Error != nil || r.Binding == nil || r.Binding.NativeContext != "genuine-router-context" || r.Credentials != nil {
 		t.Fatalf("provision response %+v", r)
 	}
+	rootJSON, _ := json.Marshal(binding.Root)
+	malformed := json.RawMessage(`{"kind":"source_binding_provision","req_id":"correlation","id":"ui-request","provision":{"root":` + string(rootJSON) + `,"read_only":true,"read_only":false}}`)
+	if response := send("com.wash.sourcegraph", malformed); response.Error == nil || response.Error.Code != "invalid_argument" {
+		t.Fatal("original duplicate policy fields normalized before validation", response)
+	}
+	t.Setenv("SOURCE_FIXTURE_MODE", "echo")
+	args := json.RawMessage(`{"limit":9007199254740993,"max_bytes":9223372036854775807,"kinds":null,"path_prefix":{"base64":"/w=="}}`)
+	request := map[string]any{"kind": "source_call", "req_id": "correlation", "id": "ui-request", "binding_id": r.Binding.BindingID, "operation": "search", "arguments": args}
+	accepted := send("com.wash.sourcegraph", request)
+	if accepted.Error != nil || accepted.Job == nil {
+		t.Fatal(accepted)
+	}
+	who := Principal{Sender: wire.Sender{AppID: "com.wash.sourcegraph", InstanceID: "source-window"}}
+	terminal(t, m, who, accepted.Job.ID)
+	result := send("com.wash.sourcegraph", map[string]any{"kind": "source_job_get", "req_id": "correlation", "id": "ui-request", "job_id": accepted.Job.ID})
+	if result.Job == nil || string(result.Job.Result) != string(args) {
+		t.Fatalf("raw SDK/worker roundtrip altered JSON: %+v", result.Job)
+	}
+	if e := emitJob(bus, "source-window", *result.Job); e != nil {
+		t.Fatal(e)
+	}
+	event, e := router.ReadFrame()
+	if e != nil {
+		t.Fatal(e)
+	}
+	decoded, e := wire.DecodeEvt(event.Payload)
+	if e != nil {
+		t.Fatal(e)
+	}
+	msg := decoded.(wire.EvtAppMsg)
+	var observed p.SDKResponse
+	if json.Unmarshal(msg.Data, &observed) != nil || observed.Kind != "source_job" || observed.Job == nil || string(observed.Job.Result) != string(args) || msg.To.InstanceID != "source-window" {
+		t.Fatalf("raw event altered result: %s", msg.Data)
+	}
+
 }
 func TestUnixHTTPRoundTripAndRevocation(t *testing.T) {
 	m, _, b := setup(t)
@@ -171,5 +207,17 @@ func TestUnixHTTPRoundTripAndRevocation(t *testing.T) {
 	}
 	if status, _ := request("GET", "/source/binding", ""); status != http.StatusUnauthorized {
 		t.Fatal("revoked credentials accepted")
+	}
+}
+
+func TestSDKCapacityIsExplicit(t *testing.T) {
+	payload, _ := json.Marshal(strings.Repeat("x", sdk.RawMessageLimit))
+	raw, e := encodeResponse(p.SDKResponse{Kind: "source_job_get_ok", ID: "request", Job: &p.Job{ID: "large", State: "succeeded", Result: payload}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	var response p.SDKResponse
+	if json.Unmarshal(raw, &response) != nil || response.Error == nil || response.Error.Code != "resource_exhausted" || response.Job != nil || response.ID != "request" {
+		t.Fatal("oversized result did not fail explicitly")
 	}
 }

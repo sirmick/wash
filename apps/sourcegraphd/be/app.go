@@ -7,7 +7,6 @@ import (
 	"github.com/sirmick/wash/internal/version"
 	"github.com/sirmick/wash/pkg/apps/registry"
 	"github.com/sirmick/wash/pkg/sdk"
-	"github.com/sirmick/wash/pkg/wire"
 	"log"
 	"os"
 	"path/filepath"
@@ -36,7 +35,7 @@ func onReady(c *sdk.Conn, _ string, _ uint32) {
 	}
 	bus := sdk.NewBus(c)
 	m, e := NewManager(ManagerOptions{StateDir: filepath.Join(base, "wash", "sourcegraphd"), Bus: bus, NativeOpen: OpenNative, IdleInhibit: func(active bool) { _ = c.IdleInhibit(active, "Source jobs") }, Event: func(instance string, j p.Job) {
-		_ = bus.EmitTo(wire.Recipient{InstanceID: instance}, "source_job", p.SDKResponse{Kind: "source_job", Job: &j})
+		_ = emitJob(bus, instance, j)
 	}})
 	if e != nil {
 		log.Printf("source service: %v", e)

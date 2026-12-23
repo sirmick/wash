@@ -5,7 +5,7 @@ unchanged to the independent `codeindex serve --worker` executable. It has no
 engine/parser dependencies and never performs a query or starts a scan on bind.
 
 `NewManager(ManagerOptions)` creates a private state owner. `Register(*sdk.Bus)`
-installs generated Source SDK envelopes; `ServeHTTP` serves the generated binding,
+installs generated Source envelopes through opt-in raw SDK handlers; `ServeHTTP` serves the generated binding,
 call, job-get and cancel envelopes on its mode-0600 Unix socket. The state
 directory is mode 0700 and exclusively locked for the manager lifetime. The
 standalone shim is `apps/sourcegraphd/be/cmd`.
@@ -70,3 +70,9 @@ They exercise all eight operations (Open with an injected host callback), verify
 M1 default cache placement/root identity against standalone engine defaults,
 cancel/reopen, and drop real worker traffic before dispatch and after an observed
 successful publication. These do not claim actual display routing.
+
+Service control replies and targeted events retain raw domain JSON through the
+SDK. Duplicate security fields are rejected before typed decoding. SDK framing
+capacity errors are explicit resource_exhausted envelopes; results are never
+truncated into apparent successes. Browser precision/display constraints belong
+to the Source frontend consumer, not this domain executor.

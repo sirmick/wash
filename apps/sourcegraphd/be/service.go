@@ -44,15 +44,36 @@ func (m *Manager) Handle(who Principal, r p.SDKRequest) p.SDKResponse {
 }
 func (m *Manager) Register(bus *sdk.Bus) {
 	for _, kind := range []string{"source_call", "source_job_get", "source_job_cancel", "source_subscribe", "source_unsubscribe", "source_binding_get", "source_binding_provision", "source_binding_revoke"} {
-		sdk.HandleFrom(bus, kind, func(c *sdk.Conn, _ string, raw json.RawMessage, from wire.Sender) (p.SDKResponse, error) {
+		sdk.HandleFromRaw(bus, kind, func(c *sdk.Conn, id string, raw json.RawMessage, from wire.Sender) (json.RawMessage, error) {
 			var envelope struct {
 				p.SDKRequest
 				RequestID string `json:"req_id,omitempty"`
 			}
 			if e := strictJSON(raw, &envelope); e != nil {
-				return p.SDKResponse{Error: api("invalid_argument", "invalid source envelope")}, nil
+				return encodeResponse(p.SDKResponse{Kind: kind + "_ok", ID: id, Error: api("invalid_argument", "invalid source envelope")})
 			}
-			return m.Handle(Principal{Sender: from, Root: c.Session().Root, NativeContext: c.Session().NativeContext}, envelope.SDKRequest), nil
+			return encodeResponse(m.Handle(Principal{Sender: from, Root: c.Session().Root, NativeContext: c.Session().NativeContext}, envelope.SDKRequest))
 		})
 	}
+}
+
+func emitJob(bus *sdk.Bus, instance string, j p.Job) error {
+	raw, e := encodeResponse(p.SDKResponse{Kind: "source_job", Job: &j})
+	if e != nil {
+		return e
+	}
+	return bus.EmitRawTo(wire.Recipient{InstanceID: instance}, "source_job", raw)
+}
+
+// Leave room for SDK routing metadata. A result that cannot fit is an explicit
+// transport-capacity error, never a truncated or smaller successful query.
+func encodeResponse(response p.SDKResponse) (json.RawMessage, error) {
+	raw, e := json.Marshal(response)
+	if e != nil {
+		return nil, e
+	}
+	if len(raw) > sdk.RawMessageLimit-1024 {
+		return json.Marshal(p.SDKResponse{Kind: response.Kind, ID: response.ID, Error: api("resource_exhausted", "Source result exceeds SDK transport capacity")})
+	}
+	return raw, nil
 }
