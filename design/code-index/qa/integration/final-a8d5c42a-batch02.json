@@ -1,0 +1,115 @@
+{
+  "status": "PASS",
+  "scope": "Final v6 Redoubt batch; all-eight completion pending",
+  "candidate": {
+    "api_reference_commit": "09b9986ce612df3568f0804d983c5e17227e64bf",
+    "binary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/codeindex",
+    "binary_sha256": "55830d05ca298e4f252c1e233ab1b19579aaa3d3c59b9db31844b9f5d2a86d99",
+    "binary_size": 32440783,
+    "driver_commit": "3feba8934c8064e78e4c300f67115fa55fc9c792",
+    "helper": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/oracle",
+    "helper_sha256": "9cf89716ad6c2261f220a009c8c27612d030538cc9a11a542b2438497a704684",
+    "helper_source_sha256": "971e540a989f9aa120ed53789aa564811cd21a0148f5beecb4f77615b34bd5d3",
+    "module": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/product-a8d5c42a/codeindex",
+    "module_tree": "8be8cb2d1d42b875c4f3d41265ff8baef9cb9cfb",
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "source_commit": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+    "source_tree": "69d208d2830c67e2de9e3a9c61a5333e9fedf481"
+  },
+  "project": {
+    "driver": "65260faa304df6f9838d4915743af5630a6be12e",
+    "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/redoubt/index.sqlite",
+    "index_bytes": 890101760,
+    "maintenance": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/maintenance/redoubt/report.json",
+    "primary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/02-redoubt/redoubt/primary.json",
+    "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+    "project": "redoubt",
+    "revision": "e398c74aa9d55613b097f12899f376e8a162366bc6c3555790224c9288c05882",
+    "root": "/home/mcloonan/wash/tmp/source-graph-corpus/redoubt",
+    "root_identity": {
+      "absolute_path": "/home/mcloonan/wash/tmp/source-graph-corpus/redoubt",
+      "host": "local",
+      "id": "54267d19cab14ad1cc6df79fd7b6eb1e465c323398f77fd0b360976c5c6fc21e"
+    },
+    "status": "PASS",
+    "supplement": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/02-redoubt/redoubt/result.json"
+  },
+  "required_extensions": {
+    ".ex": 126,
+    ".exs": 44,
+    ".erl": 588
+  },
+  "initial_scan": {
+    "command": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/02-redoubt/commands/0001-scan/command.json",
+    "elapsed_seconds": 19.225552669726312,
+    "peak_rss_kib": 2744456
+  },
+  "overview_components": 680,
+  "history_coverage": {
+    "bounded": true,
+    "complete": false,
+    "missing_objects": [
+      "4750dd61c64e4bc49e2d7aaa8bf338df01a44eb1",
+      "6835ecb47d72a4f03a593d404f7561518be3122a",
+      "8b28db7649c2c156e2e0e794d2e58a0fe329fd19"
+    ],
+    "refs": [
+      {
+        "name": "HEAD",
+        "object_id": "4c15687daa0fcdc322ed92dd70464883e8eba1ca"
+      }
+    ],
+    "shallow": false
+  },
+  "history_seed_checks": [
+    {
+      "case": "redoubt-history-interrupt",
+      "hash": "dac5e98b6e634aad4b3268a92fa2115dbb80d5c2443bcb8af935c2688d91aead",
+      "path": "docs/userland/shell.md",
+      "selector": {
+        "blob": "211feb8dbea9809a962fa7b141ba5f968fe147de",
+        "commit": "fffbbe4918d875d1bc1f8cbffbd508a1c6cc46aa",
+        "parent_ordinal": 0,
+        "path": "docs/userland/shell.md",
+        "side": "after",
+        "start_byte": 71835
+      }
+    },
+    {
+      "case": "redoubt-history-interrupt",
+      "hash": "9a1ca68fa7d5a37b86b9b2e2beb5224a3471d58efc99c63574a7721f83f33c5b",
+      "path": "userland/shell/lib/redoubt/shell/driver.ex",
+      "selector": {
+        "blob": "a5266d0fa57ba4c4c984106e764d709097bca835",
+        "commit": "fffbbe4918d875d1bc1f8cbffbd508a1c6cc46aa",
+        "parent_ordinal": 0,
+        "path": "userland/shell/lib/redoubt/shell/driver.ex",
+        "side": "after",
+        "start_byte": 3221
+      }
+    },
+    {
+      "case": "redoubt-history-interrupt",
+      "hash": "f0e2554894a85317f2ec86de030f13a7ad1d9168908553fba1db3e1a86e98178",
+      "path": "userland/shell/test/redoubt/shell/driver_test.exs",
+      "selector": {
+        "blob": "2bd0c575f45b9542fa285a2a5b6f93dfdd6434b0",
+        "commit": "fffbbe4918d875d1bc1f8cbffbd508a1c6cc46aa",
+        "parent_ordinal": 0,
+        "path": "userland/shell/test/redoubt/shell/driver_test.exs",
+        "side": "after",
+        "start_byte": 0
+      }
+    }
+  ],
+  "cli_mcp_parity": [
+    "status",
+    "overview",
+    "inspect",
+    "search",
+    "history",
+    "related"
+  ],
+  "functional_binary_cgo_enabled": 1,
+  "note": "Do not label this functional binary cgo-free; release-artifact steering requested from orchestrator."
+}

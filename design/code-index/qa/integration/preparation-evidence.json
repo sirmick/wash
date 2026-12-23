@@ -1,0 +1,298 @@
+{
+  "scope": "preparation checks only; no real candidate execution or corpus ingestion",
+  "evidence": [
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/build-preparation.json",
+      "sha256": "e7c7f33e37cb37aacf5fe3a6b1fbb04d065b964be272c1c69def4c45174f8a76",
+      "report": {
+        "error": "Module checkout HEAD does not match expected commit",
+        "scope": "compile only",
+        "status": "BLOCKED"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/corpus-preflight.json",
+      "sha256": "0c18203250beb7241ee73cbf661b20d724caa2bb2f1efc544f912439e97a4b9e",
+      "report": {
+        "error": "Working bytes differ despite Git status: projects/Windows/generate.bat",
+        "scope": "read-only preflight",
+        "status": "FAIL"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/corpus-preflight-v2.json",
+      "sha256": "68382b2e52250e011afbe8d24340e7f68747dd7e3df68ab283aa57d949b2cca1",
+      "report": {
+        "error": "Working bytes differ despite Git status: projects/Windows/tmpl/curl-all.sln",
+        "scope": "read-only preflight",
+        "status": "FAIL"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/corpus-preflight-v3.json",
+      "sha256": "8f260d42846ecf89987270e1bffc74fe2816692ec106a403703896a3241f009c",
+      "report": {
+        "checkout_transforms": {
+          "curl": {
+            "projects/Windows/generate.bat": "declared_crlf",
+            "projects/Windows/tmpl/curl-all.sln": "declared_crlf",
+            "projects/Windows/tmpl/curl.sln": "declared_crlf",
+            "projects/Windows/tmpl/libcurl.sln": "declared_crlf"
+          },
+          "flask": {},
+          "fmt": {},
+          "prometheus": {},
+          "redoubt": {},
+          "ripgrep": {},
+          "vite": {},
+          "wash": {}
+        },
+        "counts": {
+          "curl": 4779,
+          "flask": 236,
+          "fmt": 148,
+          "prometheus": 1800,
+          "redoubt": 6919,
+          "ripgrep": 231,
+          "vite": 3069,
+          "wash": 2590
+        },
+        "elapsed_seconds": 0.6337863299995661,
+        "roots": {
+          "curl": "/home/mcloonan/wash/tmp/source-graph-corpus/curl",
+          "flask": "/home/mcloonan/wash/tmp/source-graph-corpus/flask",
+          "fmt": "/home/mcloonan/wash/tmp/source-graph-corpus/fmt",
+          "prometheus": "/home/mcloonan/wash/tmp/source-graph-corpus/prometheus",
+          "redoubt": "/home/mcloonan/wash/tmp/source-graph-corpus/redoubt",
+          "ripgrep": "/home/mcloonan/wash/tmp/source-graph-corpus/ripgrep",
+          "vite": "/home/mcloonan/wash/tmp/source-graph-corpus/vite",
+          "wash": "/home/mcloonan/wash/tmp/source-graph-corpus/wash"
+        },
+        "scope": "read-only preflight, no product invocation",
+        "status": "PASS"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/tests-normal-v2.json",
+      "sha256": "0b6bde3f255c1f181f272a27882b638aeeb8e0344a375f9529635fcfff6f93da",
+      "report": {
+        "errors": 1,
+        "failures": 0,
+        "scope": "preparation-only stubs/synthetic sources; no product indexed",
+        "scratch_roots": [
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-bxev5k__",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-6k0jh6y_",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-5n1egdcr",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-agoi52iy",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-fqa80usy",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-uck7cdig",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-anyfpxto",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-aytexuof",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-c55a54v0"
+        ],
+        "tests": 9
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/tests-normal-v3.json",
+      "sha256": "6d92fd0447d1621c9d28b6b261eaa8e635f37b21185ee46a4f71752717299d2c",
+      "report": {
+        "errors": 0,
+        "failures": 0,
+        "scope": "preparation-only stubs/synthetic sources; no product indexed",
+        "scratch_roots": [
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-vjxhjgoc",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-kwzm70o5",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-m0unsa5_",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-_if5dto5",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-pe1d6nbk",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-590ao5bs",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-1ind5mzv",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-x5vvo7np",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-fzpabbpx"
+        ],
+        "tests": 9
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/tests-optimized-v3.json",
+      "sha256": "0f70419c8da8030735559f8207614fa38667e8e7a0e04f94458330b1c5999a26",
+      "report": {
+        "errors": 0,
+        "failures": 0,
+        "scope": "preparation-only stubs/synthetic sources; no product indexed",
+        "scratch_roots": [
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-g01tuzey",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-gpwafalt",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-t34ao_a9",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-__ucsyo5",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-h6x2ulcv",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-njbw5666",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-2n5vexeg",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-pros2_be",
+          "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/codeindex-driver-test-js8mcnjp"
+        ],
+        "tests": 9
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/tests-normal-v2.stderr",
+      "sha256": "88ff8327b617859c3482355de6e2262982c141738945e2e04ab0a3a4d846c80e",
+      "text": "test_argument_failure_persisted_without_build (__main__.PreparationTests.test_argument_failure_persisted_without_build) ... ok\ntest_command_failure_evidence (__main__.PreparationTests.test_command_failure_evidence) ... ok\ntest_content_preflight_detects_stat_cache_false_clean (__main__.PreparationTests.test_content_preflight_detects_stat_cache_false_clean) ... ok\ntest_coverage_dispositions_and_rejections (__main__.PreparationTests.test_coverage_dispositions_and_rejections) ... ok\ntest_declared_crlf_is_recorded_without_hiding_edits (__main__.PreparationTests.test_declared_crlf_is_recorded_without_hiding_edits) ... ERROR\ntest_existing_run_root_refused (__main__.PreparationTests.test_existing_run_root_refused) ... ok\ntest_full_stub_query_refresh_gc_path_is_not_acceptance (__main__.PreparationTests.test_full_stub_query_refresh_gc_path_is_not_acceptance) ... ok\ntest_meta_and_exact_inspect_bytes (__main__.PreparationTests.test_meta_and_exact_inspect_bytes) ... ok\ntest_scenario_artifact_mismatch_saves_failure (__main__.PreparationTests.test_scenario_artifact_mismatch_saves_failure) ... ok\n\n======================================================================\nERROR: test_declared_crlf_is_recorded_without_hiding_edits (__main__.PreparationTests.test_declared_crlf_is_recorded_without_hiding_edits)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/mcloonan/wash/.wash/local/trees/146065925327ececa72cd1f9e2656a5d/design/code-index/qa/integration/test_driver.py\", line 44, in test_declared_crlf_is_recorded_without_hiding_edits\n    inventory=d.pinned_inventory(source,commit,tree)\n  File \"/home/mcloonan/wash/.wash/local/trees/146065925327ececa72cd1f9e2656a5d/design/code-index/qa/integration/driver.py\", line 67, in pinned_inventory\n    require(not git(root,'status','--porcelain','--untracked-files=all'),'Dirty source root')\n    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/mcloonan/wash/.wash/local/trees/146065925327ececa72cd1f9e2656a5d/design/code-index/qa/integration/driver.py\", line 19, in require\n    if not condition: raise ValueError(message)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: Dirty source root\n\n----------------------------------------------------------------------\nRan 9 tests in 0.814s\n\nFAILED (errors=1)\n"
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/tests-normal-v3.stderr",
+      "sha256": "19154a4f5b8f1a4ae3cdce9d28f47a73f1a391bd488e0e895aa398ebe2aebb6d",
+      "text": "test_argument_failure_persisted_without_build (__main__.PreparationTests.test_argument_failure_persisted_without_build) ... ok\ntest_command_failure_evidence (__main__.PreparationTests.test_command_failure_evidence) ... ok\ntest_content_preflight_detects_stat_cache_false_clean (__main__.PreparationTests.test_content_preflight_detects_stat_cache_false_clean) ... ok\ntest_coverage_dispositions_and_rejections (__main__.PreparationTests.test_coverage_dispositions_and_rejections) ... ok\ntest_declared_crlf_is_recorded_without_hiding_edits (__main__.PreparationTests.test_declared_crlf_is_recorded_without_hiding_edits) ... ok\ntest_existing_run_root_refused (__main__.PreparationTests.test_existing_run_root_refused) ... ok\ntest_full_stub_query_refresh_gc_path_is_not_acceptance (__main__.PreparationTests.test_full_stub_query_refresh_gc_path_is_not_acceptance) ... ok\ntest_meta_and_exact_inspect_bytes (__main__.PreparationTests.test_meta_and_exact_inspect_bytes) ... ok\ntest_scenario_artifact_mismatch_saves_failure (__main__.PreparationTests.test_scenario_artifact_mismatch_saves_failure) ... ok\n\n----------------------------------------------------------------------\nRan 9 tests in 0.696s\n\nOK\n"
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/tests-optimized-v3.stderr",
+      "sha256": "6f369e744c61be7f465f2231423021eadc8341041c41b286b7fbd8945019a88a",
+      "text": "test_argument_failure_persisted_without_build (__main__.PreparationTests.test_argument_failure_persisted_without_build) ... ok\ntest_command_failure_evidence (__main__.PreparationTests.test_command_failure_evidence) ... ok\ntest_content_preflight_detects_stat_cache_false_clean (__main__.PreparationTests.test_content_preflight_detects_stat_cache_false_clean) ... ok\ntest_coverage_dispositions_and_rejections (__main__.PreparationTests.test_coverage_dispositions_and_rejections) ... ok\ntest_declared_crlf_is_recorded_without_hiding_edits (__main__.PreparationTests.test_declared_crlf_is_recorded_without_hiding_edits) ... ok\ntest_existing_run_root_refused (__main__.PreparationTests.test_existing_run_root_refused) ... ok\ntest_full_stub_query_refresh_gc_path_is_not_acceptance (__main__.PreparationTests.test_full_stub_query_refresh_gc_path_is_not_acceptance) ... ok\ntest_meta_and_exact_inspect_bytes (__main__.PreparationTests.test_meta_and_exact_inspect_bytes) ... ok\ntest_scenario_artifact_mismatch_saves_failure (__main__.PreparationTests.test_scenario_artifact_mismatch_saves_failure) ... ok\n\n----------------------------------------------------------------------\nRan 9 tests in 0.694s\n\nOK\n"
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/frozen-build/report.json",
+      "sha256": "03b0e00d60cff859704a9cce53931a390853c4af6c23049bd0820253f34c6e3b",
+      "report": {
+        "cli_build_exit": 1,
+        "helper_build_exit": 0,
+        "scope": "Compile-only from exact Git archive; neither binary executed; no source indexes created",
+        "source_commit": "09b9986ce612df3568f0804d983c5e17227e64bf",
+        "status": "BLOCKED"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/frozen-build-vcs-explicit/report.json",
+      "sha256": "59812e99ee09899dbbab6a6dfbae082143bd31c735262899ee71de2e3fc112d2",
+      "report": {
+        "cli_build_exit": 0,
+        "helper_build_exit": 0,
+        "scope": "Compile-only from exact archived module; binaries not executed, no indexes created",
+        "source_commit": "09b9986ce612df3568f0804d983c5e17227e64bf",
+        "status": "PASS"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/frozen-build/commands/0001-archive-frozen/command.json",
+      "report": {
+        "argv": [
+          "git",
+          "-C",
+          "/home/mcloonan/wash/.wash/local/trees/f1f89f555c2c5a664ab980433a29a079",
+          "archive",
+          "09b9986ce612df3568f0804d983c5e17227e64bf:codeindex"
+        ],
+        "cwd": null,
+        "elapsed_seconds": 0.016201039776206017,
+        "exit": 0,
+        "max_rss_kib": 6200,
+        "request": null,
+        "status": "PASS",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "1f42d9f12701e8b1196906b567fc23672d4682c17d6572eda7a9cec06760b005"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/frozen-build/commands/0002-unpack/command.json",
+      "report": {
+        "argv": [
+          "tar",
+          "-xf",
+          "/tmp/sourcegraph-integration-preparation/frozen-build/commands/0001-archive-frozen/stdout",
+          "-C",
+          "/tmp/sourcegraph-integration-preparation/frozen-build/module"
+        ],
+        "cwd": null,
+        "elapsed_seconds": 0.007730145938694477,
+        "exit": 0,
+        "max_rss_kib": 2960,
+        "request": null,
+        "status": "PASS",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/frozen-build/commands/0003-build-oracle/command.json",
+      "report": {
+        "argv": [
+          "go",
+          "build",
+          "-o",
+          "/tmp/sourcegraph-integration-preparation/frozen-build/oracle",
+          "/tmp/sourcegraph-integration-preparation/frozen-build/oracle.go"
+        ],
+        "cwd": "/tmp/sourcegraph-integration-preparation/frozen-build/module",
+        "elapsed_seconds": 0.7154257539659739,
+        "exit": 0,
+        "max_rss_kib": 282424,
+        "request": null,
+        "status": "PASS",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/frozen-build/commands/0004-build-cli/command.json",
+      "report": {
+        "argv": [
+          "go",
+          "build",
+          "-o",
+          "/tmp/sourcegraph-integration-preparation/frozen-build/codeindex",
+          "./cmd/codeindex"
+        ],
+        "cwd": "/tmp/sourcegraph-integration-preparation/frozen-build/module",
+        "elapsed_seconds": 0.06441453006118536,
+        "exit": 1,
+        "max_rss_kib": 25888,
+        "request": null,
+        "status": "FAIL",
+        "stderr_sha256": "b508597d5aeb9815ee3655a0f7896215a96e60771442e69f6fbb10771197e90c",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/frozen-build-vcs-explicit/commands/0001-build-oracle/command.json",
+      "report": {
+        "argv": [
+          "go",
+          "build",
+          "-buildvcs=false",
+          "-o",
+          "/tmp/sourcegraph-integration-preparation/frozen-build-vcs-explicit/oracle",
+          "/tmp/sourcegraph-integration-preparation/frozen-build/oracle.go"
+        ],
+        "cwd": "/tmp/sourcegraph-integration-preparation/frozen-build/module",
+        "elapsed_seconds": 0.41529534570872784,
+        "exit": 0,
+        "max_rss_kib": 285728,
+        "request": null,
+        "status": "PASS",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "path": "/tmp/sourcegraph-integration-preparation/frozen-build-vcs-explicit/commands/0002-build-cli/command.json",
+      "report": {
+        "argv": [
+          "go",
+          "build",
+          "-buildvcs=false",
+          "-o",
+          "/tmp/sourcegraph-integration-preparation/frozen-build-vcs-explicit/codeindex",
+          "./cmd/codeindex"
+        ],
+        "cwd": "/tmp/sourcegraph-integration-preparation/frozen-build/module",
+        "elapsed_seconds": 0.5659199208021164,
+        "exit": 0,
+        "max_rss_kib": 356448,
+        "request": null,
+        "status": "PASS",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ]
+}
