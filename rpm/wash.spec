@@ -82,12 +82,14 @@ compositor stack the pure-Go core deliberately avoids.
 install -d %{buildroot}%{_bindir}
 install -m 0755 out/wash      %{buildroot}%{_bindir}/wash
 install -m 0755 out/wash-sudo %{buildroot}%{_bindir}/wash-sudo
+install -m 0755 out/codeindex %{buildroot}%{_bindir}/codeindex
 : > wash.files
 echo "%{_bindir}/wash" >> wash.files
+echo "%{_bindir}/codeindex" >> wash.files
 echo "%{_bindir}/wash-sudo" >> wash.files
 while read -r bin; do
     [ -n "$bin" ] || continue
-    case "$bin" in wash-login|wash-sudo|wash-display) continue ;; esac
+    case "$bin" in wash-login|wash-sudo|wash-display|codeindex) continue ;; esac
     ln -sf wash %{buildroot}%{_bindir}/$bin
     echo "%{_bindir}/$bin" >> wash.files
 done < packaging/wash.binaries

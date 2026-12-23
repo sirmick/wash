@@ -25,9 +25,9 @@ const MULTICALL = process.env.WASH_E2E_MULTICALL === '1';
 const BIN_DIR = MULTICALL ? join(REPO_ROOT, 'out') : join(REPO_ROOT, 'out', 'singlecall');
 // The always-real binaries are never folded into the dispatcher and never become
 // symlinks — they live in out/ in BOTH layouts (the native C++ compositor, plus
-// wash-sudo / wash-priv-fakesudo / wash-login). Everything else resolves under
+// wash-sudo / wash-priv-fakesudo / wash-login / codeindex). Everything else resolves under
 // BIN_DIR (out/ for multicall, out/singlecall/ for standalone).
-const ALWAYS_OUT = new Set(['wash-display', 'wash-sudo', 'wash-priv-fakesudo', 'wash-login']);
+const ALWAYS_OUT = new Set(['wash-display', 'wash-sudo', 'wash-priv-fakesudo', 'wash-login', 'codeindex']);
 const binPath = (name: string): string =>
   ALWAYS_OUT.has(name) ? join(REPO_ROOT, 'out', name) : join(BIN_DIR, name);
 
@@ -49,6 +49,8 @@ const APP_BINS = {
   inference: ['wash-inference'], 'session-summary': ['wash-session-summary'], commander: ['wash-commander'],
   vscode: ['wash-vscode', 'wash-vscode-workbench'],
   display: ['wash-display'],
+  sourcegraph: ['wash-sourcegraph', 'wash-sourcegraphd', 'codeindex'],
+  sourcegraphd: ['wash-sourcegraphd', 'codeindex'],
 } satisfies Record<string, readonly string[]>;
 type AppName = keyof typeof APP_BINS;
 
@@ -235,12 +237,12 @@ function stageApps(paths: string[]): string {
     chmodSync(washDest, 0o755);
     for (const bin of binaries) {
       const name = bin.split('/').pop()!;
-      // wash-sudo, wash-priv-fakesudo, and wash-display stay as real
+      // wash-sudo, wash-priv-fakesudo, wash-display, and codeindex stay as real
       // separate binaries — none are built into the multi-call wash
       // (wash-display is the native C++ compositor). Copy them in as-is;
       // symlinking them to `wash` would dispatch the Go multicall instead,
       // so the priv chain / compositor would never launch.
-      if (name === 'wash-sudo' || name === 'wash-priv-fakesudo' || name === 'wash-display') {
+      if (name === 'wash-sudo' || name === 'wash-priv-fakesudo' || name === 'wash-display' || name === 'codeindex') {
         const dest = join(dir, name);
         copyFileSync(bin, dest);
         chmodSync(dest, 0o755);

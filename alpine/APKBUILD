@@ -53,9 +53,10 @@ package() {
     # the subpackage (file-caps can't be shared); wash-display is the cgo subpackage.
     install -m 0755 out/wash      "$pkgdir/usr/bin/wash"
     install -m 0755 out/wash-sudo "$pkgdir/usr/bin/wash-sudo"
+    install -m 0755 out/codeindex "$pkgdir/usr/bin/codeindex"
     while read -r bin; do
         [ -n "$bin" ] || continue
-        case "$bin" in wash-login|wash-sudo|wash-display) continue ;; esac
+        case "$bin" in wash-login|wash-sudo|wash-display|codeindex) continue ;; esac
         ln -sf wash "$pkgdir/usr/bin/$bin"
     done < packaging/wash.binaries
     # Man pages: source wash.1 + a .so redirect stub per applet (mandoc resolves

@@ -14,6 +14,7 @@ RUN apt-get update \
       > /etc/ssh/sshd_config.d/wash.conf
 
 COPY wash /usr/local/bin/wash
+COPY codeindex /usr/local/bin/codeindex
 RUN /usr/local/bin/wash install-symlinks /usr/local/bin
 
 # A small lived-in home for Files and the terminal to show.
