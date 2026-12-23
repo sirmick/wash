@@ -132,6 +132,7 @@ func TestWorkerSubprocess(t *testing.T) {
 		cases := []struct{ op, raw string }{{"scan", `{"verify":true}`}, {"status", `{}`}, {"overview", `{}`}, {"search", `{"text":"needle"}`}, {"inspect", `{"id":"` + string(model.FileID("raw\xff.txt")) + `"}`}, {"related", `{"id":"` + string(model.FileID("raw\xff.txt")) + `"}`}, {"history", `{}`}, {"open", `{"directory":"."}`}, {"open", `{"directory":{"base64":"cmF3/w=="}}`}, {"open", `{"id":"` + string(model.FileID("raw\xff.txt")) + `"}`}, {"search", `{"revision":"stale","text":"needle"}`}, {"open", `{"directory":".","id":"x"}`}}
 		for _, tc := range cases {
 			want, e := cli.Execute(context.Background(), local, root, tc.op, []byte(tc.raw), false)
+			// Reuse the operation ID after receiving its previous reply.
 			got := c.call(t, tc.op, tc.op, tc.raw)
 			if e != nil {
 				if got.Error == nil || got.Error.Code != string(cli.Error(e).Code) || got.Error.CurrentRevision != string(cli.Error(e).CurrentRevision) {
@@ -141,6 +142,15 @@ func TestWorkerSubprocess(t *testing.T) {
 			}
 			if got.Error != nil {
 				t.Fatal(got.Error)
+			}
+			// Two independent scans may publish in different seconds.
+			// Compare the worker's timestamp with the snapshot it committed.
+			if scan, ok := want.(model.ScanResult); ok {
+				status, err := local.Status(context.Background(), model.StatusRequest{Root: root})
+				if err != nil || status.Health == nil || scan.Health == nil {
+					t.Fatalf("missing scan health: %v", err)
+				}
+				scan.Health.LastScan = time.Unix(0, status.LastScanNS).UTC().Format(time.RFC3339)
 			}
 			w, _ := json.Marshal(want)
 			var a, b any

@@ -161,11 +161,11 @@ func serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, o Options,
 					api := cli.Error(err)
 					reply.Error = &hostproto.APIError{Code: string(api.Code), Message: api.Message, Retryable: api.Retryable, CurrentRevision: string(api.CurrentRevision)}
 				}
-				// Keep the slot until response serialization is complete; never label a
-				// committed operation canceled merely because its request context ended.
-				if err = s.send(reply); err != nil {
-					s.cancel()
-				}
+				// Reserve the output pipe before releasing admission, so a
+				// blocked reader cannot accumulate unbounded waiting replies.
+				// Retire the ID before the host can observe the result.
+				s.writes.Lock()
+				defer s.writes.Unlock()
 				s.mu.Lock()
 				delete(s.calls, f.ID)
 				if mutation {
@@ -174,6 +174,9 @@ func serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, o Options,
 					s.reads--
 				}
 				s.mu.Unlock()
+				if err = s.sendLocked(reply); err != nil {
+					s.cancel()
+				}
 			}()
 		case "cancel":
 			s.mu.Lock()
@@ -202,6 +205,9 @@ func serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, o Options,
 func (s *server) send(f hostproto.Frame) error {
 	s.writes.Lock()
 	defer s.writes.Unlock()
+	return s.sendLocked(f)
+}
+func (s *server) sendLocked(f hostproto.Frame) error {
 	err := hostproto.WriteFrame(s.out, f)
 	// Oversized successful payloads become explicit errors; never truncate JSON.
 	if err != nil && f.Type == "result" && f.Error == nil {
