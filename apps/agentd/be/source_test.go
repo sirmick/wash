@@ -161,3 +161,47 @@ func TestSourceExplicitDenyWins(t *testing.T) {
 		t.Fatal("explicit denial bypassed")
 	}
 }
+
+func TestSourceOrdinaryMutationUsesSessionApproval(t *testing.T) {
+	s, h, calls := sourceFixture(t, false)
+	old := hostedPolicy
+	hostedPolicy = func() agentpolicy.Policy { return agentpolicy.Policy{} }
+	t.Cleanup(func() { hostedPolicy = old })
+	h.yolo = true
+	for _, op := range []string{"scan", "open", "history"} {
+		args := json.RawMessage(`{}`)
+		if op == "history" {
+			args = json.RawMessage(`{"enrich":true}`)
+		}
+		body, _ := json.Marshal(p.CallRequest{BindingID: "binding", Operation: op, Arguments: args})
+		sourceRequest(s, "POST", "/source/call", string(body), "child")
+	}
+	if *calls != 3 {
+		t.Fatal("host auto approval did not reach service", *calls)
+	}
+	h.yolo = false
+	// Disabling desktop prompts is an existing policy decision; Source must not
+	// manufacture approval when that leaves no affirmative answer.
+	no := false
+	hostedPolicy = func() agentpolicy.Policy { return agentpolicy.Policy{Enabled: true, AskDesktop: &no} }
+	body := `{"binding_id":"binding","operation":"scan","arguments":{}}`
+	w := sourceRequest(s, "POST", "/source/call", body, "child")
+	if !strings.Contains(w.Body.String(), "unsupported") || *calls != 3 {
+		t.Fatal("unapproved mutation forwarded", w.Body)
+	}
+}
+func TestSourceStartupOnlyAllowsBindingHandshake(t *testing.T) {
+	s, h, calls := sourceFixture(t, true)
+	h.sessionReady.Store(false)
+	hostedMu.Lock()
+	delete(hostedAll, h.key)
+	hostedMu.Unlock()
+	sourceRequest(s, "GET", "/source/binding?binding_id=binding", "", "child")
+	if *calls != 1 {
+		t.Fatal("pre-session binding handshake denied")
+	}
+	w := sourceRequest(s, "POST", "/source/call", `{"binding_id":"binding","operation":"status","arguments":{}}`, "child")
+	if *calls != 1 || !strings.Contains(w.Body.String(), "host_unavailable") {
+		t.Fatal("pre-session source operation allowed", w.Body)
+	}
+}

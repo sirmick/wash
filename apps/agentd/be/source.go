@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,7 +104,15 @@ func (s *sourceService) sdkCall(ctx context.Context, req p.SDKRequest) (p.SDKRes
 	if s.bus == nil {
 		return out, errors.New("Source SDK unavailable")
 	}
-	err := sdk.Call(ctx, s.bus, wire.Recipient{AppID: "com.wash.sourcegraphd"}, req.Kind, req, &out)
+	req.ID = swarm.ID()
+	payload, err := json.Marshal(req)
+	if err != nil {
+		return out, err
+	}
+	raw, err := sdk.RawCall(ctx, s.bus, wire.Recipient{AppID: "com.wash.sourcegraphd"}, req.Kind, payload)
+	if err == nil {
+		err = json.Unmarshal(raw, &out)
+	}
 	if err == nil && out.Error != nil {
 		err = out.Error
 	}
@@ -124,6 +133,15 @@ func (s *sourceService) inject(h *hosted) error {
 		return errors.New("Source provisioning returned no binding")
 	}
 	b, c := *out.Binding, *out.Credentials
+	installed := false
+	defer func() {
+		if !installed && b.BindingID != "" {
+			cleanup, done := context.WithTimeout(context.Background(), 5*time.Second)
+			defer done()
+			_, _ = s.sdkCall(cleanup, p.SDKRequest{Kind: "source_binding_revoke", BindingID: b.BindingID})
+		}
+	}()
+
 	if b.Root != h.cwd || b.ReadOnly != (h.capability == "reviewer") || b.BindingID == "" || c.BindingID != b.BindingID || c.Socket == "" || c.Token == "" {
 		return errors.New("Source provisioning returned an incompatible binding")
 	}
@@ -131,6 +149,26 @@ func (s *sourceService) inject(h *hosted) error {
 		return (&net.Dialer{}).DialContext(ctx, "unix", c.Socket)
 	}}
 	grant := &sourceGrant{h: h, binding: b, credentials: c, client: &http.Client{Transport: transport, Timeout: 30 * time.Second}}
+	// Authenticate and check the service description before giving the provider
+	// a bridge. This handshake performs no Source operation or implicit scan.
+	request, err := http.NewRequestWithContext(ctx, "GET", "http://source/source/binding?binding_id="+url.QueryEscape(b.BindingID), nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Authorization", "Bearer "+c.Token)
+	response, err := grant.client.Do(request)
+	if err != nil {
+		transport.CloseIdleConnections()
+		return errors.New("Source binding handshake unavailable")
+	}
+	raw, readErr := io.ReadAll(io.LimitReader(response.Body, p.MaxFrameBytes+1))
+	response.Body.Close()
+	var description p.BindingResponse
+	if readErr != nil || len(raw) > p.MaxFrameBytes || json.Unmarshal(raw, &description) != nil || response.StatusCode != http.StatusOK || description.Error != nil || description.Binding == nil || *description.Binding != b || description.APIVersion != p.APIVersion || description.SchemaHash != p.SchemaHash {
+		transport.CloseIdleConnections()
+		return errors.New("Source binding handshake mismatch")
+	}
+	installed = true
 	token := swarm.ID() + swarm.ID()
 	s.mu.Lock()
 	s.tokens[token] = grant
