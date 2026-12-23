@@ -43,8 +43,11 @@ terminal result. A cancel after success preserves success. Service exit kills
 and reaps children. Window close merely detaches.
 
 Workers resolve from the real executable's sibling `codeindex`, then its parent
-(for `out/single`), then PATH. A selected executable failure never falls through
-to another candidate. Tests may inject an absolute executable. Child stdin/stdout
+(for `out/single`), then PATH. Only absent candidates allow lookup to continue. An existing dangling symlink,
+directory, nonregular/nonexecutable file or inspection error fails immediately,
+even if a later PATH entry is usable. A selected executable startup or handshake
+failure never falls through to another candidate. Tests may inject an absolute
+executable as the sole candidate; an invalid or missing override fails. Child stdin/stdout
 use bounded generated framing and version/API/schema handshake; stderr is drained
 without storing source or diagnostics. Source credential environment variables
 are removed from the worker environment. Native callbacks require a pending Open,

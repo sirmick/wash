@@ -66,3 +66,16 @@ Final service evidence is retained under the assigned runtime directory as
 `service-final-tests.txt`; the test log includes fixture tests, real worker
 integration and no real-worker skips. The clean commit is reported separately to
 the orchestrator so review can bind its verdict to an immutable checkout.
+
+Resolver follow-up after frozen `633083ad`: shared `internal/sourceclient`
+lookup now advances only past absent candidates. Lstat distinguishes absent
+paths from existing dangling links; following Stat failures, directories,
+nonregular/nonexecutable files and inspection errors are final. Explicit absolute
+overrides remain the sole candidate and now fail during lookup if invalid or
+absent. PATH scanning follows the same rule and retains Go ErrDot protection.
+Tests include actual dangling/valid symlinks and FIFO, injected permission/I/O
+errors at sibling/parent/first-PATH positions with a valid later PATH candidate,
+legitimate absent-to-parent/PATH lookup, and paths containing spaces/literal `$`.
+Full real-worker/raw-SDK service race regression is retained separately as
+`service-resolver-followup-tests.txt` in the assigned runtime directory. No other
+service implementation, engine, M1 index or packaging files changed.
