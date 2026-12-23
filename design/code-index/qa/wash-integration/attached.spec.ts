@@ -1,16 +1,16 @@
 import { test, expect } from '../../../../e2e/node_modules/@playwright/test/index.mjs';
 import { startRouter, stopRouter } from '../../../../e2e/fixtures/router';
-import { mkdirSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync, readFileSync, mkdtempSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 test('no Source UI: actual agentd child capability runs attached CLI', async ({page}, info) => {
   const runtime = process.env.WASH_RUNTIME_DIR!;
-  const evidence = join(runtime, 'final-35c853ab', 'attached-live');
+  const evidence = join(process.env.M2_EVIDENCE_ROOT ?? join(runtime,'final-35c853ab'), 'attached-live-' + (process.env.M2_RUN ?? 'default'));
   mkdirSync(evidence, {recursive:true});
   const router = await startRouter({port:Number(process.env.WASH_PORT_BASE)+1,
     apps:['session','about','test','term','fm','bulk','edit','notify','agentd','agents','ai','sourcegraphd'],
     fmRoot:true, fmSeed(root) {writeFileSync(join(root,'main.go'),'package main\nfunc main() {}\n');},
-    extraEnv:{XDG_CACHE_HOME:'/tmp/m2qa516/attached-cache',M2_ACP_PROBE_DIR:evidence,WASH_RUNTIME_DIR:runtime}});
+    extraEnv:{XDG_CACHE_HOME:mkdtempSync('/tmp/m2qa516/attached-cache-'),M2_ACP_PROBE_DIR:evidence,WASH_RUNTIME_DIR:runtime}});
   try {
     mkdirSync(join(router.xdgConfigHome,'wash'),{recursive:true});
     writeFileSync(join(router.xdgConfigHome,'wash','agents.json'),JSON.stringify({enabled:true,default:'allow',agents:{codex:{command:'/usr/bin/python3',args:[resolve('..','design/code-index/qa/wash-integration/acp_attached_probe.py')],env:{M2_ACP_PROBE_DIR:evidence,WASH_RUNTIME_DIR:runtime}}}}));

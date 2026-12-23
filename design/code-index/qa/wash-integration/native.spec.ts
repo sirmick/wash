@@ -88,12 +88,13 @@ test('real native targets, paging, and standalone read parity', async ({ page },
   expect(find('pixel.png')).toBeTruthy();
   expect((await call('open',{id:find('pixel.png').file.id})).state).toBe('opened');
   await expect(page.locator('wash-app-imageview')).toBeVisible();
-  await expect.soft(page.locator('wash-app-imageview').getByTestId('iv-thumb-pixel.png')).toBeVisible({timeout:5000});
+  await expect(page.locator('wash-app-imageview').getByTestId('iv-thumb-pixel.png')).toBeVisible();
+  await expect.poll(()=>page.locator('wash-app-imageview img').evaluateAll(es=>es.some((x:any)=>x.naturalWidth>0))).toBe(true);
   await page.screenshot({path:info.outputPath('image-first.png')});
   await call('open',{id:find('pixel.png').file.id});
   await expect.poll(()=>page.locator('wash-app-imageview img').evaluateAll(es=>es.some((x:any)=>x.naturalWidth>0))).toBe(true);
   expect((await call('open',{id:find('unknown.blob').file.id})).error.code).toBe('unsupported');
-  const raw=files.find(x=>typeof x.file.path==='object');expect(raw).toBeTruthy();
+  const raw=files.find(x=>typeof x.file.path==='object');expect(raw).toBeTruthy();expect(raw.file.path).toEqual({base64:Buffer.concat([Buffer.from('raw-'),Buffer.from([255]),Buffer.from('.txt')]).toString('base64')});expect(raw.excerpt).toContain('M2Needle raw bytes');
   expect((await call('open',{id:raw.file.id})).error.code).toBe('unsupported');
   writeFileSync(join(router.fmRoot,'main.go'),'package main\n// moved\n\n\nfunc main() {}\n');
   expect((await call('open',{id:main})).state).toBe('opened_stale');

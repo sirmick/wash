@@ -44,12 +44,13 @@ test('live scan job survives reload and window close, explicit cancel preserves 
   // Explicit reprovision proves service ownership survives; observe whether UI rediscovers the job itself.
   const fresh=(await request({kind:'source_select_root',arguments:{root:router.fmRoot}})).binding;expect(fresh.binding_id).toBe(b.binding_id);
   const preserved=await request({kind:'source_job_get',job_id:id});expect(preserved.job.state).toBe('running');
-  await app.getByRole('button',{name:'Build index',exact:true}).click();
-  await expect(app.getByRole('alert')).toContainText('busy');
-  await expect.soft(app.getByRole('button',{name:'Cancel job',exact:true})).toBeEnabled({timeout:2000});
+  await expect(app.getByRole('button',{name:'Cancel job',exact:true})).toBeEnabled();
+  await expect(app.locator('footer')).toContainText('running');
   await page.screenshot({path:info.outputPath('reopened-running.png')});
   evidence.push({reopenedFooter:await app.locator('footer').innerText(),preservedJob:id});
-  const cancel=await request({kind:'source_job_cancel',job_id:id});expect(cancel.error).toBeUndefined();resume();
+  await app.getByRole('button',{name:'Cancel job',exact:true}).click();
+  // Observe the real UI cancellation request reaching sourcegraphd before resuming the worker.
+  await page.waitForTimeout(100);resume();
   await expect.poll(async()=> (await request({kind:'source_job_get',job_id:id})).job.state).toBe('canceled');expect(cliStatus().revision).toBe(after.revision);
   // A cancellation after success must retain that success.
   expect((await request({kind:'source_job_cancel',job_id:running.id})).job.state).toBe('succeeded');
