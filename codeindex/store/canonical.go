@@ -48,7 +48,7 @@ func resolution(r model.ResolutionResult) model.ResolutionResult {
 }
 
 // Query projection changes also invalidate old cursors even for identical source.
-func revisionFor(m model.Manifest, r model.ResolutionResult, h model.HistoryBatch) (model.Revision, error) {
+func revisionFor(m model.Manifest, digest model.Digest, h model.HistoryBatch) (model.Revision, error) {
 	manifest, e := model.CanonicalManifest(m)
 	if e != nil {
 		return "", api(model.InvalidArgument, e.Error())
@@ -56,9 +56,9 @@ func revisionFor(m model.Manifest, r model.ResolutionResult, h model.HistoryBatc
 	b, e := encode(struct {
 		Projection string
 		Manifest   json.RawMessage
-		Resolution model.ResolutionResult
+		Resolution model.Digest
 		History    model.HistoryBatch
-	}{"literal-path-names-v2", manifest, r, h})
+	}{"indexed-links-v3", manifest, digest, h})
 	if e != nil {
 		return "", classify(e)
 	}

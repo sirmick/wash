@@ -34,7 +34,7 @@ func TestRealWorkerScanQueryCancelReopen(t *testing.T) {
 			t.Fatalf("git fixture: %v %s", e, out)
 		}
 	}
-	// Standalone engine defaults must use the exact service-selected M1 cache path.
+	// Standalone engine defaults must use the exact service-selected versioned cache path.
 	standalone, e := exec.Command(worker, "status", "--root", b.Root).Output()
 	if e != nil {
 		t.Fatal(e)

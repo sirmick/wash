@@ -220,19 +220,14 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 		out.Truncated = b.Truncated
 		return out, nil
 	}
-	var record, data, src []byte
-	var kind string
-	e := s.tx.QueryRowContext(ctx, "SELECT files.record,fact_index.data,fact_index.kind,files.source FROM fact_index JOIN files ON files.path=fact_index.path WHERE fact_index.id=?", string(r.ID)).Scan(&record, &data, &kind, &src)
+	rec, data, kind, src, e := s.lookup(ctx, r.ID)
 	if errors.Is(e, sql.ErrNoRows) {
 		return s.inspectNode(ctx, r)
 	}
 	if e != nil {
-		return model.InspectResult{}, classifyContext(ctx, e)
+		return out, classifyContext(ctx, e)
 	}
-	file := new(model.FileRecord)
-	if e = json.Unmarshal(record, file); e != nil {
-		return model.InspectResult{}, classifyContext(ctx, e)
-	}
+	file := &rec
 	var selected *model.Range
 	switch kind {
 	case "chunk":
@@ -342,41 +337,11 @@ func (s *snapshot) Related(ctx context.Context, r model.RelatedRequest) (model.R
 	if e != nil {
 		return out, e
 	}
-	var graph model.ResolutionResult
-	if e = loadPayload(ctx, s.tx, "resolution", &graph); e != nil {
-		return out, e
-	}
-	front := map[model.ID]bool{r.ID: true}
-	seen := map[model.ID]model.Edge{}
-	for depth := 0; depth < r.Depth; depth++ {
-		nextFront := map[model.ID]bool{}
-		for _, edge := range graph.Edges {
-			if !r.IncludeCandidates && (edge.State == model.Candidate || edge.State == model.Unresolved) {
-				continue
-			}
-			ok := len(r.Kinds) == 0
-			for _, k := range r.Kinds {
-				if edge.Kind == k {
-					ok = true
-				}
-			}
-			if !ok {
-				continue
-			}
-			if (r.Direction != model.Incoming && front[edge.From]) || (r.Direction != model.Outgoing && front[edge.To]) {
-				seen[edge.ID] = edge
-				nextFront[edge.From] = true
-				nextFront[edge.To] = true
-			}
-		}
-		front = nextFront
+	out.Edges, e = s.adjacent(ctx, r)
+	if e != nil {
+		return model.RelatedResult{}, e
 	}
 	out.Meta = s.meta()
-	out.Edges = []model.Edge{}
-	for _, e := range seen {
-		out.Edges = append(out.Edges, e)
-	}
-	sort.Slice(out.Edges, func(i, j int) bool { return out.Edges[i].ID < out.Edges[j].ID })
 	a, b := bounds(len(out.Edges), off, n)
 	out.Page = next(s.st.Revision, key, b, len(out.Edges))
 	out.Edges = out.Edges[a:b]
@@ -480,13 +445,22 @@ func mergeDiagnostics(a, b []model.Diagnostic) []model.Diagnostic {
 // buildOverview is unpaged so Inspect can reach any component returned on any page.
 func (s *snapshot) buildOverview(ctx context.Context) (model.OverviewResult, error) {
 	out := model.OverviewResult{Meta: s.meta(), Components: []model.Component{}, EntryPoints: []model.EntryPoint{}}
-	if s.s.options.OverviewBuilder != nil {
-		fs, e := rowsFacts(ctx, s.tx, "files")
+	if s.s.options.Materialize {
+		var stored model.OverviewResult
+		if e := loadPayload(ctx, s.tx, "overview", &stored); e != nil {
+			return out, e
+		}
+		out.Components = append(out.Components, stored.Components...)
+		out.EntryPoints = append(out.EntryPoints, stored.EntryPoints...)
+		out.Diagnostics = mergeDiagnostics(out.Diagnostics, stored.Diagnostics)
+		return out, nil
+	} else if s.s.options.OverviewBuilder != nil {
+		fs, e := rowsFacts(ctx, s.tx)
 		if e != nil {
 			return model.OverviewResult{}, e
 		}
-		var graph model.ResolutionResult
-		if e = loadPayload(ctx, s.tx, "resolution", &graph); e != nil {
+		graph, e := readResolution(ctx, s.tx, fs)
+		if e != nil {
 			return model.OverviewResult{}, e
 		}
 		built, e := s.s.options.OverviewBuilder(fs, graph)

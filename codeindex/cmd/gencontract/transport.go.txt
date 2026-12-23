@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 )
 
+const IndexFilename = "index-v3.sqlite"
 const Version = 1
 const APIVersion = "source-v1"
 

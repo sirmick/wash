@@ -29,7 +29,7 @@ func seedAgedCache(t *testing.T, e *Engine) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := e.store.Begin(ctx, e.root, st.Revision)
+	p, err := e.store.BeginScan(ctx, e.root, st.Revision)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,8 +41,8 @@ func seedAgedCache(t *testing.T, e *Engine) {
 			t.Fatal(err)
 		}
 	}
-	// These fixtures have no references; retain an empty resolution.
-	if _, err := p.Commit(ctx, m, model.ResolutionResult{}); err != nil {
+	// Exercise the same publication path as a normal scan.
+	if _, err := p.CommitScan(ctx, m); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -233,9 +233,8 @@ func TestBinaryRefreshRealAgedScan(t *testing.T) {
 	}
 	r.Verify = false
 	second := scanOK(t, e, r)
-	// Shebang language differs from the scanner's filename-only preliminary
-	// language and is currently reread; its extracted facts are still reused.
-	if second.Read != 1 || second.Reused != 3 || second.Revision != first.Revision {
+	// The validated configuration permits reusing the detected shebang language.
+	if second.Read != 0 || second.Reused != 3 || second.Revision != first.Revision {
 		t.Fatal(first, second)
 	}
 	assertBinary(t, e, "asset.bin")

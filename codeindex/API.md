@@ -96,8 +96,13 @@ sets. Preserve ordered Git parents and parent-relative changes.
   ambiguity; conservative full recomputation is acceptable initially.
 - Storage owns `Store`, Publication, Snapshot and concrete query implementations.
   Begin compares the expected active revision (empty requires no current index).
-  Put stages exact source plus matching FileFacts. Reuse verifies previous content
-  and extraction versions; changed stat data alone may still reuse facts.
+  Put validates exact input and stages searchable bytes plus matching FileFacts.
+  Binary content is validated then discarded. Reuse checks the previous record,
+  content identity and extraction versions. Stat changes alone can reuse facts.
+  The built-in CommitScan path updates affected edges and overview entries and
+  skips projection writes for an unchanged inventory. The format is version 3.
+  A fresh scan is required for old indexes. The application and CLI agree on
+  the default name `index-v3.sqlite`.
   Commit accepts a complete manifest and complete current resolution, validates
   every referenced file was staged/reused, removes missing paths and atomically
   replaces current graph/FTS/revision. Only a complete scan may call Commit.

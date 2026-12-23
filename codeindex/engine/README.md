@@ -27,17 +27,19 @@ symlink is rejected, matching the scanner; symlinks in its parents are accepted.
 Physical root/index ancestors are resolved separately before creating any parent
 or database. An index physically inside source is rejected, including a new index
 under a symlinked parent. Default placement is
-`os.UserCacheDir()/codeindex/<stable physical-root identity>/index.sqlite`.
+`os.UserCacheDir()/codeindex/<stable physical-root identity>/index-v3.sqlite`.
 If that cache lies inside source, construction fails: select an external index.
 The ID hashes the physical root in domain `local-root-v1`; Host is the immutable
 standalone namespace `local`. Existing stored Root is reused unchanged. Lexical
 aliases cannot rebind an existing database. This is local path validation, not a
 sandbox against concurrent hostile symlink replacement.
 
-Scans support Workers=0 (default one) or 1; larger/negative values are explicitly
-rejected. Enumeration/extraction is sequential and stages each file immediately;
-resolution and overview currently load complete facts into memory. This is not a
-constant-memory corpus engine. The scanner registry callback detects filenames
+The default Workers=0 selects up to four parallel parsers, limited by
+GOMAXPROCS. Explicit values 1 through 4 select the parser count. The scanner
+reads sequentially and a single SQLite writer drains prepared files in input
+order. Backpressure limits the queue to four tasks per worker and 32 MiB of
+pending input, allowing one larger file on its own. Full builds retain changed
+facts for linking, so this is not a total memory limit. The scanner registry callback detects filenames
 and shebangs. Git's standard ignore rules apply before traversal; tracked files
 remain eligible, and separate nested checkouts are not recursively indexed.
 Ignored paths are outside coverage counts. Additional explicit exclusions are
@@ -50,10 +52,9 @@ revision. Empty/nil override maps normalize alike.
 Only compatible config/version records enter the scanner cache. Stat reuse keeps
 old language/disposition; reread unchanged content reuses facts with the new stat.
 Metadata-only nil content and eligible reused nil content are distinguished;
-empty source is passed to extraction as nonnil empty bytes. Complete acquisition
-and full resolution precede publication. Every staged attempt defers Abort, using
-a noncancelled cleanup context. The private precommit hook supports tests at the
-real publication boundary; it is not a production fault flag. Source refresh
+empty source is passed to extraction as nonnil empty bytes. Only complete inventories publish. Changed files and their affected importers
+are linked before committing the transaction. Every staged attempt defers Abort, using
+a noncancelled cleanup context. The private precommit hook exercises rollback after file staging. Source refresh
 preserves captured history scope/policy. There are no watchers or saved snapshots.
 
 Scan counters count discovered non-directory paths, content reads (including

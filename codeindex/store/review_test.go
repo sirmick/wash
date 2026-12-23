@@ -258,55 +258,19 @@ func TestStatusDoesNotDecodeGraphOrHistory(t *testing.T) {
 	code(t, e, model.IOFailure)
 }
 
-func TestLegacySchemaMigrationPreservesBindingAndInvalidatesCursor(t *testing.T) {
-	s, root := fixture(t)
-	publish(t, s, root, "", "text")
-	tx, e := s.writeDB.BeginTx(ctx, nil)
-	if e != nil {
-		t.Fatal(e)
-	}
-	st, e := readState(ctx, tx)
-	if e != nil {
-		t.Fatal(e)
-	}
-	for _, p := range []struct {
-		name string
-		out  any
-	}{{"manifest", &st.Manifest}, {"resolution", &st.Resolution}, {"history", &st.History}} {
-		if e = loadPayload(ctx, tx, p.name, p.out); e != nil {
-			t.Fatal(e)
-		}
-	}
-	st.Revision = "legacy-revision"
-	b, _ := encode(st)
-	if _, e = tx.Exec("UPDATE state SET data=?", b); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = tx.Exec("DROP TABLE payloads;PRAGMA user_version=0;"); e != nil {
-		t.Fatal(e)
-	}
-	if e = tx.Commit(); e != nil {
+func TestObsoleteIndexRejectedWithoutRewriting(t *testing.T) {
+	s, _ := fixture(t)
+	if _, e := s.writeDB.Exec("PRAGMA user_version=2"); e != nil {
 		t.Fatal(e)
 	}
 	s.Close()
 	next, e := Open(s.path, Options{})
-	if e != nil {
-		t.Fatal(e)
+	if next != nil {
+		next.Close()
+		t.Fatal("opened obsolete index")
 	}
-	defer next.Close()
-	_, e = next.Snapshot(ctx, model.Query{Root: root.AbsolutePath, Revision: "legacy-revision"})
-	code(t, e, model.StaleRevision)
-	v, e := next.Snapshot(ctx, model.Query{Root: root.AbsolutePath})
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer v.Close()
-	r, e := v.Inspect(ctx, model.InspectRequest{Query: model.Query{Root: root.AbsolutePath}, ID: model.FileID("a.txt")})
-	if e != nil || string(r.Excerpt) != "text" || r.Root != root {
-		t.Fatal("legacy migration lost state", e)
-	}
+	code(t, e, model.UnsupportedOperation)
 }
-
 func TestReviewedErrorClassificationAndResolutionRollback(t *testing.T) {
 	s, root := fixture(t)
 	rev := publish(t, s, root, "", "text")

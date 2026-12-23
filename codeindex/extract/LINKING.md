@@ -4,8 +4,8 @@ Extraction `tags-scopes-links-v7`, resolution `syntactic-links-v3`.
 Version 7 excludes declarations without a lexical object from the Go call
 lookup, preventing unbound names and built-ins from matching `init`.
 Refresh an older index to recompute the links.
-Only current batch facts participate. Every resolution replaces all relationships
-and lookup dependencies; no retained generations or cross-refresh mutable cache.
+Only current batch facts participate. The full resolver is the clean-build oracle. Incremental projection replaces
+relationships and dependency keys for changed files and affected importers.
 Candidate edges require the shared query API's `IncludeCandidates` opt-in. The
 resolver emits all states; query filtering belongs to storage, outside this package.
 

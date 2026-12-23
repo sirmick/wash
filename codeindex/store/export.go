@@ -33,15 +33,19 @@ func (s *snapshot) export(ctx context.Context) (Export, error) {
 	for _, p := range []struct {
 		name  string
 		value any
-	}{{"manifest", &out.Manifest}, {"resolution", &out.Resolution}, {"history", &out.History}} {
+	}{{"manifest", &out.Manifest}, {"history", &out.History}} {
 		if err := loadPayload(ctx, s.tx, p.name, p.value); err != nil {
 			return Export{}, classifyContext(ctx, err)
 		}
 	}
 	var err error
-	out.Files, err = rowsFacts(ctx, s.tx, "files")
+	out.Files, err = rowsFacts(ctx, s.tx)
 	if err != nil {
 		return Export{}, classifyContext(ctx, err)
+	}
+	out.Resolution, err = readResolution(ctx, s.tx, out.Files)
+	if err != nil {
+		return Export{}, err
 	}
 	if err = ctx.Err(); err != nil {
 		return Export{}, classifyContext(ctx, err)

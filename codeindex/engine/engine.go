@@ -16,6 +16,7 @@ import (
 	"github.com/sirmick/wash/codeindex/cli"
 	"github.com/sirmick/wash/codeindex/extract"
 	"github.com/sirmick/wash/codeindex/history"
+	"github.com/sirmick/wash/codeindex/hostproto"
 	"github.com/sirmick/wash/codeindex/model"
 	"github.com/sirmick/wash/codeindex/overview"
 	"github.com/sirmick/wash/codeindex/scan"
@@ -82,7 +83,7 @@ func New(o Options) (*Engine, error) {
 		if e != nil {
 			return nil, e
 		}
-		o.Index = filepath.Join(cache, "codeindex", id, "index.sqlite")
+		o.Index = filepath.Join(cache, "codeindex", id, hostproto.IndexFilename)
 	}
 	if !filepath.IsAbs(o.Index) {
 		return nil, invalid("index must be absolute")
@@ -99,9 +100,7 @@ func New(o Options) (*Engine, error) {
 		return nil, err
 	}
 	hp := history.New()
-	s, err := store.Open(index, store.Options{ReadBlob: hp.ReadBlob, OverviewBuilder: func(f []model.FileFacts, _ model.ResolutionResult) (model.OverviewResult, error) {
-		return overview.Build(f), nil
-	}})
+	s, err := store.Open(index, store.Options{ReadBlob: hp.ReadBlob, Materialize: true})
 	if err != nil {
 		return nil, err
 	}
@@ -348,8 +347,8 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 			err = &model.APIError{Code: model.Canceled, Message: "scan canceled"}
 		}
 	}()
-	if r.Workers < 0 || r.Workers > 1 {
-		return out, invalid("this engine supports workers 0 (default) or 1")
+	if r.Workers < 0 || r.Workers > 4 {
+		return out, invalid("workers must be 0 (automatic) or 1 to 4")
 	}
 	r.Exclusions = compactSorted(r.Exclusions)
 	for path := range r.LanguageOverrides {
@@ -361,41 +360,26 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 	if err != nil {
 		return out, err
 	}
-	q := model.Query{Root: r.Root, Revision: st.Revision}
-	m := model.Manifest{Versions: versions(), Configuration: configuration(r)}
-	previous := []model.FileRecord{}
-	old := map[model.Path]model.FileFacts{}
-	if st.Indexed {
-		prior, er := e.store.Manifest(ctx, q)
-		if er != nil {
-			return out, er
-		}
-		m.Refs = prior.Refs
-		m.HistoryPolicy = prior.HistoryPolicy
-		facts, er := e.store.Facts(ctx, q)
-		if er != nil {
-			return out, er
-		}
-		for _, f := range facts {
-			old[f.File.Path] = f
-		}
-		if prior.Configuration == m.Configuration && prior.Versions == m.Versions {
-			for _, f := range facts {
-				previous = append(previous, f.File)
-			}
-		} else {
-			old = map[model.Path]model.FileFacts{}
-		}
-		out.Deleted = int64(len(facts))
-	}
-	pub, err := e.store.Begin(ctx, e.root, st.Revision)
+	pub, err := e.store.BeginScan(ctx, e.root, st.Revision)
 	if err != nil {
 		return out, err
 	}
 	defer pub.Abort(context.Background())
-	all := []model.FileFacts{}
-	extractor := extract.New()
-	inv, err := scan.New(scan.Options{Previous: previous, Versions: m.Versions, DetectLanguage: detectLanguage}).Scan(ctx, r, func(in model.FileInput) error {
+	prior, records := pub.Previous()
+	m := model.Manifest{Versions: versions(), Configuration: configuration(r), Refs: prior.Refs, HistoryPolicy: prior.HistoryPolicy}
+	compatible := prior.Configuration == m.Configuration && prior.Versions == m.Versions
+	var previous []model.FileRecord
+	if compatible {
+		previous = records
+	}
+	old := make(map[model.Path]model.FileRecord, len(records))
+	for _, f := range records {
+		old[f.Path] = f
+	}
+	out.Deleted = int64(len(records))
+	pipeline := newPipeline(ctx, r.Workers, pub, &m)
+	defer pipeline.close()
+	inv, err := scan.New(scan.Options{Previous: previous, TrustCachedLanguage: true, Versions: m.Versions, DetectLanguage: detectLanguage}).Scan(ctx, r, func(in model.FileInput) error {
 		out.Discovered++
 		if out.Discovered == 1 || out.Discovered%25 == 0 {
 			model.ReportProgress(ctx, model.Progress{Phase: "Indexing source files", FilesDone: out.Discovered})
@@ -403,41 +387,23 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 		if in.Content != nil {
 			out.Read++
 		}
-		f := model.FileFacts{File: in.File, Versions: m.Versions}
 		prev, ok := old[in.File.Path]
-		// Binary files retain validated source bytes but contribute no searchable facts.
-		// Stat-cache hits omit Content, so reuse the stored source just as for text.
-		searchableReuse := eligible(in.File) && eligible(prev.File)
-		binaryReuse := in.File.Kind == model.Regular && prev.File.Kind == model.Regular && in.File.Disposition == model.DispositionBinary && prev.File.Disposition == model.DispositionBinary
-		if ok && (searchableReuse || binaryReuse) && in.File.Content == prev.File.Content {
-			f = prev
-			f.File.Stat = in.File.Stat
+		if ok {
+			out.Deleted--
+		}
+		// Binary records carry hashes and metadata only.
+		searchableReuse := eligible(in.File) && eligible(prev)
+		binaryReuse := in.File.Kind == model.Regular && prev.Kind == model.Regular && in.File.Disposition == model.DispositionBinary && prev.Disposition == model.DispositionBinary
+		sameMetadata := ok && in.File.Disposition == model.DispositionSkipped && prev.Disposition == in.File.Disposition && prev.Kind == in.File.Kind && prev.Size == in.File.Size && prev.Reason == in.File.Reason
+		if compatible && ok && (searchableReuse || binaryReuse || sameMetadata) && in.File.Content == prev.Content {
+			prev.Stat = in.File.Stat
 			// Reused counts searchable fact reuse, excluding binary metadata.
 			if searchableReuse {
 				out.Reused++
 			}
-			if er := pub.Reuse(ctx, f.File); er != nil {
-				return fileError(in.File.Path, er)
-			}
-		} else {
-			if eligible(in.File) {
-				if in.Content == nil {
-					return errors.New("eligible source missing content")
-				}
-				var er error
-				f, er = extractor.Extract(ctx, in)
-				if er != nil {
-					return fileError(in.File.Path, er)
-				}
-			}
-			if er := pub.Put(ctx, in, f); er != nil {
-				return fileError(in.File.Path, er)
-			}
+			return pipeline.reuse(prev)
 		}
-		all = append(all, f)
-		v := f.File
-		m.Files = append(m.Files, model.ManifestFile{Path: v.Path, Kind: v.Kind, Source: v.Source, Content: v.Content, Language: v.Language, Mode: v.Stat.Mode, Disposition: v.Disposition, Reason: v.Reason, ExclusionReason: v.ExclusionReason})
-		return nil
+		return pipeline.submit(in)
 	})
 	if err != nil {
 		return model.ScanResult{}, err
@@ -445,35 +411,18 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 	if !inv.Complete {
 		return model.ScanResult{}, errors.New("incomplete inventory")
 	}
-	// Count deletions independently from cache compatibility.
-	if st.Indexed {
-		files, er := e.store.Files(ctx, q)
-		if er != nil {
-			return model.ScanResult{}, er
-		}
-		seen := map[model.Path]bool{}
-		for _, f := range all {
-			seen[f.File.Path] = true
-		}
-		out.Deleted = 0
-		for _, f := range files {
-			if !seen[f.Path] {
-				out.Deleted++
-			}
-		}
-	}
-	model.ReportProgress(ctx, model.Progress{Phase: "Resolving relationships", FilesDone: out.Discovered, FilesTotal: out.Discovered})
-	resolution, err := extract.NewResolver().Resolve(ctx, all)
-	if err != nil {
+	if err = pipeline.finish(); err != nil {
 		return model.ScanResult{}, err
 	}
+	sort.Slice(m.Files, func(i, j int) bool { return m.Files[i].Path < m.Files[j].Path })
+	model.ReportProgress(ctx, model.Progress{Phase: "Resolving relationships", FilesDone: out.Discovered, FilesTotal: out.Discovered})
 	if e.beforeCommit != nil {
 		if err = e.beforeCommit(); err != nil {
 			return model.ScanResult{}, err
 		}
 	}
-	model.ReportProgress(ctx, model.Progress{Phase: "Publishing index", FilesDone: out.Discovered, FilesTotal: out.Discovered})
-	rev, err := pub.Commit(ctx, m, resolution)
+
+	rev, err := pub.CommitScan(ctx, m)
 	if err != nil {
 		return model.ScanResult{}, err
 	}

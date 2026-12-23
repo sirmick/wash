@@ -17,9 +17,10 @@ import (
 )
 
 type Options struct {
-	Previous       []model.FileRecord
-	Versions       model.Versions
-	DetectLanguage func(model.Path, []byte) string
+	Previous            []model.FileRecord
+	TrustCachedLanguage bool // caller has checked detector version and override configuration
+	Versions            model.Versions
+	DetectLanguage      func(model.Path, []byte) string
 }
 type Scanner struct{ options Options }
 
@@ -175,7 +176,7 @@ func (s *Scanner) Scan(ctx context.Context, r model.ScanRequest, emit func(model
 			f.Reason = "nonregular file"
 		} else if f.Disposition != model.DispositionSkipped {
 			old, ok := prior[p]
-			if ok && !r.Verify && !old.Stat.RacyClean && equal(a, old.Stat) && a.MTimeNS < old.Stat.ValidationWatermarkNS && a.CTimeNS < old.Stat.ValidationWatermarkNS && old.Language == f.Language {
+			if ok && !r.Verify && !old.Stat.RacyClean && equal(a, old.Stat) && a.MTimeNS < old.Stat.ValidationWatermarkNS && a.CTimeNS < old.Stat.ValidationWatermarkNS && (s.options.TrustCachedLanguage || old.Language == f.Language) {
 				f = old
 				f.Stat = a
 				f.Stat.ValidationWatermarkNS = old.Stat.ValidationWatermarkNS

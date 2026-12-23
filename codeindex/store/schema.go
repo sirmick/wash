@@ -5,9 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+
 	"github.com/sirmick/wash/codeindex/model"
-	"sort"
-	"strings"
 )
 
 type summary struct {
@@ -18,139 +17,98 @@ type summary struct {
 	Diagnostics []model.Diagnostic
 }
 
+// The ordinary and FTS rows share a transaction. The external content view
+// slices BLOBs by byte offset, not Unicode character position. The column order
+// is identical to v2 to preserve tokenization and BM25 weights.
+const schema = `
+CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1),data BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS payloads(name TEXT PRIMARY KEY,data BLOB NOT NULL);
+CREATE VIRTUAL TABLE IF NOT EXISTS history_fts USING fts5(id UNINDEXED,text);
+CREATE TABLE files(fid INTEGER PRIMARY KEY,path BLOB UNIQUE NOT NULL,record BLOB NOT NULL);
+CREATE TABLE bodies(fid INTEGER PRIMARY KEY,facts BLOB NOT NULL,source BLOB,names TEXT,package TEXT);
+CREATE TABLE summaries(fid INTEGER PRIMARY KEY,data BLOB NOT NULL);
+CREATE TABLE fact_index(nid INTEGER PRIMARY KEY,id BLOB UNIQUE NOT NULL,fid INTEGER,kind INTEGER,slot INTEGER,name TEXT,decl TEXT);
+CREATE INDEX fact_file ON fact_index(fid);
+CREATE TABLE chunks(rowid INTEGER PRIMARY KEY,fid INTEGER,id TEXT,span BLOB,start INTEGER,size INTEGER,language TEXT);
+CREATE INDEX chunk_file ON chunks(fid);
+CREATE VIEW current_content AS SELECT c.rowid AS rowid,c.id AS id,f.path AS path,c.language AS language,c.span AS span,
+ coalesce(cast(substr(b.source,c.start+1,c.size) as text),'') AS text,cast(f.path AS text) AS path_text,b.names AS names
+ FROM chunks c JOIN files f USING(fid) JOIN bodies b USING(fid);
+CREATE VIRTUAL TABLE current_fts USING fts5(id UNINDEXED,path UNINDEXED,language UNINDEXED,span UNINDEXED,text,path_text,names,content='current_content');
+CREATE TABLE edges(owner INTEGER,src NOT NULL,dst,kind TEXT,state TEXT,external TEXT,ev INTEGER,extra BLOB);
+CREATE INDEX edges_from ON edges(src);
+CREATE INDEX edges_to ON edges(dst) WHERE dst IS NOT NULL;
+CREATE INDEX edges_owner ON edges(owner);
+CREATE TABLE lookup_inputs(target BLOB,owner INTEGER,PRIMARY KEY(target,owner)) WITHOUT ROWID;
+CREATE INDEX lookup_owner ON lookup_inputs(owner);
+PRAGMA user_version=3;
+`
+
 func initialize(db *sql.DB) error {
-	ctx := context.Background()
-	if _, e := db.Exec("PRAGMA auto_vacuum=INCREMENTAL"); e != nil {
-		return classifyContext(ctx, e)
+	var version int
+	if e := db.QueryRow("PRAGMA user_version").Scan(&version); e != nil {
+		return classify(e)
 	}
-	tx, e := db.BeginTx(ctx, nil)
+	if version == 3 {
+		return nil
+	}
+	incompatible := api(model.UnsupportedOperation, "incompatible index format; scan into a new index file")
+	if version != 0 {
+		return incompatible
+	}
+	if _, e := db.Exec("PRAGMA auto_vacuum=INCREMENTAL"); e != nil {
+		return classify(e)
+	}
+	// The writer uses BEGIN IMMEDIATE. A competing first open may already
+	// have initialized this file by the time we get the lock.
+	tx, e := db.Begin()
 	if e != nil {
-		return classifyContext(ctx, e)
+		return classify(e)
 	}
 	defer tx.Rollback()
-	if _, e = tx.Exec(`CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1),data BLOB NOT NULL);CREATE TABLE IF NOT EXISTS files(path BLOB PRIMARY KEY,record BLOB NOT NULL,facts BLOB NOT NULL,source BLOB);CREATE TABLE IF NOT EXISTS payloads(name TEXT PRIMARY KEY,data BLOB NOT NULL);CREATE TABLE IF NOT EXISTS fact_index(id TEXT PRIMARY KEY,path BLOB NOT NULL,kind TEXT NOT NULL,data BLOB NOT NULL);CREATE VIRTUAL TABLE IF NOT EXISTS history_fts USING fts5(id UNINDEXED,text);`); e != nil {
-		return classifyContext(ctx, e)
-	}
-	var version int
 	if e = tx.QueryRow("PRAGMA user_version").Scan(&version); e != nil {
-		return classifyContext(ctx, e)
+		return classify(e)
 	}
-	if version > 2 {
-		return api(model.UnsupportedOperation, "newer index schema")
+	if version == 3 {
+		return nil
 	}
-	if version < 2 {
-		st, e := readState(ctx, tx)
-		if e != nil {
-			return classifyContext(ctx, e)
-		}
-		if _, e = tx.Exec(`DROP TABLE IF EXISTS current_fts;CREATE VIRTUAL TABLE current_fts USING fts5(id UNINDEXED,path UNINDEXED,language UNINDEXED,span UNINDEXED,text,path_text,names);PRAGMA user_version=2;`); e != nil {
-			return classifyContext(ctx, e)
-		}
-		fs, e := rowsFacts(ctx, tx, "files")
-		if e != nil {
-			return e
-		}
-		for _, f := range fs {
-			var src []byte
-			if e = tx.QueryRowContext(ctx, "SELECT source FROM files WHERE path=?", []byte(f.File.Path)).Scan(&src); e != nil {
-				return classifyContext(ctx, e)
-			}
-			if e = validateInput(model.FileInput{File: f.File, Content: src, Versions: f.Versions}, f); e != nil {
-				return api(model.InvalidArgument, "legacy index violates publication invariants; rebuild required")
-			}
-		}
-		if e = populateIndexes(ctx, tx, fs); e != nil {
-			return e
-		}
-		if st.Revision != "" {
-			st.Diagnostics = st.Resolution.Diagnostics
-			st.Revision, e = revisionFor(st.Manifest, st.Resolution, st.History)
-			if e != nil {
-				return e
-			}
-			if e = saveState(ctx, tx, st); e != nil {
-				return e
-			}
-		}
+	var existing int
+	if e = tx.QueryRow("SELECT count(*) FROM sqlite_schema").Scan(&existing); e != nil {
+		return classify(e)
+	}
+	if existing != 0 || version != 0 {
+		return incompatible
+	}
+	if _, e = tx.Exec(schema); e != nil {
+		return classify(e)
 	}
 	return classify(tx.Commit())
 }
+
 func loadPayload(ctx context.Context, tx *sql.Tx, name string, out any) error {
 	var b []byte
 	e := tx.QueryRowContext(ctx, "SELECT data FROM payloads WHERE name=?", name).Scan(&b)
 	if errors.Is(e, sql.ErrNoRows) {
 		return nil
 	}
-	if e != nil {
-		return classifyContext(ctx, e)
+	if e == nil {
+		e = json.Unmarshal(b, out)
 	}
-	return classify(json.Unmarshal(b, out))
+	return classifyContext(ctx, e)
 }
-func saveState(ctx context.Context, tx *sql.Tx, st state) error {
-	for _, p := range []struct {
-		name  string
-		value any
-	}{{"manifest", st.Manifest}, {"resolution", st.Resolution}, {"history", st.History}} {
-		b, e := encode(p.value)
-		if e != nil {
-			return classifyContext(ctx, e)
-		}
-		if _, e = tx.ExecContext(ctx, "INSERT OR REPLACE INTO payloads VALUES(?,?)", p.name, b); e != nil {
-			return classifyContext(ctx, e)
-		}
+func savePayload(ctx context.Context, tx *sql.Tx, name string, v any) error {
+	b, e := encode(v)
+	if e != nil {
+		return classify(e)
 	}
+	_, e = tx.ExecContext(ctx, "INSERT INTO payloads VALUES(?,?) ON CONFLICT(name) DO UPDATE SET data=excluded.data WHERE data<>excluded.data", name, b)
+	return classifyContext(ctx, e)
+}
+func saveSummary(ctx context.Context, tx *sql.Tx, st state) error {
 	b, e := encode(summary{st.Root, st.Revision, st.Coverage, st.ScanNS, st.Diagnostics})
 	if e != nil {
-		return classifyContext(ctx, e)
+		return classify(e)
 	}
 	_, e = tx.ExecContext(ctx, "INSERT OR REPLACE INTO state VALUES(1,?)", b)
 	return classifyContext(ctx, e)
-}
-func populateIndexes(ctx context.Context, tx *sql.Tx, fs []model.FileFacts) error {
-	if _, e := tx.ExecContext(ctx, "DELETE FROM current_fts;DELETE FROM fact_index;"); e != nil {
-		return classifyContext(ctx, e)
-	}
-	for _, f := range fs {
-		add := func(id model.ID, kind string, v any) error {
-			b, e := encode(v)
-			if e != nil {
-				return classifyContext(ctx, e)
-			}
-			_, e = tx.ExecContext(ctx, "INSERT INTO fact_index VALUES(?,?,?,?)", string(id), []byte(f.File.Path), kind, b)
-			return classifyContext(ctx, e)
-		}
-		if e := add(f.File.ID, "file", f.File); e != nil {
-			return e
-		}
-		names := []string{}
-		for _, d := range f.Definitions {
-			if e := add(d.ID, "definition", d); e != nil {
-				return e
-			}
-			names = append(names, d.Name)
-		}
-		for _, r := range f.References {
-			if e := add(r.ID, "reference", r); e != nil {
-				return e
-			}
-		}
-		sort.Strings(names)
-		for _, c := range f.Chunks {
-			if e := add(c.ID, "chunk", c.Range); e != nil {
-				return e
-			}
-			span, _ := encode(c.Range)
-			if _, e := tx.ExecContext(ctx, "INSERT INTO current_fts VALUES(?,?,?,?,?,?,?)", string(c.ID), []byte(f.File.Path), f.File.Language, span, string(c.Text), string(f.File.Path), strings.Join(names, " ")); e != nil {
-				return classifyContext(ctx, e)
-			}
-		}
-		// Empty searchable files still expose their path without inventing source bytes.
-		if searchable(f.File.Disposition) && len(f.Chunks) == 0 {
-			span, _ := encode(model.Range{})
-			if _, e := tx.ExecContext(ctx, "INSERT INTO current_fts VALUES(?,?,?,?,?,?,?)", string(f.File.ID), []byte(f.File.Path), f.File.Language, span, "", string(f.File.Path), strings.Join(names, " ")); e != nil {
-				return classifyContext(ctx, e)
-			}
-		}
-	}
-	return nil
 }

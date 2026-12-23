@@ -139,7 +139,7 @@ func TestLifecycle(t *testing.T) {
 	cancel()
 	_, err = e.Scan(canceled, r)
 	code(t, err, model.Canceled)
-	_, err = e.Scan(ctx, model.ScanRequest{Root: root, Workers: 2})
+	_, err = e.Scan(ctx, model.ScanRequest{Root: root, Workers: 5})
 	code(t, err, model.InvalidArgument)
 }
 

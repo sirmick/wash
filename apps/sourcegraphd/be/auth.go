@@ -77,7 +77,7 @@ func rootIndex(root, confinement string) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	return filepath.Join(cache, "codeindex", hex.EncodeToString(h.Sum(nil)), "index.sqlite"), nil
+	return filepath.Join(cache, "codeindex", hex.EncodeToString(h.Sum(nil)), p.IndexFilename), nil
 }
 func (m *Manager) Provision(who Principal, req p.ProvisionRequest) (*p.Binding, *p.Credentials, *p.APIError) {
 	if who.Sender.InstanceID == "" || (who.Sender.AppID != "com.wash.sourcegraph" && who.Sender.AppID != "com.wash.agentd") {

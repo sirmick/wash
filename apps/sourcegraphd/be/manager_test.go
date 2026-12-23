@@ -260,7 +260,7 @@ func TestStrictIndexIdentityAndSymlinks(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	index, e := rootIndex(root, root)
-	if e != nil || !strings.HasSuffix(index, "index.sqlite") {
+	if e != nil || !strings.HasSuffix(index, p.IndexFilename) {
 		t.Fatal(index, e)
 	}
 	alias := filepath.Join(t.TempDir(), "link")

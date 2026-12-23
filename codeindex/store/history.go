@@ -82,7 +82,7 @@ func (s *Store) PublishHistory(ctx context.Context, root model.Root, expected mo
 	if e != nil {
 		return "", e
 	}
-	p := pub.(*publication)
+	p := pub.(*Publication)
 	defer p.Abort(ctx)
 	if p.st.Revision == "" {
 		return "", api(model.NotIndexed, "history requires source index")
@@ -99,6 +99,9 @@ func (s *Store) PublishHistory(ctx context.Context, root model.Root, expected mo
 	}
 	b.BaseRefs, e = refs(b.BaseRefs)
 	if e != nil {
+		return "", e
+	}
+	if e = loadPayload(ctx, p.tx, "history", &p.st.History); e != nil {
 		return "", e
 	}
 	old := p.st.History
@@ -269,8 +272,18 @@ func (s *Store) PublishHistory(ctx context.Context, root model.Root, expected mo
 			return "", classify(e)
 		}
 	}
-	p.st.Revision, e = revisionFor(p.st.Manifest, p.st.Resolution, b)
+	g, e := graphHeader(ctx, p.tx)
 	if e != nil {
+		return "", e
+	}
+	p.st.Revision, e = revisionFor(p.st.Manifest, g.Digest, b)
+	if e != nil {
+		return "", e
+	}
+	if e = savePayload(ctx, p.tx, "history", b); e != nil {
+		return "", e
+	}
+	if e = savePayload(ctx, p.tx, "manifest", p.st.Manifest); e != nil {
 		return "", e
 	}
 	if e = p.save(ctx); e != nil {

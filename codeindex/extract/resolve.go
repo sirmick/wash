@@ -16,22 +16,46 @@ func NewResolver() *Resolver { return &Resolver{} }
 
 var _ model.Resolver = (*Resolver)(nil)
 
-// Resolve always recomputes the complete current batch, including misses.
-func (*Resolver) Resolve(ctx context.Context, files []model.FileFacts) (model.ResolutionResult, error) {
+// Resolve recomputes the complete current batch, including misses.
+func (r *Resolver) Resolve(ctx context.Context, files []model.FileFacts) (model.ResolutionResult, error) {
+	return r.resolve(ctx, files, nil, nil)
+}
+
+// Project returns only the edges for changed owners. The store derives
+// canonical IDs and dependencies on read. Record also sees negative lookups.
+func (r *Resolver) Project(ctx context.Context, files []model.FileFacts, dirty map[model.Path]bool, record func(model.Path, string)) ([]model.Edge, error) {
+	result, err := r.resolve(ctx, files, dirty, record)
+	return result.Edges, err
+}
+func (*Resolver) resolve(ctx context.Context, files []model.FileFacts, dirty map[model.Path]bool, record func(model.Path, string)) (model.ResolutionResult, error) {
 	out := model.ResolutionResult{}
+	project := dirty != nil
+	if project {
+		capacity := 0
+		for _, f := range files {
+			if dirty[f.File.Path] {
+				capacity += len(f.Definitions) + len(f.References)
+			}
+		}
+		out.Edges = make([]model.Edge, 0, capacity)
+	}
 	add := func(from, to model.ID, target string, kind model.EdgeKind, state model.EdgeState, evidence model.ID) {
 		p := model.Provenance{Method: "syntax", Version: ResolverVersion, Evidence: []model.ID{evidence}}
-		out.Edges = append(out.Edges, model.Edge{ID: model.EdgeID(from, to, target, kind, state, p), From: from, To: to, ExternalTarget: target, Kind: kind, State: state, Provenance: p})
+		var id model.ID
+		if !project {
+			id = model.EdgeID(from, to, target, kind, state, p)
+		}
+		out.Edges = append(out.Edges, model.Edge{ID: id, From: from, To: to, ExternalTarget: target, Kind: kind, State: state, Provenance: p})
 	}
 	byPath := map[string][]*model.FileFacts{}
 	modules := map[string]string{}
 	packages := map[string][]*model.FileFacts{}
 	metas := map[model.ID]linkInfo{}
 	defs := map[model.ID]model.Definition{}
-	var batch []string
+
 	for i := range files {
 		f := &files[i]
-		batch = append(batch, string(f.File.ID)+":"+string(f.File.Content)+":"+f.Versions.Extractor)
+
 		p := string(f.File.Path)
 		byPath[p] = append(byPath[p], f)
 		if path.Base(p) == "go.mod" {
@@ -49,8 +73,10 @@ func (*Resolver) Resolve(ctx context.Context, files []model.FileFacts) (model.Re
 			defs[d.ID] = d
 		}
 	}
-	sort.Strings(batch)
-	batchVersion := model.HashContent([]byte(ResolverVersion + "\n" + strings.Join(batch, "\n")))
+	var batchVersion model.Digest
+	if !project {
+		batchVersion = ScopeVersion(files)
+	}
 	nearest := func(p string) string {
 		for d := path.Dir(p); ; d = path.Dir(d) {
 			if _, ok := modules[d]; ok {
@@ -75,6 +101,9 @@ func (*Resolver) Resolve(ctx context.Context, files []model.FileFacts) (model.Re
 		if suffix != "" && (path.Clean(suffix) != suffix || strings.HasPrefix(suffix, "../")) {
 			return nil, false
 		}
+		if record != nil {
+			record(f.File.Path, "go:"+dir)
+		}
 		var result []*model.FileFacts
 		for _, g := range packages[dir] {
 			if nearest(string(g.File.Path)) == boundary && metas[g.File.ID].Form == "go-file" {
@@ -84,11 +113,42 @@ func (*Resolver) Resolve(ctx context.Context, files []model.FileFacts) (model.Re
 		return result, false
 	}
 	for _, f := range files {
+		if dirty != nil && !dirty[f.File.Path] {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return model.ResolutionResult{}, err
 		}
 		for _, d := range f.Definitions {
 			add(f.File.ID, d.ID, "", model.Contains, model.Confirmed, d.ID)
+		}
+		// Decode imports once per file rather than rechecking all references
+		// at each selector. Two imports claiming the same alias stay ambiguous.
+		bindings := map[string][]*model.FileFacts{}
+		counts := map[string]int{}
+		for _, ref := range f.References {
+			if ref.Kind != model.Imports {
+				continue
+			}
+			im := decodeLink(ref.ImportContext)
+			if im.Form != "go-import" {
+				continue
+			}
+			targets, _ := goTargets(&f, im)
+			if im.Alias != "" {
+				counts[im.Alias]++
+				bindings[im.Alias] = targets
+				continue
+			}
+			seen := map[string]bool{}
+			for _, g := range targets {
+				name := metas[g.File.ID].Package
+				if !seen[name] {
+					counts[name]++
+					seen[name] = true
+				}
+				bindings[name] = append(bindings[name], g)
+			}
 		}
 		for _, r := range f.References {
 			from := r.Container
@@ -115,6 +175,9 @@ func (*Resolver) Resolve(ctx context.Context, files []model.FileFacts) (model.Re
 					if strings.HasPrefix(m.Path, "./") || strings.HasPrefix(m.Path, "../") {
 						p := path.Clean(path.Join(path.Dir(string(f.File.Path)), m.Path))
 						if p != ".." && !strings.HasPrefix(p, "../") && path.Ext(m.Path) != "" && !strings.ContainsAny(m.Path, "?#\\") {
+							if record != nil {
+								record(f.File.Path, "js:"+p)
+							}
 							if targets := byPath[p]; len(targets) == 1 && (targets[0].File.Disposition == model.DispositionIndexed || targets[0].File.Disposition == model.DispositionTextOnly || targets[0].File.Disposition == model.DispositionUnsupported) {
 								matches = append(matches, targets[0].File.ID)
 								state = model.Confirmed
@@ -131,40 +194,14 @@ func (*Resolver) Resolve(ctx context.Context, files []model.FileFacts) (model.Re
 						}
 					}
 				case "go-selector":
-					// Multiple imports claiming one binding are uncertain even if only one has a match.
-					count := 0
-					var candidates []model.ID
-					for _, im := range f.References {
-						imeta := decodeLink(im.ImportContext)
-						if im.Kind != model.Imports || imeta.Form != "go-import" {
-							continue
-						}
-						targets, _ := goTargets(&f, imeta)
-						aliases := map[string]bool{}
-						if imeta.Alias != "" {
-							aliases[imeta.Alias] = true
-						} else {
-							for _, g := range targets {
-								aliases[metas[g.File.ID].Package] = true
-							}
-						}
-						if !aliases[m.Alias] || m.Alias == "_" || m.Alias == "." {
-							continue
-						}
-						count++
-						for _, g := range targets {
-							if imeta.Alias == "" && metas[g.File.ID].Package != m.Alias {
-								continue
-							}
+					if counts[m.Alias] == 1 && m.Alias != "_" && m.Alias != "." {
+						for _, g := range bindings[m.Alias] {
 							for _, id := range metas[g.File.ID].Definitions {
 								if defs[id].Name == m.Path {
-									candidates = append(candidates, id)
+									matches = append(matches, id)
 								}
 							}
 						}
-					}
-					if count == 1 {
-						matches = candidates
 					}
 				}
 				if len(matches) > 0 {
@@ -186,8 +223,14 @@ func (*Resolver) Resolve(ctx context.Context, files []model.FileFacts) (model.Re
 					add(from, id, "", r.Kind, state, r.ID)
 				}
 			}
+			if project {
+				continue
+			}
 			out.Dependencies = append(out.Dependencies, model.LookupDependency{Reference: r.ID, Scope: r.Scope, Name: r.WrittenTarget, ScopeVersion: batchVersion, Matches: matches})
 		}
+	}
+	if project {
+		return out, nil
 	}
 	sort.Slice(out.Edges, func(i, j int) bool { return out.Edges[i].ID < out.Edges[j].ID })
 	sort.Slice(out.Dependencies, func(i, j int) bool { return out.Dependencies[i].Reference < out.Dependencies[j].Reference })
@@ -215,4 +258,13 @@ func moduleName(f *model.FileFacts) string {
 		}
 	}
 	return ""
+}
+
+func ScopeVersion(files []model.FileFacts) model.Digest {
+	batch := make([]string, 0, len(files))
+	for _, f := range files {
+		batch = append(batch, string(f.File.ID)+":"+string(f.File.Content)+":"+f.Versions.Extractor)
+	}
+	sort.Strings(batch)
+	return model.HashContent([]byte(ResolverVersion + "\n" + strings.Join(batch, "\n")))
 }
