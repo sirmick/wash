@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"io/fs"
 	"path/filepath"
-	"strconv"
-	"sync"
 	"time"
 
 	"github.com/sirmick/wash/internal/sourceproto"
@@ -34,40 +32,68 @@ func init() {
 }
 func Def() *sdk.AppDef { return def }
 
-type pending struct {
-	id, kind string
-	timer    *time.Timer
-}
 type bridge struct {
-	mu      sync.Mutex
-	conn    *sdk.Conn
-	owner   string
-	seq     uint64
-	pending map[string]pending
+	conn     *sdk.Conn
+	bus      *sdk.Bus
+	admitted chan struct{}
 }
 
-func ready(c *sdk.Conn, instance string, _ uint32) {
-	b := &bridge{conn: c, owner: instance, pending: map[string]pending{}}
-	// Raw callbacks intentionally attest sender BEFORE any request correlation.
-	def.OnAppMsg = func(_ *sdk.Conn, _ uint32, data any) { b.front(data) }
-	def.OnAppMsgFrom = func(_ *sdk.Conn, _ uint32, data any, from wire.Sender) { b.back(data, from) }
-	bus := sdk.NewBus(c)
-	sdk.HandlePersist(bus)
+func ready(c *sdk.Conn, _ string, _ uint32) {
+	b := &bridge{conn: c, bus: sdk.NewBus(c), admitted: make(chan struct{}, 64)}
+	b.register()
+	sdk.HandlePersist(b.bus)
 }
-func decode(data any, out any) bool {
-	raw, e := json.Marshal(data)
-	return e == nil && json.Unmarshal(raw, out) == nil
+
+func (b *bridge) register() {
+	for _, kind := range []string{"source_window_ready", "source_select_root", "source_call", "source_job_get", "source_job_cancel", "source_subscribe", "source_unsubscribe", "source_binding_get"} {
+		sdk.HandleRawVoid(b.bus, kind, func(_ *sdk.Conn, id string, raw json.RawMessage) error {
+			// A raw handler must return before RawCall waits for bus dispatch.
+			select {
+			case b.admitted <- struct{}{}:
+				go func() { defer func() { <-b.admitted }(); b.front(id, raw) }()
+			default:
+				b.emit(failure(id, "busy", "Too many pending window requests"))
+			}
+			return nil
+		})
+	}
+	sdk.HandleFromRawVoid(b.bus, "source_job", func(_ *sdk.Conn, _ string, raw json.RawMessage, from wire.Sender) error {
+		if from.AppID != serviceID || from.InstanceID == "" {
+			return nil
+		}
+		response, err := decodeResponse(raw)
+		if err != nil {
+			return err
+		}
+		b.emit(publicReply(response))
+		return nil
+	})
 }
 func failure(id, code, msg string) sourceproto.SDKResponse {
 	return sourceproto.SDKResponse{Kind: "source_error", ID: id, Error: &sourceproto.APIError{Code: code, Message: msg}}
 }
-func (b *bridge) front(data any) {
+func (b *bridge) emit(response sourceproto.SDKResponse) {
+	raw, err := json.Marshal(response)
+	if err == nil {
+		err = b.bus.EmitRaw(response.Kind, raw)
+	}
+	if err != nil {
+		fallback, _ := json.Marshal(failure(response.ID, "io_failure", "Source response could not be delivered within the SDK transport limits; no action was replayed"))
+		_ = b.bus.EmitRaw("source_error", fallback)
+	}
+}
+func (b *bridge) front(id string, raw json.RawMessage) {
 	var req sourceproto.SDKRequest
-	if !decode(data, &req) {
+	if err := decodeWindowRequest(raw, &req); err != nil {
+		b.emit(failure(id, "invalid_argument", err.Error()))
 		return
 	}
 	if req.Kind == "source_window_ready" {
-		_ = b.conn.SendAppMsg(map[string]any{"kind": "source_launch", "root": b.conn.LaunchOpenPath()})
+		response, _ := json.Marshal(struct {
+			Kind string `json:"kind"`
+			Root string `json:"root"`
+		}{"source_launch", b.conn.LaunchOpenPath()})
+		_ = b.bus.EmitRaw("source_launch", response)
 		return
 	}
 	original := req.Kind
@@ -76,46 +102,43 @@ func (b *bridge) front(data any) {
 		var arg struct {
 			Root string `json:"root"`
 		}
-		if json.Unmarshal(req.Arguments, &arg) != nil || !filepath.IsAbs(arg.Root) {
-			_ = b.conn.SendAppMsg(failure(req.ID, "invalid_argument", "Select an absolute source folder"))
+		if err := decodeWindowRequest(req.Arguments, &arg); err != nil || !filepath.IsAbs(arg.Root) {
+			b.emit(failure(id, "invalid_argument", "Select an absolute source folder"))
 			return
 		}
-		req = sourceproto.SDKRequest{Kind: "source_binding_provision", ID: req.ID, Provision: &sourceproto.ProvisionRequest{Root: filepath.Clean(arg.Root), OwnerSession: ""}}
+		req = sourceproto.SDKRequest{Kind: "source_binding_provision", ID: id, Provision: &sourceproto.ProvisionRequest{Root: filepath.Clean(arg.Root)}}
 	case "source_call", "source_job_get", "source_job_cancel", "source_subscribe", "source_unsubscribe", "source_binding_get":
-		// Browser cannot send policy, owner session or provisioning credentials.
-		req.Provision = nil
-	default:
-		_ = b.conn.SendAppMsg(failure(req.ID, "unsupported", "Unsupported window control"))
-		return
-	}
-	b.mu.Lock()
-	if len(b.pending) >= 64 {
-		b.mu.Unlock()
-		_ = b.conn.SendAppMsg(failure(req.ID, "busy", "Too many pending window requests"))
-		return
-	}
-	b.seq++
-	key := b.owner + "-" + strconv.FormatUint(b.seq, 10)
-	id := req.ID
-	req.ID = key
-	timer := time.AfterFunc(12*time.Second, func() {
-		b.mu.Lock()
-		_, ok := b.pending[key]
-		delete(b.pending, key)
-		b.mu.Unlock()
-		if ok {
-			_ = b.conn.SendAppMsg(failure(id, "host_unavailable", "Source service response unavailable; action outcome may be unknown. No request was replayed"))
+		if req.Provision != nil {
+			b.emit(failure(id, "unsupported", "Browser provisioning policy is forbidden"))
+			return
 		}
-	})
-	b.pending[key] = pending{id: id, kind: original, timer: timer}
-	b.mu.Unlock()
-	if err := b.conn.SendAppMsgTo(wire.Recipient{AppID: serviceID}, req); err != nil {
-		b.mu.Lock()
-		delete(b.pending, key)
-		b.mu.Unlock()
-		timer.Stop()
-		_ = b.conn.SendAppMsg(failure(id, "host_unavailable", "Cannot reach Source service"))
+	default:
+		b.emit(failure(id, "unsupported", "Unsupported window control"))
+		return
 	}
+	payload, err := json.Marshal(req)
+	if err != nil {
+		b.emit(failure(id, "invalid_argument", err.Error()))
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	reply, err := sdk.RawCall(ctx, b.bus, wire.Recipient{AppID: serviceID}, req.Kind, payload)
+	if err != nil {
+		b.emit(failure(id, "host_unavailable", "Source service response unavailable; action outcome may be unknown. No request was replayed"))
+		return
+	}
+	response, err := decodeResponse(reply)
+	if err != nil {
+		b.emit(failure(id, "io_failure", "Malformed Source service response"))
+		return
+	}
+	response.ID = id
+	response.Kind = original + "_ok"
+	if (original == "source_binding_get" && response.Error == nil || response.APIVersion != "") && (response.APIVersion != sourceproto.APIVersion || response.SchemaHash != sourceproto.SchemaHash) {
+		response = failure(id, "unsupported", "Source service protocol mismatch")
+	}
+	b.emit(publicReply(response))
 }
 
 // publicReply removes private provisioning fields before reaching the browser.
@@ -128,33 +151,4 @@ func publicReply(r sourceproto.SDKResponse) sourceproto.SDKResponse {
 		r.Binding = &v
 	}
 	return r
-}
-func (b *bridge) back(data any, from wire.Sender) {
-	if from.AppID != serviceID {
-		return
-	}
-	var r sourceproto.SDKResponse
-	if !decode(data, &r) {
-		return
-	}
-	if r.Kind == "source_job" {
-		_ = b.conn.SendAppMsg(publicReply(r))
-		return
-	}
-	b.mu.Lock()
-	p, ok := b.pending[r.ID]
-	if ok {
-		delete(b.pending, r.ID)
-	}
-	b.mu.Unlock()
-	if !ok {
-		return
-	}
-	p.timer.Stop()
-	r.ID = p.id
-	r.Kind = p.kind + "_ok"
-	if (p.kind == "source_binding_get" && r.Error == nil || r.APIVersion != "") && (r.APIVersion != sourceproto.APIVersion || r.SchemaHash != sourceproto.SchemaHash) {
-		r = failure(p.id, "unsupported", "Source service protocol mismatch")
-	}
-	_ = b.conn.SendAppMsg(publicReply(r))
 }

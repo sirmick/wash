@@ -68,3 +68,31 @@ it('renders evidence and maps explicit native links and history controls',async(
  expect(sent.filter(x=>x.operation==='history')[0].arguments).toEqual({root:'/repo',limit:40,ref:'HEAD',enrich:false});
  fireEvent.click(r.getByText('Load history'));expect(sent.filter(x=>x.operation==='history')[1].arguments).toEqual({root:'/repo',ref:'HEAD',enrich:true,max_commits:100,mode:'merge',limit:40});
 });
+
+it('ignores unsafe stat metadata, refuses unsafe visible ranges, and sends only exact selectors',async()=>{
+ const sent:WireSDKRequest[]=[];const host=document.createElement('div');
+ const metadata={root:{id:'root',host:'local',absolute_path:'/repo'},revision:'r1',coverage:[],diagnostics:[],truncated:false};
+ const unsafe=JSON.parse('9007199254740993');
+ (window as any).wash={sendAppMsg:(_i:string,m:WireSDKRequest)=>{
+  sent.push(m);let reply:any={kind:m.kind+'_ok',id:m.id};
+  if(m.kind==='source_select_root'||m.kind==='source_binding_get')reply.binding={binding_id:'b',root:'/repo'};
+  else if(m.kind==='source_call'){
+   let result:any=metadata;
+   if(m.operation==='status')result={...metadata,indexed:true,freshness:'unknown'};
+   if(m.operation==='overview')result={...metadata,components:[{id:'exact-id',name:'Core',files:[]}],entry_points:[]};
+   if(m.operation==='inspect')result={...metadata,file:{id:'exact-id',path:'src/a.go',stat:{mtime_ns:unsafe,ctime_ns:unsafe}},location:{root:metadata.root,path:'src/a.go',range:{start:{byte:unsafe,line:1,column:1},end:{byte:unsafe,line:1,column:1}}},excerpt:'indexed source'};
+   if(m.operation==='open')result={...metadata,state:'opened',location:{root:metadata.root,path:'src/a.go'}};
+   reply.job={id:'job',binding_id:'b',operation:m.operation,state:'succeeded',sequence:1,started_at:'now',result};
+  }else if(m.kind!=='source_subscribe')return;
+  queueMicrotask(()=>host.dispatchEvent(new CustomEvent('wash:msg',{detail:reply})));
+ }};
+ const r=render(()=><App instance="i" host={host}/>);
+ fireEvent.input(r.getByLabelText('Absolute source folder'),{target:{value:'/repo'}});fireEvent.click(r.getByText('Select folder'));
+ await waitFor(()=>expect(r.getByText('Core')).toBeTruthy());fireEvent.click(r.getByText('Core'));
+ await waitFor(()=>expect(r.getByText('indexed source')).toBeTruthy());
+ expect(r.container.textContent).toContain('unsupported: byte range exceeds exact browser integer range');
+ expect(r.container.textContent).not.toContain(String(unsafe));
+ fireEvent.click(r.getByText('Open in Wash'));
+ expect(sent.find(x=>x.operation==='open')?.arguments).toEqual({root:'/repo',revision:'r1',id:'exact-id'});
+ expect(JSON.stringify(sent)).not.toContain('mtime_ns');expect(JSON.stringify(sent)).not.toContain(String(unsafe));
+});

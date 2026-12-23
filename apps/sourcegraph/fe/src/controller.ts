@@ -46,6 +46,16 @@ export function safeRequestNumbers(value: unknown): boolean {
     if (value && typeof value === 'object') return Object.values(value).every(safeRequestNumbers);
     return true;
 }
+export function integerLabel(value: number | undefined): string {
+    if (value === undefined) return '—';
+    return Number.isSafeInteger(value) ? String(value) : 'unsupported: outside exact browser integer range';
+}
+export function rangeLabel(range: S.Range | undefined): string {
+    if (!range) return '—';
+    if (![range.start.byte, range.end.byte, range.start.line, range.end.line, range.start.column, range.end.column].every(Number.isSafeInteger))
+        return 'unsupported: byte range exceeds exact browser integer range';
+    return `${range.start.byte}–${range.end.byte}`;
+}
 export const terminal = (j: S.WireJob) => ['succeeded', 'failed', 'canceled'].includes(j.state);
 export class Client {
     private serial = 0;
