@@ -312,6 +312,9 @@ func startHostedCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 	// it was running rather than only cleanly-retired ones.
 	h.noteSession("", time.Now())
 	h.sessionReady.Store(true)
+	if h.sourceUnavailable != "" {
+		h.note(h.sourceUnavailable)
+	}
 	log.Printf("agentd: acp session started key=%s agent=%s session=%s cwd=%s mode=%s modes=%d mcp=%d",
 		h.key, agentID, res2.SessionID, h.cwd, res2.Modes.CurrentModeID, len(res2.Modes.AvailableModes), len(h.mcp))
 	return h, nil
@@ -338,6 +341,9 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 	pol := hostedPolicy()
 	run, note, err := adapterLaunch(a, pol, launch.connection)
 	if err != nil {
+		return nil, err
+	}
+	if err := reserveSource(acpMCPServers(run.MCPServers)); err != nil {
 		return nil, err
 	}
 	if strings.HasPrefix(note, "via npx ") {
@@ -437,6 +443,16 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 		}
 		originalStop := h.stop
 		h.stop = func() { workspaces.revoke(h); originalStop() }
+	}
+	if sources != nil {
+		if err := sources.inject(h); err != nil {
+			h.sourceUnavailable = "Source access unavailable: host binding could not be established."
+			log.Printf("agentd: Source unavailable key=%s", h.key)
+		}
+		originalStop := h.stop
+		h.stop = func() { sources.revoke(h); originalStop() }
+	} else {
+		h.sourceUnavailable = "Source access unavailable: host bridge is not running."
 	}
 	h.client = acp.NewClient(stdout, stdin, h)
 
@@ -771,6 +787,9 @@ func resumeHostedCapability(agentID, cwd, sessionID string, svcConn *sdk.Conn, l
 		h.key, agentID, sessionID, h.cwd, res.Modes.CurrentModeID, len(res.Modes.AvailableModes), len(res.ConfigOptions))
 	h.setState("done", "resumed")
 	h.sessionReady.Store(true)
+	if h.sourceUnavailable != "" {
+		h.note(h.sourceUnavailable)
+	}
 	return h, nil
 }
 
