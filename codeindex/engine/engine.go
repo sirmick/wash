@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/odvcencio/gotreesitter/grammars"
 	"github.com/sirmick/wash/codeindex/cli"
@@ -25,11 +26,14 @@ type Options struct {
 	Host        model.HostOpener
 }
 type Engine struct {
-	root         model.Root
-	store        *store.Store
-	host         model.HostOpener
-	history      model.HistoryProvider
-	beforeCommit func() error
+	root                model.Root
+	store               *store.Store
+	host                model.HostOpener
+	history             model.HistoryProvider
+	beforeCommit        func() error
+	afterCommit         func()
+	beforeHistoryCommit func() error
+	afterHistoryCommit  func()
 }
 
 var _ model.Operations = (*Engine)(nil)
@@ -112,6 +116,9 @@ func New(o Options) (*Engine, error) {
 	return e, nil
 }
 func Factory(ctx context.Context, c cli.Config) (model.Operations, func() error, error) {
+	if c.Host != "" {
+		return nil, nil, &model.APIError{Code: model.HostUnavailable, Message: "local engine cannot satisfy an attached host request"}
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
@@ -169,13 +176,41 @@ func (e *Engine) Status(ctx context.Context, r model.StatusRequest) (model.Statu
 	return s.Status(ctx, r)
 }
 func (e *Engine) Open(ctx context.Context, r model.OpenRequest) (model.OpenResult, error) {
-	v, err := e.Inspect(ctx, model.InspectRequest{Query: r.Query, ID: r.ID})
-	if err != nil {
+	if err := r.Validate(); err != nil {
 		return model.OpenResult{}, err
 	}
-	if v.Location == nil {
-		return model.OpenResult{}, invalid("selected node has no file location")
+	var v model.InspectResult
+	if r.Directory != nil {
+		snapshot, err := e.snapshot(ctx, r.Query)
+		if err != nil {
+			return model.OpenResult{}, err
+		}
+		status, err := snapshot.Status(ctx, model.StatusRequest{Root: r.Root})
+		snapshot.Close()
+		if err != nil {
+			return model.OpenResult{}, err
+		}
+		if !status.Indexed {
+			return model.OpenResult{}, &model.APIError{Code: model.NotIndexed, Message: "scan source before opening directories"}
+		}
+		v.Meta = status.Meta
+		v.Location = &model.Location{Root: status.Root, Path: *r.Directory, Kind: model.Directory}
+	} else {
+		var err error
+		v, err = e.Inspect(ctx, model.InspectRequest{Query: r.Query, ID: r.ID})
+		if err != nil {
+			return model.OpenResult{}, err
+		}
+		if v.Location == nil {
+			return model.OpenResult{}, invalid("selected node has no file location")
+		}
+		if v.File == nil || v.File.Kind != model.Regular {
+			return model.OpenResult{}, &model.APIError{Code: model.UnsupportedOperation, Message: "native open requires a regular file"}
+		}
+		v.Location.Kind = model.Regular
+		v.Location.IndexedText = eligible(*v.File)
 	}
+
 	if e.host == nil {
 		return model.OpenResult{}, &model.APIError{Code: model.HostUnavailable, Message: "no attached host opener"}
 	}
@@ -185,7 +220,13 @@ func (e *Engine) Open(ctx context.Context, r model.OpenRequest) (model.OpenResul
 	}
 	return model.OpenResult{Meta: v.Meta, Location: *v.Location, State: state}, nil
 }
-func (e *Engine) History(ctx context.Context, r model.HistoryRequest) (model.HistoryResult, error) {
+func (e *Engine) History(ctx context.Context, r model.HistoryRequest) (out model.HistoryResult, err error) {
+	var published model.Revision
+	defer func() {
+		if published != "" && err != nil {
+			err = &model.APIError{Code: model.IOFailure, Message: "history published but completion failed", CurrentRevision: published}
+		}
+	}()
 	if err := r.Validate(); err != nil {
 		return model.HistoryResult{}, err
 	}
@@ -233,10 +274,22 @@ func (e *Engine) History(ctx context.Context, r model.HistoryRequest) (model.His
 		if err != nil {
 			return model.HistoryResult{}, err
 		}
+		if e.beforeHistoryCommit != nil {
+			if err := e.beforeHistoryCommit(); err != nil {
+				return model.HistoryResult{}, err
+			}
+		}
 		rev, err := e.store.PublishHistory(ctx, e.root, st.Revision, batch)
 		if err != nil {
 			return model.HistoryResult{}, err
 		}
+		published = rev
+		if e.afterHistoryCommit != nil {
+			e.afterHistoryCommit()
+		}
+		var complete context.CancelFunc
+		ctx, complete = context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer complete()
 		r.Revision = rev
 		r.Enrich = false
 		r.Mode = ""
@@ -282,8 +335,13 @@ func eligible(f model.FileRecord) bool {
 	return f.Kind == model.Regular && (f.Disposition == model.DispositionIndexed || f.Disposition == model.DispositionUnsupported || f.Disposition == model.DispositionTextOnly)
 }
 func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanResult, err error) {
+	committed := false
+	var published model.Revision
 	defer func() {
-		if ctx.Err() != nil && err != nil {
+		if committed && err != nil {
+			err = &model.APIError{Code: model.IOFailure, Message: "scan published but completion failed", CurrentRevision: published}
+		}
+		if !committed && ctx.Err() != nil && err != nil {
 			out = model.ScanResult{}
 			err = &model.APIError{Code: model.Canceled, Message: "scan canceled"}
 		}
@@ -412,13 +470,24 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 	if err != nil {
 		return model.ScanResult{}, err
 	}
+	committed = true
+	published = rev
+	if e.afterCommit != nil {
+		e.afterCommit()
+	}
+	var complete context.CancelFunc
+	ctx, complete = context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer complete()
+	out.Meta = model.Meta{Root: e.root, Revision: rev}
 	s, err := e.snapshot(ctx, model.Query{Root: r.Root, Revision: rev})
 	if err != nil {
-		return model.ScanResult{}, err
+		return out, err
 	}
 	defer s.Close()
 	status, err := s.Status(ctx, model.StatusRequest{Root: r.Root})
-	out.Meta = status.Meta
+	if err == nil {
+		out.Meta = status.Meta
+	}
 	return out, err
 }
 
