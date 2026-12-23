@@ -304,11 +304,14 @@ GO_ENV  := CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH)
 # codeindex deliberately bypasses Wash's GOFLAGS/toolchain and module graph.
 # Its go.mod pins Go 1.26.8; GOWORK=off prevents a surrounding workspace from
 # merging it into Wash. Always rebuild like other Go-only services.
+# Recursive/concurrent makes use private temporaries before atomic publication.
 .PHONY: $(OUT)/codeindex codeindex-test
 $(OUT)/codeindex: | $(OUT)
-	cd codeindex && $(GO_ENV) GOWORK=off GOTOOLCHAIN=auto GOFLAGS= go build -trimpath -buildvcs=false -ldflags="-s -w" -o $(abspath $@).tmp ./cmd/codeindex
-	chmod 0755 $@.tmp
-	mv -f $@.tmp $@
+	@set -eu; artifact=$$(mktemp "$(abspath $@).XXXXXX"); \
+	  trap 'rm -f "$$artifact"' EXIT; \
+	  (cd codeindex && $(GO_ENV) GOWORK=off GOTOOLCHAIN=auto GOFLAGS= go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$$artifact" ./cmd/codeindex); \
+	  chmod 0755 "$$artifact"; \
+	  mv -f "$$artifact" "$@"
 
 # The core generator owns both Go wire copies and the TypeScript catalog.
 # Run in the nested module, preserving the root Go 1.25 dependency boundary.
