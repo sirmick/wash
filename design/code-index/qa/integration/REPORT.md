@@ -1,5 +1,7 @@
 # Automated ingestion/evidence runner preparation
 
+Historical preparation report. The completed execution result is in [FINAL_REPORT.md](FINAL_REPORT.md).
+
 **READY for review of the driver; real corpus/index acceptance BLOCKED pending a new
 assigned reviewed product.** Parent QA commit `682372c7e81ec88e44e48223ad8808de3bad8f84`.
 Only integration assets changed; accepted preparation/scenario work remains intact.

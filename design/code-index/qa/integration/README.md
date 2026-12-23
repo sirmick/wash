@@ -1,7 +1,8 @@
-# Corpus execution driver (preparation only)
+# Corpus execution and acceptance QA
 
-This package is ready to invoke an explicitly assigned reviewed candidate. **No real
-corpus acceptance has run.** The interface reference is immutable commit
+Final M1 functional QA is complete: see [FINAL_REPORT.md](FINAL_REPORT.md) and
+[FINAL_MANIFEST.json](FINAL_MANIFEST.json). The historical preparation workflow below
+is supplemented by final_batches.py, final_extras.py and final_manifest.py. The interface reference is immutable commit
 `09b9986ce612df3568f0804d983c5e17227e64bf`; it is rejected as an execution candidate
 because the assignment identified an extraction identity defect there.
 
