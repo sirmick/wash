@@ -1,8 +1,8 @@
-# Standalone source and history index — review draft
+# Standalone source and history index
 
-Status: proposed, following executable experiments on 2026-12-22. No production implementation or project swarm has been started. MIPS is explicitly out of scope following owner direction. Targets are Linux amd64, ARM64 and RISC-V64.
+Status: M1 is implemented and accepted: all eight pinned repositories have independently validated indexes. See [M1 acceptance](qa/integration/M1_ACCEPTANCE.md). The owner has authorized M2, the Wash Source graph app, native navigation and agent integration. MIPS remains out of scope. Targets are Linux amd64, ARM64 and RISC-V64; native execution has been verified only on amd64.
 
-**Decision proposed:** build a standalone Go executable with a reusable core, SQLite/FTS5, gotreesitter and versioned extraction packs. Wash supplies a manager frontend and connects agents through MCP. Keep the graph's generation, invalidation and garbage-collection semantics under our control rather than adopting an existing indexer's lifecycle.
+**Adopted design:** a standalone Go executable with a reusable core, SQLite/FTS5, gotreesitter and versioned extraction packs. Wash supplies a manager frontend and connects agents through MCP. The core owns graph publication, invalidation and garbage collection. The experiment descriptions and early command sketches below retain their historical context; [the implemented API](../../codeindex/API.md) and package documentation describe current request fields and behavior.
 
 The priority is straightforward embedded-Linux builds and deployment: no JVM, Node runtime, database server, cloud account or LLM is required. Index storage grows with indexed content and selected history. The standalone module can use a pinned Go 1.26 toolchain while Wash's core remains on its existing toolchain and cgo-free build.
 
