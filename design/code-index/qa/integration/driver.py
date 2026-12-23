@@ -32,14 +32,14 @@ class Recorder:
         self.checks.append(row); save(self.root/'checks.json',self.checks); return ok
     def command(self,label,argv,request=None,cwd=None):
         self.number+=1; folder=self.root/'commands'/('%04d-'%self.number+re.sub('[^a-zA-Z0-9_-]','_',label));folder.mkdir(parents=True)
-        row={'argv':[str(a) for a in argv],'cwd':str(cwd) if cwd else None,'request':request,'status':'RUNNING'}
+        row={'argv':[str(a) for a in argv],'cwd':str(cwd) if cwd else None,'request':request,'status':'RUNNING','environment':{k:os.environ.get(k) for k in ('GOMODCACHE','GOCACHE')}}
         save(folder/'command.json',row)
         metrics=folder/'resources.txt'; timed=pathlib.Path('/usr/bin/time').is_file()
         cmd=(['/usr/bin/time','-v','-o',str(metrics),'--'] if timed else [])+row['argv']
         start=time.monotonic(); proc=None
         with (folder/'stdout').open('wb') as out,(folder/'stderr').open('wb') as err:
             try:
-                proc=subprocess.Popen(cmd,cwd=cwd,stdin=subprocess.PIPE,stdout=out,stderr=err,start_new_session=True)
+                proc=subprocess.Popen(cmd,cwd=cwd,stdin=subprocess.PIPE,stdout=out,stderr=err,start_new_session=True,env={**os.environ,'GOWORK':'off'} if str(argv[0])=='go' else None)
                 proc.communicate(None if request is None else json.dumps(request).encode(),timeout=self.timeout)
                 row['exit']=proc.returncode
             except subprocess.TimeoutExpired:
@@ -234,11 +234,12 @@ def provenance(rec,module,commit,binary=None,binary_sha=None):
     relative=git(module,'rev-parse','--show-prefix').decode().strip().rstrip('/')
     require(relative and (module/'go.mod').is_file(),'Module must be a subdirectory with go.mod')
     # Copy only the named committed module, not possibly ignored working artifacts.
-    row,folder=rec.command('module-archive',['git','-C',str(module),'archive',commit+':'+relative])
+    repository=git(module,'rev-parse','--show-toplevel').decode().strip()
+    row,folder=rec.command('module-archive',['git','-C',repository,'archive',commit+':'+relative])
     require(row['exit']==0,'Cannot archive module')
     work=rec.root/'build-module';work.mkdir()
     row,_=rec.command('unpack-module',['tar','-xf',str(folder/'stdout'),'-C',str(work)])
-    require(row['exit']==0,'Cannot unpack module')
+    require(row['exit']==0 and (work/'go.mod').is_file(),'Cannot unpack module/go.mod')
     rec.command('go-version',['go','version'])
     rec.command('host',['uname','-a'])
     helper=rec.root/'oracle';helper_source=rec.root/'oracle.go';shutil.copyfile(HERE/'oracle.go',helper_source)
@@ -258,7 +259,8 @@ def provenance(rec,module,commit,binary=None,binary_sha=None):
         row,_=rec.command('build-cli',['go','build','-buildvcs=false','-o',str(binary),'./cmd/codeindex'],cwd=work)
         require(row['exit']==0,'CLI build failed')
         binary_sha=sha(binary.read_bytes())
-    result={'source_commit':commit,'module':str(module),'module_tree':git(module,'rev-parse',commit+':'+relative).decode().strip(),'binary':str(binary),'binary_sha256':binary_sha,'helper':str(helper),'helper_sha256':sha(helper.read_bytes()),'helper_source_sha256':sha(helper_source.read_bytes()),'api_reference_commit':'09b9986ce612df3568f0804d983c5e17227e64bf','platform':platform.platform()}
+    rec.command('built-binary-info',['go','version','-m',str(binary)])
+    result={'source_tree':git(module,'rev-parse',commit+'^{tree}').decode().strip(),'driver_commit':git(HERE,'rev-parse','HEAD').decode().strip(),'binary_size':binary.stat().st_size,'source_commit':commit,'module':str(module),'module_tree':git(module,'rev-parse',commit+':'+relative).decode().strip(),'binary':str(binary),'binary_sha256':binary_sha,'helper':str(helper),'helper_sha256':sha(helper.read_bytes()),'helper_source_sha256':sha(helper_source.read_bytes()),'api_reference_commit':'09b9986ce612df3568f0804d983c5e17227e64bf','platform':platform.platform()}
     save(rec.root/'candidate.json',result);return result
 
 def preflight(plan,lock):

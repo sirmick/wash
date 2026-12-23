@@ -99,6 +99,23 @@ class PreparationTests(unittest.TestCase):
         result=subprocess.run([sys.executable,str(d.HERE/'scenario_adapter.py')],input=json.dumps(request),capture_output=True,text=True,env={**os.environ,'CODEINDEX_QA_CONFIG':str(config)})
         self.assertEqual(json.loads(result.stdout)['status'],'FAIL')
         self.assertTrue((index/'qa/before/adapter-failure.json').exists())
+    def test_module_archive_is_not_empty_from_subdirectory(self):
+        repo=self.root/'repo';module=repo/'module';module.mkdir(parents=True)
+        (module/'go.mod').write_text('module example.invalid/fixture\n\ngo 1.26\n')
+        subprocess.run(['git','init','-q','-b','main',str(repo)],check=True)
+        subprocess.run(['git','-C',str(repo),'add','.'],check=True)
+        subprocess.run(['git','-C',str(repo),'-c','user.name=QA','-c','user.email=qa@example.invalid','-c','commit.gpgSign=false','commit','-qm','seed'],check=True)
+        commit=d.git(repo,'rev-parse','HEAD').decode().strip()
+        class StubBuild(d.Recorder):
+            def command(self,label,argv,request=None,cwd=None):
+                if str(argv[0])=='go':
+                    if '-o' in argv:pathlib.Path(argv[argv.index('-o')+1]).write_bytes(b'stub build only')
+                    return {'exit':0},self.root
+                return super().command(label,argv,request,cwd)
+        recorder=StubBuild(self.rec.root)
+        info=d.provenance(recorder,module,commit)
+        self.assertEqual((recorder.root/'build-module/go.mod').read_bytes(),(module/'go.mod').read_bytes())
+        self.assertEqual(info['source_commit'],commit)
     def test_existing_run_root_refused(self):
         with self.assertRaises(ValueError):d.clean_output(self.root)
 
