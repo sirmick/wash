@@ -314,3 +314,98 @@ func TestRawDuplicateRoutingReplyRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRawVoidAsyncReplyAndNoEventFeedback(t *testing.T) {
+	b, tr, cleanup := busTestConn(t)
+	defer cleanup()
+	release := make(chan struct{})
+	asyncErr := make(chan error, 1)
+	HandleRawVoid(b, "proxy", func(c *Conn, id string, raw json.RawMessage) error {
+		original := append(json.RawMessage(nil), raw...)
+		go func() {
+			<-release
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			var request struct {
+				Arguments json.RawMessage `json:"arguments"`
+			}
+			if err := json.Unmarshal(original, &request); err != nil {
+				asyncErr <- err
+				return
+			}
+			payload, _ := json.Marshal(map[string]json.RawMessage{"arguments": request.Arguments})
+			reply, err := RawCall(ctx, b, wire.Recipient{AppID: "service"}, "query", payload)
+			if err != nil {
+				asyncErr <- err
+				return
+			}
+			var response struct {
+				Result json.RawMessage `json:"result"`
+			}
+			if err = json.Unmarshal(reply, &response); err != nil {
+				asyncErr <- err
+				return
+			}
+			idJSON, _ := json.Marshal(id)
+			out, _ := json.Marshal(map[string]json.RawMessage{"id": idJSON, "result": response.Result})
+			asyncErr <- b.EmitRaw("proxy_ok", out)
+		}()
+		return nil
+	})
+	HandleFromRawVoid(b, "source_job", func(c *Conn, id string, raw json.RawMessage, from wire.Sender) error {
+		if from.AppID != "service" || from.InstanceID != "service-instance" {
+			return Errf(ErrForbidden, "wrong sender")
+		}
+		return b.EmitRaw("source_job", raw)
+	})
+	HandleRawVoid(b, "failed_event", func(*Conn, string, json.RawMessage) error { return Errf(ErrBadRequest, "expected handler error") })
+	HandleRaw(b, "barrier", func(*Conn, string, json.RawMessage) (json.RawMessage, error) { return nil, nil })
+	go b.conn.Run(context.Background())
+	writeEvt(t, tr, wire.NewEvtAppMsg(1, json.RawMessage(`{"kind":"proxy","id":"ui-42","arguments":{"n":9007199254740993}}`)))
+	writeEvt(t, tr, wire.NewEvtAppMsg(1, json.RawMessage(`{"kind":"failed_event"}`)))
+	// The barrier establishes that both void callbacks returned without replies.
+	writeEvt(t, tr, wire.NewEvtAppMsg(1, json.RawMessage(`{"kind":"barrier","id":"before"}`)))
+	first := readEvt(t, tr).(wire.EvtAppMsg)
+	e, _ := parseRawEnvelope(first.Data)
+	if e.kind != "barrier_ok" || e.id != "before" {
+		t.Fatalf("premature auto-reply: %s", first.Data)
+	}
+	close(release)
+	query := readEvt(t, tr).(wire.EvtAppMsg)
+	qe, _ := parseRawEnvelope(query.Data)
+	if qe.kind != "query" || query.To.AppID != "service" || !bytes.Contains(query.Data, []byte("9007199254740993")) {
+		t.Fatal(query)
+	}
+	response := json.RawMessage(fmt.Sprintf(`{"kind":"query_ok","req_id":%q,"result":{"n":9223372036854775807}}`, qe.reqID))
+	writeEvt(t, tr, wire.NewEvtAppMsgFrom(1, response, wire.Sender{AppID: "service", InstanceID: "service-instance"}))
+	final := readEvt(t, tr).(wire.EvtAppMsg)
+	fe, _ := parseRawEnvelope(final.Data)
+	if final.To != nil || fe.kind != "proxy_ok" || fe.id != "ui-42" || fe.reqID != "" || !bytes.Contains(final.Data, []byte("9223372036854775807")) {
+		t.Fatalf("bad delayed reply: %s", final.Data)
+	}
+	if err := <-asyncErr; err != nil {
+		t.Fatal(err)
+	}
+	b.rawPending.mu.Lock()
+	pending := len(b.rawPending.waiters)
+	b.rawPending.mu.Unlock()
+	b.mu.RLock()
+	expected := len(b.rawExpected)
+	b.mu.RUnlock()
+	if pending != 0 || expected != 0 {
+		t.Fatal("async waiter leak")
+	}
+	event := json.RawMessage(`{"kind":"source_job","job":{"sequence":9007199254740993,"result":null}}`)
+	writeEvt(t, tr, wire.NewEvtAppMsgFrom(1, event, wire.Sender{AppID: "service", InstanceID: "service-instance"}))
+	writeEvt(t, tr, wire.NewEvtAppMsg(1, json.RawMessage(`{"kind":"barrier","id":"after"}`)))
+	forwarded := readEvt(t, tr).(wire.EvtAppMsg)
+	info, _ := parseRawEnvelope(forwarded.Data)
+	if forwarded.To != nil || info.kind != "source_job" || !bytes.Contains(forwarded.Data, []byte("9007199254740993")) {
+		t.Fatal(forwarded)
+	}
+	barrier := readEvt(t, tr).(wire.EvtAppMsg)
+	be, _ := parseRawEnvelope(barrier.Data)
+	if be.kind != "barrier_ok" || be.id != "after" {
+		t.Fatalf("event ACK feedback: %s", barrier.Data)
+	}
+}
