@@ -88,6 +88,7 @@ func TestNativeAcknowledgedReuse(t *testing.T) {
 	manifest.ID = "com.wash.edit"
 	reg.RegisterEntry(&Entry{Manifest: manifest, Path: "/unused/edit"})
 	r := NewRouter(Config{}, reg, nil)
+	r.headShell = &ShellSession{}
 	callerPipe := wiretest.NewPipePair()
 	defer callerPipe.Close()
 	targetPipe := wiretest.NewPipePair()
@@ -197,6 +198,7 @@ func TestNativeSpawnRefusalTimeoutDisconnect(t *testing.T) {
 			m.ID = "com.wash.fm"
 			reg.RegisterEntry(&Entry{Manifest: m, Path: "/unused/fm"})
 			r := NewRouter(Config{}, reg, nil)
+			r.headShell = &ShellSession{}
 			r.native.timeout = 100 * time.Millisecond
 			pp := wiretest.NewPipePair()
 			defer pp.Close()

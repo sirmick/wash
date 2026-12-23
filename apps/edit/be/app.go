@@ -173,6 +173,7 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	initAgent(c)
 	group.SetSelf(instanceID)
 	bus = sdk.NewBus(c)
+	registerNative(bus)
 	registerHandlers(bus)
 	pushPlaces(c, group.View())
 	registerPrefsHandlers(bus)

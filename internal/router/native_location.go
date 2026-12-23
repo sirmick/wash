@@ -125,6 +125,13 @@ func (r *Router) nativeOpen(from *AppInstance, data json.RawMessage, id, reqID s
 			_ = fail("unsupported", "handler lacks native location protocol")
 			return
 		}
+		r.mu.Lock()
+		attached := r.headShell != nil
+		r.mu.Unlock()
+		if !attached {
+			_ = fail("host_unavailable", "native display disconnected")
+			return
+		}
 		key := from.InstanceID + "\x00" + req.Root + "\x00" + target.Manifest.ID
 		r.native.mu.Lock()
 		dest := r.native.destinations[key]
