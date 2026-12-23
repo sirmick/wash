@@ -40,7 +40,7 @@ def run(request,config):
         commits=exported['history']['commits'] or [];changes=exported['history']['changes'] or []
         require({c['object_id'] for c in commits}=={c['commit'] for c in expected['git']['history']},'History reachability mismatch')
         for c in expected['git']['history']:
-            actual=next(x for x in commits if x['object_id']==c['commit']);require(actual['parents']==c['parents'],'Git parent order mismatch')
+            actual=next(x for x in commits if x['object_id']==c['commit']);require((actual['parents'] or [])==c['parents'],'Git parent order mismatch')
             for delta in c['parent_changes']:
                 ordinal=-1 if delta['parent'] is None else delta['parent_ordinal']
                 got=sorted(('A' if ch['kind']=='add' else 'D' if ch['kind']=='delete' else 'M')+'\t'+pathtext(ch['path']) for ch in changes if ch['commit']==c['commit'] and ch['parent_ordinal']==ordinal)
