@@ -13,6 +13,7 @@ import (
 // dispatches them to AppDef callbacks. Returns when the transport
 // closes (ErrConnClosed) or ctx cancels.
 func (c *Conn) Run(ctx context.Context) error {
+	defer c.Close()
 	err := wire.ReadLoop(ctx, c.transport, c.dispatch)
 	if err == nil {
 		return ErrConnClosed
@@ -158,6 +159,9 @@ func (c *Conn) dispatchEvt(payload []byte) error {
 		var m wire.EvtAppMsg
 		if err := json.Unmarshal(payload, &m); err != nil {
 			return err
+		}
+		if c.rawAppMsg != nil && c.rawAppMsg(c, m.Win, m.Data, m.From) {
+			return nil
 		}
 		// Decode the opaque payload into a generic Go value. For app
 		// messages whose data is a JSON object this is map[string]any
