@@ -14,7 +14,7 @@ import (
 
 // MCP clients can carry these instructions on every turn. Keep the workflow
 // here, separate from the workspace guide and the user's first message.
-const instructions = `Source graph maps this checkout. To navigate code, check source_status. If unindexed, read files directly. Otherwise use source_search (mode "symbols") and pass IDs to source_related or source_inspect. Verify inferred links in code.`
+const instructions = `Source graph. Check source_status health. If unindexed, read files. Use source_search (mode "symbols") IDs with source_related or source_inspect. Verify links in code.`
 
 func guidance(readOnly bool) string {
 	if readOnly {
@@ -26,7 +26,7 @@ func guidance(readOnly bool) string {
 func describe(name string, readOnly bool) string {
 	switch name {
 	case "status":
-		return "Check indexed, revision and freshness for this checkout. Omit root."
+		return "Check index coverage, parser warnings, capabilities and last scan before relying on results."
 	case "overview":
 		return "Summarize languages, line counts, README, entry points and components."
 	case "search":
@@ -57,8 +57,12 @@ func New(root string, readOnly bool, ops model.Operations) (*mcp.Server, error) 
 	if err != nil {
 		return nil, err
 	}
+	guide := guidance(readOnly)
+	if _, ok := ops.(cli.RootSelector); ok {
+		guide += ` Repeat root for child folders, e.g. root="hw".`
+	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "codeindex", Version: "0.1.0"}, &mcp.ServerOptions{
-		Instructions: guidance(readOnly),
+		Instructions: guide,
 	})
 	for _, name := range cli.Names {
 		if readOnly && (name == "scan" || name == "open") {

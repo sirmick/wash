@@ -123,3 +123,21 @@ func TestSharedRelatedDepth(t *testing.T) {
 		t.Fatal(depth)
 	}
 }
+
+func TestScanFolder(t *testing.T) {
+	factory := func(_ context.Context, c cli.Config) (model.Operations, func() error, error) {
+		if c.Root != "/repo" {
+			t.Fatal(c)
+		}
+		return &clitest.Fake{Call: func(_ context.Context, n string, r any) (any, error) {
+			if n != "scan" || r.(model.ScanRequest).Root != "/repo" {
+				t.Fatal(n, r)
+			}
+			return model.ScanResult{}, nil
+		}}, nil, nil
+	}
+	var out bytes.Buffer
+	if cli.Run(context.Background(), []string{"scan", "/repo", "--verify"}, nil, &out, &out, factory) != 0 {
+		t.Fatal(out.String())
+	}
+}

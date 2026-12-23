@@ -153,7 +153,30 @@ func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
 	if e != nil {
 		return p.CallResponse{Error: e}
 	}
-	mut, e := admission(g.binding, r.Operation, r.Arguments)
+	// Keep job ownership, polling and revocation on the session grant.
+	// Only the worker and its server-selected cache vary by checkout.
+	binding := g.binding
+	workerKey := r.BindingID
+	if who.Sender.AppID == "com.wash.agentd" {
+		var selector struct {
+			Root string `json:"root"`
+		}
+		if json.Unmarshal(r.Arguments, &selector) != nil {
+			return p.CallResponse{Error: api("invalid_argument", "invalid root")}
+		}
+		if selector.Root != "" && selector.Root != binding.Root {
+			if !p.WithinRoot(binding.Root, selector.Root) {
+				return p.CallResponse{Error: api("invalid_argument", "root outside session")}
+			}
+			index, err := rootIndex(selector.Root, binding.Root)
+			if err != nil {
+				return p.CallResponse{Error: api("invalid_argument", "invalid descendant directory")}
+			}
+			binding.Root, binding.Index = selector.Root, index
+			workerKey += "\x00" + index + "\x00" + binding.Root
+		}
+	}
+	mut, e := admission(binding, r.Operation, r.Arguments)
 	if e != nil {
 		return p.CallResponse{Error: e}
 	}
@@ -179,7 +202,7 @@ func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
 		}
 		delete(m.jobs, oldest.Job.ID)
 	}
-	slot := m.workers[r.BindingID]
+	slot := m.workers[workerKey]
 	if slot == nil {
 		if len(m.workers) >= m.opts.MaxWorkers {
 			var oldest string
@@ -197,7 +220,7 @@ func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
 			delete(m.workers, oldest)
 		}
 		slot = &workerSlot{used: m.now()}
-		m.workers[r.BindingID] = slot
+		m.workers[workerKey] = slot
 	}
 	if !mut && slot.reads >= m.opts.MaxReads {
 		return busy("")
@@ -224,7 +247,6 @@ func (m *Manager) Call(who Principal, r p.CallRequest) p.CallResponse {
 		return p.CallResponse{Error: api("io_failure", "cannot persist job admission")}
 	}
 
-	binding := g.binding
 	m.wg.Add(1)
 	go m.execute(ctx, binding, r, j, slot)
 	result := j.Job

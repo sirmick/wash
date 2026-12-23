@@ -246,8 +246,8 @@ func (s *sourceService) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		if raw, ok := args["root"]; ok {
 			var root string
-			if json.Unmarshal(raw, &root) != nil || root != g.binding.Root {
-				respond(sourceError("invalid_argument", "Source root does not match session"))
+			if json.Unmarshal(raw, &root) != nil || !p.WithinRoot(g.binding.Root, root) {
+				respond(sourceError("invalid_argument", "Source root outside session"))
 				return
 			}
 		}

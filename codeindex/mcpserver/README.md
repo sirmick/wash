@@ -12,9 +12,18 @@ Tools are `source_scan`, `source_status`, `source_overview`, `source_inspect`,
 `source_search`, `source_related`, `source_history`, `source_open`. Explain is
 absent. Read-only mode omits scan/open entirely and advertises history.enrich as
 constant false; dispatch independently rejects enrichment. Each request uses the
-configured root when omitted and rejects any different normalized root. This is
-lexical checkout binding, consistent with the model's no-symlink-resolution rule;
-filesystem confinement and source authorization are engine responsibilities.
+configured root when omitted. Standalone engines and workers require that exact
+root. In an attached Wash session a tool can select a descendant folder, e.g.
+`source_status(root="hw")`. Repeat the selector on follow-up calls. The service
+checks physical confinement and chooses the child cache. Permissions and job
+ownership stay with the session. No call changes the session default.
+
+Status, scan and overview include `health` for a published index. Parse coverage
+counts files with recovery warnings once, as a subset of parsed files. Check
+`zero_symbols` for observed gaps and `no_definitions` / `no_calls` for unsupported
+extraction. Per-language coverage includes one representative issue with a file
+ID for inspect. Older caches need a refresh for symbol counts and examples.
+Last scan records publication time. Change detection since then is unverified.
 
 Input schemas reflect shared request fields and explicitly describe Path/RefName
 as either normal strings or objects with exactly one base64 string. Semantic

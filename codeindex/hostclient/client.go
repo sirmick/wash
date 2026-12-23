@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/sirmick/wash/codeindex/cli"
@@ -98,6 +99,18 @@ func New(ctx context.Context, c Config) (*ProxyOperations, error) {
 	p.binding = *b
 	return p, nil
 }
+func (p *ProxyOperations) SelectRoot(root string) (string, error) {
+	base := p.binding.Root
+	if !filepath.IsAbs(root) {
+		root = filepath.Join(base, root)
+	}
+	rel, err := filepath.Rel(base, root)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", api(model.InvalidArgument, "root outside attached folder")
+	}
+	return filepath.Clean(root), nil
+}
+
 func (p *ProxyOperations) Binding() hostproto.Binding { return p.binding }
 func (p *ProxyOperations) BoundConfig() (cli.Config, bool) {
 	return cli.Config{Root: p.binding.Root, Index: p.binding.Index, Host: "wash"}, p.binding.ReadOnly
@@ -172,7 +185,7 @@ func (p *ProxyOperations) call(ctx context.Context, operation string, request, r
 	if e = json.Unmarshal(raw, &scope); e != nil {
 		return e
 	}
-	if scope.Root != p.binding.Root {
+	if root, err := p.SelectRoot(scope.Root); err != nil || root != scope.Root {
 		return api(model.InvalidArgument, "request root differs from attached binding")
 	}
 	if p.binding.ReadOnly && (operation == "scan" || operation == "open" || (operation == "history" && scope.Enrich)) {

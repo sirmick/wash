@@ -377,6 +377,36 @@ func TestSourceRealEngineWorktreeMCP(t *testing.T) {
 			t.Fatal(names)
 		}
 		reader.tool(t, "status", map[string]any{})
+		if i == 0 {
+			child := filepath.Join(root, "child")
+			if err := os.Mkdir(child, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(child, "child.go"), []byte("package child\nfunc ChildOnly() {}\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			client.tool(t, "scan", map[string]any{"root": "child"})
+			status := reader.tool(t, "status", map[string]any{"root": child})
+			if !bytes.Contains(status, []byte(`"indexed":true`)) || !bytes.Contains(status, []byte(child)) {
+				t.Fatal(string(status))
+			}
+			hits := client.tool(t, "search", map[string]any{"root": "child", "mode": "symbols", "text": "ChildOnly"})
+			if !bytes.Contains(hits, []byte("ChildOnly")) {
+				t.Fatal(string(hits))
+			}
+			if !bytes.Contains(client.tool(t, "status", map[string]any{}), evidence.Revision) {
+				t.Fatal("child call changed parent binding")
+			}
+			if err := os.Symlink(other, filepath.Join(root, "escape")); err != nil {
+				t.Fatal(err)
+			}
+			for _, outside := range []string{"../other", other, "escape", "escape/.git"} {
+				raw := client.call(t, "tools/call", map[string]any{"name": "source_status", "arguments": map[string]any{"root": outside}})
+				if !bytes.Contains(raw, []byte("invalid_argument")) {
+					t.Fatalf("accepted %s: %s", outside, raw)
+				}
+			}
+		}
 		var token string
 		var grant *sourceGrant
 		s.mu.Lock()

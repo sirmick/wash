@@ -28,7 +28,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return 1
 	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "help") {
-		_, err := fmt.Fprintln(out, "codeindex OPERATION [POSITIONAL] [--root PATH] [--index PATH] [--host wash] [--json] [--request JSON|-] [--field VALUE]\nOperations: scan status overview inspect search related history open\nPositionals: search TEXT; inspect/related/open ID. Open also accepts --directory PATH (literal . selects root). Flags may precede or follow positionals.\nUse snake_case request fields as kebab-case flags; complex selectors use --request.\nJSON output is always enabled. --request cannot be combined with request-field flags or positionals.")
+		_, err := fmt.Fprintln(out, "codeindex OPERATION [POSITIONAL] [--root PATH] [--index PATH] [--host wash] [--json] [--request JSON|-] [--field VALUE]\nOperations: scan status overview inspect search related history open\nPositionals: scan FOLDER; search TEXT; inspect/related/open ID. Open also accepts --directory PATH (literal . selects root). Flags may precede or follow positionals.\nUse snake_case request fields as kebab-case flags; complex selectors use --request.\nJSON output is always enabled. --request cannot be combined with request-field flags or positionals.")
 		if err != nil {
 			return fail(err)
 		}
@@ -117,7 +117,12 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 			return fail(invalid("expected one positional argument (quote search text)"))
 		}
 		key := "id"
-		if name == "search" {
+		if name == "scan" {
+			if config.Root != "" {
+				return fail(invalid("duplicate root"))
+			}
+			config.Root = positional[0]
+		} else if name == "search" {
 			key = "text"
 		} else if name != "inspect" && name != "related" && name != "open" {
 			return fail(invalid("operation does not accept positionals"))
@@ -125,7 +130,9 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		if _, ok := fields[key]; ok {
 			return fail(invalid("duplicate selector"))
 		}
-		fields[key] = positional[0]
+		if name != "scan" {
+			fields[key] = positional[0]
+		}
 	}
 	var raw []byte
 	if request != "" {

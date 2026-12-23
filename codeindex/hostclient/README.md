@@ -22,6 +22,8 @@ binding ID, API version, schema hash, canonical absolute root/index; explicitly
 supplied root/index must match. Attached omission uses the authoritative binding,
 not cwd. CLI updates its Execute binding before dispatch. Proxy methods also
 check root and read-only policy, including direct scan/open/history-enrich calls.
+Attached MCP tool requests may select a descendant root within the session.
+The session grant stays fixed and the host chooses the index for each root.
 Attached MCP lists six tools for reviewers, eight for ordinary bindings.
 
 POST /source/call returns CallResponse.Job (all calls, including reads). Poll GET

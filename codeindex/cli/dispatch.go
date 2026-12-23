@@ -55,6 +55,10 @@ func Error(err error) *model.APIError {
 	return &model.APIError{Code: code, Message: err.Error()}
 }
 
+// RootSelector lets an attached host route a request within its grant.
+// Standalone engines and workers always require the exact bound root.
+type RootSelector interface{ SelectRoot(string) (string, error) }
+
 // Execute is the single strict JSON ingress for CLI and MCP. Root is an explicit
 // adapter binding; callers cannot redirect a request to another checkout.
 func Execute(ctx context.Context, ops model.Operations, root, name string, raw []byte, readOnly bool) (any, error) {
@@ -101,7 +105,12 @@ func Execute(ctx context.Context, ops model.Operations, root, name string, raw [
 	if err != nil {
 		return nil, invalid(err.Error())
 	}
-	if r.String() != "" {
+	if selector, ok := ops.(RootSelector); ok {
+		bound, err = selector.SelectRoot(r.String())
+		if err != nil {
+			return nil, err
+		}
+	} else if r.String() != "" {
 		supplied, e := filepath.Abs(r.String())
 		if e != nil || supplied != bound {
 			return nil, invalid("request root differs from adapter binding")

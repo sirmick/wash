@@ -32,6 +32,7 @@ Examples (once the executable is wired):
 codeindex search 'foo.bar fmt::runtime' --root /checkout --index /indexes/repo
 codeindex --root /checkout inspect DEFINITION_ID --max-bytes 4096
 codeindex related DEFINITION_ID --direction incoming --include-candidates
+codeindex scan /checkout --verify
 codeindex scan --root /checkout --verify
 codeindex history --root /checkout --ref refs/heads/main
 codeindex inspect --root /checkout --request - < exact-selector.json
