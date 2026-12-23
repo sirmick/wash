@@ -52,6 +52,8 @@ test('Source graph real service preview', async ({ page }, testInfo) => {
     await expect(app.getByRole('heading',{name:'Entry points',exact:true})).toBeVisible();
     await expect(app.getByRole('button', { name: 'main', exact: true })).toBeVisible();
     await expect(app.locator('.source-path')).toContainText('main.go');
+    await expect(app.getByText('Go entry point', {exact:true})).toBeVisible();
+    await expect(app.locator('main')).not.toContainText('role_basis');
     const buttonLabels = await app.getByRole('button').allTextContents();
     expect(buttonLabels.some(label => /^[a-f0-9]{64}$/.test(label.trim()))).toBe(false);
     await page.screenshot({ path: testInfo.outputPath('overview.png'), fullPage: true });
@@ -70,6 +72,10 @@ test('Source graph real service preview', async ({ page }, testInfo) => {
     await query.fill('IgnoredMarker');
     await query.press('Enter');
     await expect(app.getByText('No results.')).toBeVisible();
+    writeFileSync(join(router.fmRoot,'new.go'),'package main\nfunc IgnoredMarker() {}\n');
+    await app.getByRole('button',{name:'Refresh index',exact:true}).click();
+    await expect(app.locator('article').first()).toContainText('new.go');
+    await expect(query).toHaveValue('IgnoredMarker');
     await query.clear();
     await expect(app.getByText('No results.')).toHaveCount(0);
     await expect(submit).toBeDisabled();
@@ -122,6 +128,15 @@ test('Source graph real service preview', async ({ page }, testInfo) => {
     await expect(app.locator('.rel-line')).toHaveCount(3);
     await app.getByLabel('Relationship depth').selectOption('2');
     await expect(app.locator('.rel-line')).toHaveCount(3);
+    await app.getByRole('button',{name:/Inferred/}).click();
+    await expect(app.locator('.rel-sites')).toContainText('A Go import names a package');
+    await app.getByRole('button',{name:'Close relationship guide'}).click();
+    writeFileSync(join(router.fmRoot,'another.go'),'package main\nfunc another() {}\n');
+    const previousNode = await app.locator('.rel-node.center').elementHandle();
+    await app.getByRole('button',{name:'Refresh index',exact:true}).click();
+    await previousNode!.waitForElementState('hidden');
+    await expect(app.locator('.rel-node').filter({hasText:'serve()'})).toBeVisible();
+    await expect(app.getByLabel('Relationship depth')).toHaveValue('2');
     await app.getByRole('tab', { name: 'Overview', exact: true }).click();
     await app.getByRole('button', { name: 'main', exact: true }).click();
     await expect(app.locator('aside .symbol')).toHaveText('main');
@@ -130,6 +145,7 @@ test('Source graph real service preview', async ({ page }, testInfo) => {
     const editor = page.locator('wash-app-edit');
     await expect(editor).toBeVisible();
     await expect(editor.getByTestId('edit-status-cursor')).toHaveText('Ln 4, Col 1');
+    await expect(app).not.toContainText('opened:');
     await page.screenshot({ path: testInfo.outputPath('native-editor.png'), fullPage: true });
     expect(errors).toEqual([]);
   } finally {
@@ -186,6 +202,22 @@ test('Explore the indexed Wash Image Viewer entry point', async ({page}, testInf
     await expect(app.locator('.rel-node.center')).toContainText('main()');
     await app.locator('.rel-node.center').press('Escape');
     await expect(app.locator('aside')).toHaveCount(0);
+    await app.getByRole('tab',{name:'Search'}).click();
+    await query.fill('pkg/inference/background.go');
+    await query.press('Enter');
+    await app.getByRole('button',{name:'pkg/inference/background.go',exact:true}).first().click();
+    await expect(app.locator('aside .symbol')).toHaveText('background.go');
+    await app.getByRole('tab',{name:'Relationships'}).click();
+    const imports = app.locator('.rel-line').filter({hasText:'imports'});
+    await expect(app.locator('.rel-node.center')).toContainText('background.go');
+    const groupedImport = imports.and(app.locator('[title*="possible files"]'));
+    await expect(groupedImport.first()).toHaveText('imports');
+    await groupedImport.first().click();
+    await expect(app.locator('.rel-sites')).toContainText(/1 import · \d+ possible files/);
+    await expect(app.locator('.rel-sites button').filter({hasText:/Evidence/})).toHaveCount(1);
+    await expect(app.locator('aside pre')).toContainText('github.com/sirmick/wash/pkg/');
+    await expect(app.getByRole('alert')).toHaveCount(0);
+    await page.screenshot({path:testInfo.outputPath('inferred-import.png')});
     expect(errors).toEqual([]);
   } finally {
     await page.screenshot({path:testInfo.outputPath('last.png')}).catch(()=>{});

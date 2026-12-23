@@ -38,8 +38,8 @@ export function App(props: {
     const showLog = () => { setActiveTab('log'); update({ tab: 'log' }); };
     const relatedID = () => inspect()?.historical || inspect()?.component ? '' :
         inspect()?.definition?.id ?? inspect()?.reference?.container ?? inspect()?.file?.id ?? '';
-    const [graphStart,setGraphStart] = createSignal<{id:string; revision?:string}>();
-    const [graphRevision,setGraphRevision] = createSignal<string>();
+    const [graphStart,setGraphStart] = createSignal<{id:string}>();
+    const [graphRevision,setGraphRevision] = createSignal<string | undefined>(undefined, {equals:false});
     const [busy, setBusy] = createSignal(false);
     const [ref, setRef] = createSignal<S.RefName>('HEAD');
     const [maxCommits, setMaxCommits] = createSignal('100');
@@ -47,6 +47,9 @@ export function App(props: {
     let selectionEpoch = 0;
     let bindingEpoch = 0;
     let labelEpoch = 0;
+    let refreshEpoch = 0;
+    let lastPublication = '';
+    let staleAttempt: string | undefined;
     let joiningJob: { id: string; binding: string; epoch: number } | undefined;
     const entityKey = (id: string, revision = result()?.revision ?? '') => `${revision}:${id}`;
     const remember = (id: string, value: S.InspectResult) => setEntities(previous => ({ ...previous, [entityKey(id, value.revision)]: value }));
@@ -58,7 +61,7 @@ export function App(props: {
     const hydrate = async (ids: string[], revision: string) => {
         const binding = saved().binding, root = saved().root, epoch = bindingEpoch;
         const labels = ++labelEpoch;
-        const queue = [...new Set(ids)].filter(id => !entities()[entityKey(id, revision)]).slice(0, 16);
+        const queue = [...new Set(ids)].filter(id => !entities()[entityKey(id, revision)]).slice(0, 40);
         // One background read leaves the other worker read slot for interaction.
         for (const id of queue) {
             if (epoch !== bindingEpoch || labels !== labelEpoch || result()?.revision !== revision) return;
@@ -69,8 +72,18 @@ export function App(props: {
         }
     };
     const update = (part: Partial<Saved>) => { setSaved({ ...saved(), ...part }); bus.saveState(saved()); };
-    const client = new Client(m => bus.send(m), (j, mutation) => { if (j.binding_id !== saved().binding)
-        return; if (mutation || job()?.id === j.id || (joiningJob?.id === j.id && joiningJob.epoch === bindingEpoch && joiningJob.binding === j.binding_id)) {
+    const client = new Client(m => bus.send(m), (j, mutation) => {
+        if (j.binding_id !== saved().binding) return;
+        // The service stamps job.revision only on publication. A cached history
+        // read has a result.revision too, but must never trigger another read.
+        if (j.state === 'succeeded' && (j.operation === 'scan' || j.operation === 'history') &&
+            (j.revision || mutation || j.id === job()?.id) && j.id !== lastPublication) {
+            lastPublication = j.id;
+            // A saved terminal job is followed by the initial status read.
+            // A live notification can also race that read.
+            if (status() || !mutation) void refresh(true);
+        }
+        if (mutation || job()?.id === j.id || (joiningJob?.id === j.id && joiningJob.epoch === bindingEpoch && joiningJob.binding === j.binding_id)) {
         if (!Number.isSafeInteger(j.sequence)) {
             fail({code:'unsupported', message:'Job sequence exceeds exact browser integer range; check status explicitly.'}, 'Job update');
             return;
@@ -94,12 +107,22 @@ export function App(props: {
     const fail = (e: unknown, action = 'Operation') => {
         const a = e as S.APIError;
         setNotice('');
+        if (a.code === 'stale_revision' && saved().binding) {
+            // Only repeat reads. In particular, never replay Open or a write.
+            const target = a.current_revision ?? status()?.revision ?? '';
+            if (target !== staleAttempt) {
+                staleAttempt = target;
+                void refresh(true);
+                if (action === 'Open') setNotice('The index changed. Choose the file again to open it.');
+                return;
+            }
+        }
         if (a.code === 'canceled') {
             setNotice(`${action} canceled.`);
             return;
         }
         setError(a.code === 'busy' ? 'The indexer is busy.' :
-            a.code === 'stale_revision' ? 'The index changed. Reload this view.' : `${action} failed.`);
+            a.code === 'stale_revision' ? 'The index changed again before the view could update.' : `${action} failed.`);
         if (job()?.error !== e) log(`${action} — ${a.code ?? 'error'}: ${a.message ?? String(e)}`);
     };
     const currentBinding = (binding: string, epoch: number) => epoch === bindingEpoch && binding === saved().binding;
@@ -126,11 +149,6 @@ export function App(props: {
                 if(r.job) client.job(r.job);
             } catch(e) { if(currentBinding(binding, epoch)) fail(e); return; }
         }
-        if (!currentBinding(binding, epoch) || job()?.id !== id || job()?.operation !== 'scan' || job()?.state !== 'succeeded') return;
-        const firstIndex = !status()?.indexed;
-        await check();
-        if (firstIndex && currentBinding(binding, epoch) && saved().view === 'overview' && !result() && !busy())
-            await load('overview', false, false);
     };
     const rejoin = async (binding: string, epoch: number, previousJob = '') => {
         // Subscribe before the snapshot/get so a completion cannot fall into
@@ -168,6 +186,8 @@ export function App(props: {
         const previous = saved();
         if (!previous.root) return;
         const epoch = ++bindingEpoch;
+        setStatus(undefined);
+        staleAttempt = undefined;
         page?.invalidate();
         selectionEpoch++;
         await run(async () => {
@@ -178,14 +198,7 @@ export function App(props: {
             update({ root: r.binding.root, binding });
             await rejoin(binding, epoch, binding === previous.binding ? previous.jobID : '');
             if (!currentBinding(binding, epoch)) return;
-            await check();
-            if (!currentBinding(binding, epoch)) return;
-            if (previous.view === 'related' && !previous.center && previous.selection) {
-                await select(previous.selection);
-                if (!currentBinding(binding,epoch)) return;
-            }
-            if (canLoad(previous.view)) await load(previous.view, false, false);
-            if (currentBinding(binding, epoch) && status()?.indexed && previous.selection) select(previous.selection, previous.view === 'related' ? graphRevision() : result()?.revision);
+            await refresh(true);
         });
     };
     const bus = createAppBus<S.WireSDKResponse>(props, { onMsg: m => { if (m.kind === 'source_launch') {
@@ -217,10 +230,36 @@ export function App(props: {
         onCleanup(()=>props.host.removeEventListener('keydown',key));
     });
     onCleanup(() => { bindingEpoch++; page?.invalidate(); client.dispose(); });
-    const check = () => run(async () => {
-        const {binding, root} = saved(), epoch = bindingEpoch;
+    const refresh = (force = false) => run(async () => {
+        const {binding, root} = saved(), epoch = bindingEpoch, request = ++refreshEpoch;
         const r = await client.call(binding, 'status', {root});
-        if (currentBinding(binding, epoch)) setStatus(r);
+        if (!currentBinding(binding, epoch) || request !== refreshEpoch) return;
+        const previous = status();
+        setStatus(r);
+        if (!force && previous?.revision === r.revision && previous?.indexed === r.indexed) return;
+        // Retire old cursors, labels and pending inspections together. Keep
+        // the active tab (including Log) and the user's current query.
+        labelEpoch++;
+        selectionEpoch++;
+        setEntities({});
+        setInspect(undefined);
+        resetPage();
+        if (!r.indexed) {
+            setGraphStart(undefined);
+            clearSelection();
+            return;
+        }
+        const {view, selection, center} = saved();
+        if (view === 'related' && center && graphStart() && centerGraph) {
+            setGraphRevision(r.revision);
+        } else if (canLoad(view)) {
+            void load(view, false, false);
+        }
+        if (selection) {
+            await select(selection, r.revision, true);
+            if (currentBinding(binding, epoch) && request === refreshEpoch && saved().view === 'related' &&
+                !saved().center && relatedID()) void load('related', false, false);
+        }
     }, 'Status check');
     const resetPage = () => {
         page?.invalidate();
@@ -249,7 +288,7 @@ export function App(props: {
                 const revision = status()?.revision;
                 setGraphRevision(revision);
                 update({center:id});
-                setGraphStart({id,revision});
+                setGraphStart({id});
                 return;
             }
             // Opening, restoring or reloading a blank Search is navigation only.
@@ -278,6 +317,8 @@ export function App(props: {
     };
     const bind = async () => {
         const epoch = ++bindingEpoch;
+        lastPublication = '';
+        staleAttempt = undefined;
         labelEpoch++;
         resetPage();
         selectionEpoch++;
@@ -300,8 +341,7 @@ export function App(props: {
         log(`Folder: ${r.binding.root}`);
         await rejoin(r.binding.binding_id, epoch);
         if (!currentBinding(r.binding.binding_id, epoch)) return;
-        await check();
-        if (currentBinding(r.binding.binding_id, epoch) && status()?.indexed) await load('overview', false, false);
+        await refresh(true);
         }, 'Opening folder');
     };
     const clearSelection = () => {
@@ -309,7 +349,7 @@ export function App(props: {
         setInspect(undefined);
         update({selection:''});
     };
-    const select = async (id: string, revision = result()?.revision) => {
+    const select = async (id: string, revision = result()?.revision, restoring = false) => {
         if (saved().selection===id && inspect()?.revision===revision && inspect()) return;
         update({ selection: id });
         const epoch = ++selectionEpoch;
@@ -320,12 +360,13 @@ export function App(props: {
         if (epoch === selectionEpoch) {
             setInspect(r);
             remember(id, r);
-            if (r.component?.files) void hydrate(r.component.files, r.revision);
+            if (r.component?.files) void hydrate(r.component.files.slice(0, 12), r.revision);
         }
     }
     catch (e) {
-        if (epoch === selectionEpoch)
-            fail(e, 'Inspect');
+        if (epoch !== selectionEpoch) return;
+        if (restoring && (e as S.APIError).code === 'not_found') clearSelection();
+        else fail(e, 'Inspect');
     } };
     const open = (selector: {
         id: string;
@@ -334,24 +375,21 @@ export function App(props: {
     }, revision = inspect()?.revision ?? result()?.revision) => run(async () => {
         const epoch = bindingEpoch;
         const r = await client.call(saved().binding, 'open', { root: saved().root, revision, ...selector });
-        if (epoch === bindingEpoch) setNotice(`${r.state}: ${display(r.location.path)}`);
+        if (epoch !== bindingEpoch) return;
+        setNotice(r.state === 'missing_target' ? 'This file or folder is no longer available.' :
+            r.state === 'opened_stale' ? 'The file has changed since indexing. It opened without jumping to the old position.' : '');
     }, 'Open');
     const scan = (verify: boolean) => run(async () => {
-        const binding = saved().binding, root = saved().root, wasIndexed = status()?.indexed;
+        const {binding, root} = saved();
+        setNotice('');
         log(`${verify ? 'Verify' : 'Index'} requested. Git ignore rules enabled.`);
-        const r = await client.call(binding, 'scan', { root, verify });
-        if (binding !== saved().binding) return;
-        setNotice(`Index updated · ${integerLabel(r.read)} read · ${integerLabel(r.reused)} reused · ${integerLabel(r.deleted)} deleted.${wasIndexed ? ' Reload the view to see this index.' : ''}`);
-        await check();
-        if (!wasIndexed && binding === saved().binding && saved().view === 'overview') await load('overview', false, false);
+        await client.call(binding, 'scan', { root, verify });
     }, 'Indexing');
     const historyLoad = () => run(async () => {
         const limit = Number(maxCommits());
         if (!/^\d+$/.test(maxCommits()) || !Number.isSafeInteger(limit) || limit < 1 || limit > 10000) throw {code: 'invalid_argument', message: 'History limit must be a whole number from 1 to 10,000.', retryable: false};
-        const epoch = bindingEpoch;
+        setNotice('');
         await client.call(saved().binding, 'history', { root: saved().root, ref: ref(), enrich: true, max_commits: limit, mode: 'merge', limit: 40 });
-        if (epoch !== bindingEpoch) return;
-        setNotice('History updated. Reload the view to see the cached commits.');
     }, 'History update');
     const cancelJob = () => {
         const current = job(), binding = saved().binding, epoch = bindingEpoch;
@@ -369,6 +407,7 @@ export function App(props: {
  .sg .tabs{display:flex;overflow-x:auto;flex-shrink:0;background:${tokens.bgMenu};border-bottom:1px solid ${tokens.borderMenu}}
  .sg .body{display:grid;flex:1;min-height:0;overflow:hidden}.sg main,.sg aside{min-width:0;min-height:0;overflow:auto;padding:12px}.sg aside{border-left:1px solid ${tokens.borderMenu}}
  .sg aside .inspector-title{display:flex;justify-content:space-between;align-items:center}
+ .sg .entry-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
  .sg aside .symbol{font:${tokens.type.monoMd};font-weight:bold;overflow-wrap:anywhere}
  .sg aside .inspector-actions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
  .sg .controls{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.sg section{margin-bottom:16px}.sg article{padding:8px 0;border-bottom:1px solid ${tokens.borderMenu};overflow-wrap:anywhere}
@@ -388,8 +427,7 @@ export function App(props: {
       <MenuItem label="Open folder in Files" disabled={!status()?.indexed} onClick={()=>{close();void open({directory:'.'});}}/>
     </Menu>},
     {id:'view',label:'View',render:(at,close)=><Menu {...at} onDismiss={close}>
-      <MenuItem label="Reload view" disabled={!canLoad(saved().view) || (saved().view==="search" && !hasQuery())} onClick={()=>{close();void load();}}/>
-      <MenuItem label="Check status" disabled={!saved().binding} onClick={()=>{close();void check();}}/>
+      <MenuItem label="Check status" disabled={!saved().binding} onClick={()=>{close();void refresh();}}/>
       <MenuItem label="Indexer log" onClick={()=>{close();showLog();}}/>
     </Menu>}
  ]}/>
@@ -404,7 +442,7 @@ export function App(props: {
  <div ref={body} class="body" style={{display:activeTab()==='log'?'none':'grid','grid-template-columns':saved().selection||inspect()?`minmax(0, ${split()}fr) 5px minmax(240px, ${100-split()}fr)`:'minmax(0,1fr)'}}>
  <main classList={{'rel-main':saved().view==='related'}}>
  <Show when={saved().view==='related' && graphStart()} keyed>{start=>
-    <Relationships initial={start.id} revision={start.revision} selected={saved().selection}
+    <Relationships initial={start.id} revision={graphRevision()} selected={saved().selection}
         fetch={args=>client.call(saved().binding,'related',{root:saved().root,...args})}
         focus={id=>update({center:id})} onReady={fn=>centerGraph=fn} select={select} open={open}
         fail={e=>fail(e,'Relationships')}/>
@@ -418,7 +456,25 @@ export function App(props: {
  </Show>
  <Show when={saved().view === 'history' && status()?.indexed}><div class="controls"><label>Ref <input aria-label="History ref" value={typeof ref() === 'string' ? ref() as string : display(ref())} onInput={e => setRef(e.currentTarget.value)}/></label><label>Max commits <input aria-label="Max commits" type="number" min="1" max="10000" value={maxCommits()} onInput={e => setMaxCommits(e.currentTarget.value)}/></label><Button disabled={running()} onClick={historyLoad}>Load history</Button><small>Cached reads only until Load history. Merge, bounded to {maxCommits()} commits.</small></div></Show>
  <Show when={!saved().binding}><section class="empty-state"><FolderOpen size={32}/><h2>Explore a source folder</h2><p>Choose a folder to find its files, symbols and starting points.</p><Button onClick={()=>setPicking(true)}>Open folder…</Button></section></Show><Show when={saved().binding && status() && !status()!.indexed}><section class="empty-state"><h2>This folder has no index yet</h2><p>Use Index folder to search source and explore its structure.</p></section></Show><Show when={busy()}>Loading…</Show><Show when={result()}>{r => <><Show when={saved().view==='overview'}><Meta result={r()}/></Show>
- <Show when={'components' in r()}><h2>Entry points</h2><For each={(r() as S.OverviewResult).entry_points}>{e => <article>{pick(e.definition, label(e.definition, e.kind.replaceAll('-', ' ')))}<Show when={entity(e.definition)?.file}><small class="source-path">{display(entity(e.definition)!.file!.path)}</small></Show><details><summary>Build conditions &amp; evidence</summary><small>{e.kind} · {e.condition || 'No additional condition reported'}</small><small>{e.provenance.method} · {e.provenance.version}</small></details></article>}</For><h2>Components</h2><For each={(r() as S.OverviewResult).components}>{c => <article>{pick(c.id, c.name)}<small>{c.kind} · {c.files?.length ?? 0} files</small></article>}</For></Show>
+ <Show when={'components' in r()}>
+    <h2>Entry points</h2>
+    <Show when={(r() as S.OverviewResult).entry_points?.length}>
+        <small>These functions can start a program. Source graph hasn’t checked which ones your build includes.</small>
+    </Show>
+    <For each={(r() as S.OverviewResult).entry_points}>{e => {
+        const entry = describeEntry(e);
+        return <article>
+            <div class="entry-title">{pick(e.definition, label(e.definition, entry.symbol))}<small>{entry.description}</small></div>
+            <Show when={entity(e.definition)?.file}><small class="source-path">{display(entity(e.definition)!.file!.path)}</small></Show>
+            <For each={entry.constraints}>{tag => <small>Build constraint <code>{tag}</code></small>}</For>
+        </article>;
+    }}</For>
+    <h2>Components</h2>
+    <For each={(r() as S.OverviewResult).components}>{c => <article>
+        {pick(c.id, c.name)}
+        <Show when={c.kind}><small>{componentNames[c.kind] ?? c.kind.replaceAll(/[-_]/g, ' ')}</small></Show>
+    </article>}</For>
+ </Show>
  <Show when={'hits' in r()}><h2>Search results</h2><Show when={(r() as S.SearchResult).hits?.length} fallback={<p>No results.</p>}><For each={(r() as S.SearchResult).hits}>{h => <article>{pick(h.id, h.location ? display(h.location.path) : h.id)}<Show when={h.location}><Button variant="ghost" onClick={() => open({ id: h.id })}>Open file</Button></Show><Show when={h.excerpt}><pre class="search-snippet">{snippet(h.excerpt, (page?.args as S.SearchRequest | undefined)?.text ?? '')}</pre></Show><Show when={h.commit}><small>{h.commit}</small></Show></article>}</For></Show></Show>
  <Show when={'commits' in r()}><h2>Cached history</h2><small>Complete: {String((r() as S.HistoryResult).history_coverage.complete)} · Shallow: {String((r() as S.HistoryResult).history_coverage.shallow)} · Bounded: {String((r() as S.HistoryResult).history_coverage.bounded)}</small><For each={(r() as S.HistoryResult).history_coverage.missing_objects ?? []}>{id => <small>Missing history object: {id}</small>}</For><For each={(r() as S.HistoryResult).history_coverage.refs ?? []}>{v => <Button variant="ghost" onClick={() => setRef(v.name)}>{display(v.name)} · {v.object_id}</Button>}</For><Show when={(r() as S.HistoryResult).commits?.length} fallback={<p>No cached commits.</p>}><For each={(r() as S.HistoryResult).commits}>{c => <article><strong>{c.object_id}</strong><p>{display(c.message)}</p><small>{display(c.author.name)}</small></article>}</For></Show><For each={(r() as S.HistoryResult).changes}>{c => <article>{display(c.path)} · {c.kind} · parent {integerLabel(c.parent_ordinal)}<For each={(['before', 'after'] as const).filter(side => side === 'before' ? c.before_blob : c.after_blob)}>{side => <Button onClick={() => run(async () => { const epoch = ++selectionEpoch; const x = await client.call(saved().binding, 'inspect', { root: saved().root, revision: r().revision, historical: { commit: c.commit, parent_ordinal: c.parent_ordinal, side, blob: (side === 'before' ? c.before_blob : c.after_blob)!, path: c.path }, max_bytes: 8192 }); if (epoch === selectionEpoch)
             setInspect(x); })}>Inspect {side}</Button>}</For></article>}</For></Show>
@@ -455,6 +511,29 @@ export function App(props: {
     </aside>
  </Show></div>
  <StatusBar data-testid="source-status"><span style={{flex:1,overflow:'hidden','text-overflow':'ellipsis'}}>{saved().root||'Open a folder to begin'}{status()?.indexed?' · Index ready':''}</span><Show when={job()}><button class="folder" style={{flex:'initial'}} onClick={showLog}>{running()?progressLabel(job()?.progress)||(job()?.operation==='history'?'Loading history…':'Indexing…'):job()?.state==='failed'?'Failed — view log':job()?.state==='canceled'?'Canceled':'Complete'}</button></Show></StatusBar></div>;
+}
+const componentNames: Record<string,string> = {
+    'go-module': 'Go module', 'rust-workspace': 'Rust workspace', 'rust-package': 'Rust package',
+    'rust-library': 'Rust library', 'rust-bin': 'Rust executable', 'rust-no-main': 'Rust program without main',
+    'python-project': 'Python project', 'python-console-script': 'Python command',
+    'npm-package': 'npm package', 'npm-bin': 'npm command', 'npm-library': 'npm library',
+    'argv0-dispatch': 'Chooses a command by executable name',
+};
+function describeEntry(entry: S.EntryPoint) {
+    const condition = entry.condition ?? '';
+    const kind = entry.kind.replace(/-test-example-candidate$/, '');
+    const names: Record<string,string> = {
+        'go-main': 'Go entry point', 'rust-main': 'Rust binary entry point',
+        'native-main-candidate': 'Possible C or C++ entry point', 'rust-start-candidate': 'Possible Rust entry point',
+    };
+    const role = condition.includes('role=example') ? ' · Likely an example' :
+        condition.includes('role=test-helper') ? ' · Likely a test helper' : '';
+    const constraints = condition.split('; ').filter(s => /^\/\/\s*(go:build|\+build)\s/.test(s))
+        .map(s => s.replace(/^\/\/\s*(go:build|\+build)\s+/, ''));
+    const platform = condition.match(/filename build tags=([^()]+) \(/)?.[1];
+    if (platform) constraints.push(platform);
+    return {symbol: kind === 'rust-start-candidate' ? '_start' : 'main',
+        description: (names[kind] ?? 'Possible entry point') + role, constraints};
 }
 function Meta(p: {
     result: Pick<S.OverviewResult, 'revision' | 'coverage' | 'diagnostics'> & { truncated?: boolean };

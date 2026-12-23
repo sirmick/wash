@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addPage, defaults, empty, layout, neighborhood } from './relationships';
+import { addPage, defaults, empty, evidenceIDs, inferredReason, layout, linkLabel, neighborhood, type Link } from './relationships';
 import { sourceLines } from './SourcePreview';
 import type { Edge, InspectResult, RelatedResult } from './generated/source';
 
@@ -11,6 +11,16 @@ function graph(edges: Edge[]) {
     return addPage(empty(), {nodes,edges} as RelatedResult);
 }
 describe('relationship layout',()=>{
+    it('counts distinct import sites separately from possible Go files',()=>{
+        const edges=Array.from({length:26},(_,i)=>({...call('main','sdk'+i),kind:'imports',
+            provenance:{method:'syntax',version:'test',evidence:['import-a']}}));
+        const link: Link = {from:'main',to:'sdk',category:'Imports',edges};
+        expect(linkLabel(link)).toBe('imports');
+        expect(inferredReason(link)).toContain('1 import · 26 possible files');
+        expect(evidenceIDs(link)).toEqual(['import-a']);
+        edges[0].provenance.evidence=['import-b'];
+        expect(linkLabel(link)).toBe('imports ×2');
+    });
     it('retains recursion, both directions and distinct evidence without duplicating nodes',()=>{
         const d=graph([call('a','b'),call('b','a'),call('b','b'),call('a','b','second')]);
         const v=neighborhood(d,'a',defaults);

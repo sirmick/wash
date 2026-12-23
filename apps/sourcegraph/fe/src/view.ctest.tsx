@@ -55,6 +55,71 @@ it('keeps blank searches local across tab changes, form submissions and restore'
     expect(f.r.queryByRole('alert')).toBeNull();
 });
 
+it('refreshes a published revision once and replaces stale pages without replaying actions', async () => {
+    let revision = 'one';
+    const f = rejoinFixture(m => {
+        if (m.kind !== 'source_call') return;
+        if (m.operation === 'search' && (m.arguments as any).cursor) {
+            revision = 'two';
+            return {error:{code:'stale_revision',message:'changed',current_revision:revision,retryable:false}};
+        }
+        const result = m.operation === 'status' ? {revision,indexed:true} :
+            m.operation === 'overview' ? {revision,components:[],entry_points:[]} :
+            m.operation === 'inspect' ? {revision,definition:{name:'function-'+revision}} :
+            {revision,next_cursor:'more',hits:[{id:'same',location:{path:revision+'.go'}}]};
+        return {job:{id:m.id!,binding_id:'/repo',operation:m.operation!,state:'succeeded',sequence:1,started_at:'now',result}};
+    });
+    f.choose('/repo');
+    await waitFor(()=>expect(f.r.getByText('Entry points')).toBeTruthy());
+    fireEvent.click(f.r.getByRole('tab',{name:'Search'}));
+    const field=f.r.getByLabelText('Search source');
+    fireEvent.input(field,{target:{value:'needle'}});
+    fireEvent.submit(field.closest('form')!);
+    fireEvent.click(await f.r.findByText('one.go'));
+    await f.r.findByText('function-one');
+    fireEvent.click(f.r.getByText('More results'));
+    await f.r.findByText('function-two');
+    expect(f.r.queryByText('one.go')).toBeNull();
+    expect(f.r.getByText('two.go')).toBeTruthy();
+    revision = 'three';
+    const push = (job:Partial<WireJob>)=>f.host.dispatchEvent(new CustomEvent('wash:msg',{detail:{
+        kind:'source_job',job:{binding_id:'/repo',sequence:2,state:'succeeded',...job}}}));
+    push({id:'history-read',operation:'history',result:{revision}});
+    push({id:'other',operation:'scan',binding_id:'/other',revision});
+    expect(f.sent.filter(m=>m.operation==='status')).toHaveLength(2);
+    push({id:'published',operation:'scan',revision});
+    push({id:'published',operation:'scan',revision});
+    await f.r.findByText('function-three');
+    expect(f.r.getByText('three.go')).toBeTruthy();
+    expect(f.sent.filter(m=>m.operation==='status')).toHaveLength(3);
+    expect(f.sent.filter(m=>m.operation==='search').at(-1)?.arguments).toEqual({root:'/repo',text:'needle',limit:40});
+    expect(f.sent.some(m=>m.operation==='scan'||m.operation==='open')).toBe(false);
+    expect(f.r.queryByRole('alert')).toBeNull();
+});
+
+it('keeps routine opens quiet while explaining changed and missing files', async () => {
+    let state = 'opened_stale';
+    const f = rejoinFixture(m => {
+        if (m.kind !== 'source_call') return;
+        const result = m.operation === 'status' ? {indexed:true} :
+            m.operation === 'overview' ? {components:[{id:'c',name:'Component'}]} :
+            {state,location:{path:'main.go'},definition:{name:'main'}};
+        return {job:{id:m.id!,binding_id:'/repo',operation:m.operation!,state:'succeeded',sequence:1,started_at:'now',result}};
+    });
+    f.choose('/repo');
+    fireEvent.click(await f.r.findByText('Component'));
+    const open = await f.r.findByText('Open in Wash');
+    fireEvent.click(open);
+    await f.r.findByText(/changed since indexing/);
+    state = 'missing_target';
+    fireEvent.click(open);
+    await f.r.findByText(/no longer available/);
+    state = 'opened';
+    fireEvent.click(open);
+    await waitFor(()=>expect(f.r.queryByText(/no longer available/)).toBeNull());
+    expect(f.r.container.textContent).not.toContain('opened:');
+});
+
 it('can still open the index when a saved job has expired', async () => {
     const f = rejoinFixture(m => {
         if (m.kind === 'source_job_get') return {error:{code:'invalid_argument',message:'job unavailable or expired',retryable:false}};
@@ -227,6 +292,7 @@ it('renders evidence and maps explicit native links and history controls',async(
  fireEvent.click(r.getByText('History'));await waitFor(()=>expect(r.getByText('No cached commits.')).toBeTruthy());
  expect(sent.filter(x=>x.operation==='history')[0].arguments).toEqual({root:'/repo',limit:40,ref:'HEAD',enrich:false});
  fireEvent.click(r.getByText('Load history'));expect(sent.filter(x=>x.operation==='history')[1].arguments).toEqual({root:'/repo',ref:'HEAD',enrich:true,max_commits:100,mode:'merge',limit:40});
+ await waitFor(()=>expect(sent.filter(x=>x.operation==='history').map(x=>(x.arguments as any).enrich)).toEqual([false,true,false]));
 });
 
 it('ignores unsafe stat metadata, refuses unsafe visible ranges, and sends only exact selectors',async()=>{
@@ -267,7 +333,7 @@ it('treats an unindexed folder as an empty state and resolves entry names throug
    let result:any=meta;
    if(m.operation==='status')result={...meta,indexed,freshness:'unknown'};
    if(m.operation==='scan'){indexed=true;result={...meta,read:4,reused:0,deleted:0};}
-   if(m.operation==='overview')result={...meta,components:[],entry_points:[{definition:'opaque-definition-id',kind:'go-main',condition:'build configuration not evaluated; role=unknown',provenance:{method:'declared-syntax',version:'v1',evidence:[]}}]};
+   if(m.operation==='overview')result={...meta,components:[],entry_points:[{definition:'opaque-definition-id',kind:'go-main',condition:'//go:build multicall; build configuration not evaluated; filename build tags=linux && amd64 (go1.26-known-platforms-v1; not evaluated); role=unknown; role_basis=unclassified',provenance:{method:'declared-syntax',version:'overview-v4',evidence:[]}}]};
    if(m.operation==='inspect')result={...meta,definition:{id:'opaque-definition-id',name:'main',kind:'function'},file:{id:'file',path:'cmd/server/main.go'},location:{root:meta.root,path:'cmd/server/main.go'},excerpt:'func main() {}'};
    reply.job={id:`j${++serial}`,binding_id:'b',operation:m.operation,state:'succeeded',sequence:1,started_at:'now',result};
   }else if(m.kind!=='source_subscribe')return;
@@ -279,7 +345,11 @@ it('treats an unindexed folder as an empty state and resolves entry names throug
  expect(sent.some(x=>x.operation==='overview'||x.operation==='scan')).toBe(false);
  fireEvent.click(r.getByText('Index folder'));
  await waitFor(()=>expect(r.getByRole('button',{name:'main'})).toBeTruthy());
- expect(r.getByText('cmd/server/main.go')).toBeTruthy();
+ expect(await r.findByText('cmd/server/main.go')).toBeTruthy();
+ expect(r.getByText('Go entry point')).toBeTruthy();
+ expect(r.getByText('multicall')).toBeTruthy();
+ expect(r.getByText('linux && amd64')).toBeTruthy();
+ expect(r.container.textContent).not.toMatch(/role=|declared-syntax|go-main|Reload/);
  expect(r.queryByRole('button',{name:'opaque-definition-id'})).toBeNull();
  expect(sent.find(x=>x.operation==='inspect')?.arguments).toMatchObject({id:'opaque-definition-id',revision:'r2'});
  expect(sent.some(x=>x.operation==='open')).toBe(false);

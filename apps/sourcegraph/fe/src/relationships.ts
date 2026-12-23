@@ -16,6 +16,24 @@ export type Node = {
     members?: string[];
 };
 export type Link = { from: string; to: string; edges: Edge[]; category: Category };
+// A single Go import can produce an edge to every file in its package.
+export const evidenceIDs = (link: Link) => [...new Set(link.edges.flatMap(e => e.provenance.evidence ?? []))];
+export function linkLabel(link: Link) {
+    const kind = link.edges[0].kind;
+    const count = kind === 'imports' ? evidenceIDs(link).length : link.edges.length;
+    return kind + (count > 1 ? ' ×' + count : '');
+}
+export function inferredReason(link: Link) {
+    const edge = link.edges[0];
+    if (edge.state !== 'candidate') return '';
+    if (edge.kind === 'imports') {
+        const files = new Set(link.edges.map(e => e.to)).size;
+        const count = evidenceIDs(link).length;
+        const summary = files > 1 ? `${count} ${count === 1 ? 'import' : 'imports'} · ${files} possible files. ` : '';
+        return summary + 'Go imports a package. The indexer can’t tell which files this code uses.';
+    }
+    return 'The call matches a function by name and scope. Its target hasn’t been checked by a compiler.';
+}
 export type Data = {nodes: Map<string, Node>; edges: Map<string, Edge>};
 export const empty = (): Data => ({nodes: new Map(), edges: new Map()});
 

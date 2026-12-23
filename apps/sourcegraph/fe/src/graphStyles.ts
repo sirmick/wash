@@ -35,7 +35,8 @@ export const graphStyles = `
 .rel .rel-world .rel-node:is(:hover,.selected){outline:2px solid ${t.accentBlue};outline-offset:2px}
 .rel-bottom,.rel-sites{border-top:1px solid ${t.borderMenu};border-bottom:0;gap:10px}
 .rel-bottom{color:${t.fgMuted}}
-.rel-key{color:${t.accentAmber}}
+.rel .rel-bottom button.rel-key{color:${t.accentAmber};display:flex;align-items:center;gap:4px;padding:0}
+.rel-sites>span{flex:1 1 240px;line-height:1.45}
 .rel-zoom{margin-left:auto}
 .rel-sites{overflow:auto;max-height:85px}
 .rel-list{flex:1;overflow:auto;padding:12px}

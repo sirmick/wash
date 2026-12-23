@@ -1,9 +1,9 @@
-import { For, Show, createMemo, createSignal, createUniqueId, onCleanup, onMount } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount } from 'solid-js';
 import { Button, Menu, MenuItem, MenuSeparator, Checkbox, tokens } from '@wash/ui';
 import { ArrowLeft, ArrowRight, ChevronDown, FileCode, Folder, Globe, Box, Braces, List, Maximize, Minus, Network, Plus, SlidersHorizontal, CircleHelp } from 'lucide-solid';
 import { ancestors, display } from './controller';
 import type { RelatedRequest, RelatedResult, Path } from './generated/source';
-import { addPage, categories, defaults, empty, height, layout, neighborhood, options, width, type Filter, type Node, type Link } from './relationships';
+import { addPage, categories, defaults, empty, evidenceIDs, height, inferredReason, layout, linkLabel as label, neighborhood, options, width, type Filter, type Node, type Link } from './relationships';
 import { graphStyles } from './graphStyles';
 
 type Props = {
@@ -24,7 +24,6 @@ function Icon(p:{kind:string}) {
     return <Glyph size={16}/>;
 }
 const nodeTitle=(n:Node)=>n.title+ (['function','method'].includes(n.kind)?'()':'');
-const label=(l:Link)=>l.edges[0].kind+(l.edges.length>1?' ×'+l.edges.length:'');
 const edgeName=(l:Link)=>l.edges[0].state==='candidate'?'inferred':l.edges[0].state;
 const edgeColor=(l:Link)=>l.edges[0].state==='candidate'?tokens.accentAmber:l.edges[0].state==='confirmed'?tokens.accentBlue:tokens.fgMuted;
 
@@ -40,6 +39,7 @@ export function Relationships(p:Props) {
     const [expanded,setExpanded]=createSignal(new Set<string>());
     const [menu,setMenu]=createSignal<{node:Node;x:number;y:number}>();
     const [sites,setSites]=createSignal<Link>();
+    const [showKey,setShowKey]=createSignal(false);
     const [list,setList]=createSignal(false);
     const [sort,setSort]=createSignal('name');
     const [zoom,setZoom]=createSignal(1);
@@ -121,8 +121,9 @@ export function Relationships(p:Props) {
         else if(node.fact)void read(node.id,1);
     }
     function evidence(link: Link) {
+        setShowKey(false);
         setSites(link);
-        const id=link.edges[0].provenance.evidence?.[0];
+        const id=evidenceIDs(link)[0];
         if(id)inspect(id);
     }
     function toggle(key:Filter,on:boolean) {
@@ -151,6 +152,12 @@ export function Relationships(p:Props) {
             onDblClick={()=>navigate(id)} onContextMenu={e=>context(e,n)}>{nodeTitle(n)}</button>:<span>{nodeTitle(n)}</span>;
     };
     const closeOutside=(e:PointerEvent)=>{ if(!filterPanel?.contains(e.target as HTMLElement))setFilterOpen(false); };
+    // Keep the current center, depth, navigation history, filters and list mode.
+    // Only graph data and cursors belong to the previous index.
+    createEffect(on(() => p.revision, next => {
+        setRevision(next);
+        void read(center(),depth(),'',true);
+    }, {defer:true}));
     onMount(()=>{
         p.onReady(navigate);
         document.addEventListener('pointerdown',closeOutside,true);
@@ -164,7 +171,7 @@ export function Relationships(p:Props) {
         onCleanup(()=>{ro.disconnect(); if(viewport===el)viewport=undefined;});
     };
     return <section class="rel" aria-label="Relationships explorer" onKeyDown={e=>{
-        if(e.key==='Escape' && (filterOpen()||sites()||menu())){e.stopPropagation();setFilterOpen(false);setSites(undefined);setMenu(undefined);}
+        if(e.key==='Escape' && (filterOpen()||sites()||menu()||showKey())){e.stopPropagation();setFilterOpen(false);setSites(undefined);setMenu(undefined);setShowKey(false);}
     }}>
         <style>{graphStyles}</style>
         <div class="rel-tools">
@@ -230,7 +237,7 @@ export function Relationships(p:Props) {
                         </g>}</For>
                     </svg>
                     <For each={graph().routes}>{l=><button class="rel-line" style={{left:l.x+'px',top:l.y+'px',color:edgeColor(l)}}
-                        title={name(l.edges[0].from)+' → '+name(endpointID(l))+' · '+edgeName(l)+' · Inspect evidence'}
+                        title={inferredReason(l) || name(l.edges[0].from)+' → '+name(endpointID(l))+' · '+edgeName(l)+' · Inspect evidence'}
                         onClick={()=>evidence(l)}>{label(l)}</button>}</For>
                     <For each={graph().boxes}>{n=>
                         <button class="rel-node" data-kind={n.kind} data-node={n.id}
@@ -252,16 +259,23 @@ export function Relationships(p:Props) {
             </div>
         </Show>
         <Show when={sites()}>{link=><div class="rel-sites">
-            <span>{label(link())} · {edgeName(link())}</span>
-            <For each={link().edges.flatMap(e=>e.provenance.evidence??[])}>{(id,i)=>
+            <span>{inferredReason(link()) || label(link())+' · '+edgeName(link())}</span>
+            <For each={evidenceIDs(link())}>{(id,i)=>
                 <button aria-pressed={p.selected===id} onClick={()=>inspect(id)}>Evidence {i()+1}</button>
             }</For>
             <Button variant="icon" aria-label="Close evidence" onClick={()=>setSites(undefined)}>×</Button>
         </div>}</Show>
+        <Show when={showKey()}><div class="rel-sites">
+            <span><strong>Confirmed</strong> means the source shows the link directly, such as a file declaring a function.
+            {' '}<strong>Inferred</strong> means the indexer found a possible match. A Go import names a package, so several files can match. A call can match a function by name and scope.</span>
+            <Button variant="icon" aria-label="Close relationship guide" onClick={()=>setShowKey(false)}>×</Button>
+        </div></Show>
         <div class="rel-bottom">
             <span>{view().nodes.size} nodes · {view().links.length} relationships{pages().length?' shown · Partial graph':''}</span>
             <Show when={view().links.some(l=>l.edges[0].state==='confirmed')}><span style={{color:tokens.accentBlue}}>━ Confirmed</span></Show>
-            <Show when={view().links.some(l=>l.edges[0].state==='candidate')}><span class="rel-key">┄ Inferred</span></Show>
+            <Show when={view().links.some(l=>l.edges[0].state==='candidate')}>
+                <button class="rel-key" aria-expanded={showKey()} title="What does inferred mean?" onClick={()=>{setSites(undefined);setShowKey(!showKey());}}>┄ Inferred <CircleHelp size={13}/></button>
+            </Show>
             <Show when={pages()[0]}>{next=><Button size="sm" disabled={pending()} onClick={()=>void read(next().id,next().depth,next().cursor)}>More results</Button>}</Show>
             <Show when={expanded().size}><Button size="sm" onClick={()=>{setExpanded(new Set<string>());scheduleFit();}}>Collapse</Button></Show>
             <Show when={!list()}><div class="rel-zoom">

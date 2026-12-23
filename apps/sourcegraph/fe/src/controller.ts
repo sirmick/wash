@@ -114,7 +114,7 @@ export class Client {
         if (r.job!.error)
             throw r.job!.error;
         if (r.job!.state !== 'succeeded' || r.job!.result_unavailable || r.job!.result === undefined)
-            throw { code: r.job!.state === 'canceled' ? 'canceled' : 'io_failure', message: r.job!.outcome_unknown ? 'Job outcome unknown; check status.' : 'Job result unavailable. Reload reads explicitly.', retryable: false };
+            throw { code: r.job!.state === 'canceled' ? 'canceled' : 'io_failure', message: r.job!.outcome_unknown ? 'Job outcome unknown; check status.' : 'Job result unavailable.', retryable: false };
         return r.job!.result as Results[K];
     }
     dispose() { this.detached = true; for (const p of this.pending.values()) {
@@ -142,7 +142,7 @@ export class Pages<K extends View> {
                 return false;
             if (more && this.revision !== r.revision) {
                 this.stale = true;
-                throw { code: 'stale_revision', message: 'Revision changed. Reload explicitly.', current_revision: r.revision, retryable: false };
+                throw { code: 'stale_revision', message: 'The index changed during paging.', current_revision: r.revision, retryable: false };
             }
             if (more && this.result) {
                 const merged = { ...r } as any;
