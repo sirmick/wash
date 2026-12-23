@@ -60,7 +60,9 @@ func onReady(c *sdk.Conn, _ string, _ uint32) {
 			case <-c.Done():
 				return
 			case <-ticker.C:
-				m.Sweep()
+				if e := m.Sweep(); e != nil {
+					log.Printf("source lifecycle retention: %v", e)
+				}
 			}
 		}
 	}()

@@ -315,7 +315,12 @@ func (m *Manager) Subscribe(who Principal, id string, on bool) *p.APIError {
 	}
 	return nil
 }
-func (m *Manager) Sweep() { m.mu.Lock(); defer m.mu.Unlock(); m.sweepLocked() }
+func (m *Manager) Sweep() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sweepLocked()
+	return m.persistLocked()
+}
 func (m *Manager) sweepLocked() {
 	now := m.now()
 	for id, w := range m.workers {
