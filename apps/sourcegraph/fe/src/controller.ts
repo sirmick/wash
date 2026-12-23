@@ -30,6 +30,17 @@ export interface Saved {
 }
 export const initial: Saved = { root: '', binding: '', view: 'overview', query: '', selection: '', jobID: '' };
 export function display(v: S.Text | undefined): string { return v === undefined ? '' : typeof v === 'string' ? JSON.stringify(v).slice(1, -1) : `base64:${v.base64}`; }
+// A display window within the returned excerpt, never a second search/ranking
+// pass. The original hit and its exact Inspect selector remain unchanged.
+export function snippet(text: S.Text, query: string): string {
+    if (typeof text !== 'string') return display(text);
+    const lines = text.split('\n');
+    const term = query.trim().split(/\s+/)[0]?.toLowerCase();
+    const match = term ? lines.findIndex(line => line.toLowerCase().includes(term)) : -1;
+    const start = Math.max(0, match - 1);
+    const end = Math.min(lines.length, start + 4);
+    return `${start ? '…\n' : ''}${lines.slice(start, end).join('\n')}${end < lines.length ? '\n…' : ''}`;
+}
 export function ancestors(path: S.Path): S.Path[] {
     const bytes = typeof path === 'string' ? path : atob(path.base64);
     const out: S.Path[] = ['.'];

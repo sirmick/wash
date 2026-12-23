@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { Client, Pages, display, ancestors, terminal } from './controller';
+import { Client, Pages, display, snippet, ancestors, terminal } from './controller';
 import type { WireSDKRequest, WireJob } from './generated/source';
 const job = (fields: Partial<WireJob> = {}): WireJob => ({ id: 'j1', binding_id: 'b', operation: 'search', state: 'succeeded', sequence: 1, started_at: 'now', ...fields });
 describe('source transport and revision isolation', () => {
@@ -26,4 +26,12 @@ it('rejects unsafe request integers and non-finite values before serialization',
   await expect(c.call('b','inspect',{root:'/repo',id:'file',max_bytes})).rejects.toMatchObject({code:'invalid_argument'});
  }
  expect(sent).toHaveLength(0);c.dispose();
+});
+
+
+it('shows a display window around returned source without changing tagged values', () => {
+ expect(snippet('header\nsecond\nthird\nfunc run() {\n target()\n}\n', 'target')).toContain('target()');
+ expect(snippet('header\nsecond\nthird\nfunc run() {\n target()\n}\n', 'target').startsWith('…\n')).toBe(true);
+ expect(snippet('file header\nbody', 'path-only-match')).toBe('file header\nbody');
+ expect(snippet({base64:'/w=='}, 'anything')).toBe('base64:/w==');
 });

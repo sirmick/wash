@@ -64,7 +64,7 @@ it('renders evidence and maps explicit native links and history controls',async(
  expect(sent.some(x=>x.operation==='open')).toBe(false);
  fireEvent.click(r.getByText('Open in Wash'));await waitFor(()=>expect(sent.find(x=>x.operation==='open')?.arguments).toEqual({root:'/repo',revision:'r1',id:'component'}));
  fireEvent.click(r.getByText('Open root in Files'));expect(sent.filter(x=>x.operation==='open')[1].arguments).toEqual({root:'/repo',revision:'r1',directory:'.'});
- fireEvent.click(r.getByText('history'));await waitFor(()=>expect(r.getByText('No cached commits.')).toBeTruthy());
+ fireEvent.click(r.getByText('History'));await waitFor(()=>expect(r.getByText('No cached commits.')).toBeTruthy());
  expect(sent.filter(x=>x.operation==='history')[0].arguments).toEqual({root:'/repo',limit:40,ref:'HEAD',enrich:false});
  fireEvent.click(r.getByText('Load history'));expect(sent.filter(x=>x.operation==='history')[1].arguments).toEqual({root:'/repo',ref:'HEAD',enrich:true,max_commits:100,mode:'merge',limit:40});
 });
@@ -95,4 +95,33 @@ it('ignores unsafe stat metadata, refuses unsafe visible ranges, and sends only 
  fireEvent.click(r.getByText('Open in Wash'));
  expect(sent.find(x=>x.operation==='open')?.arguments).toEqual({root:'/repo',revision:'r1',id:'exact-id'});
  expect(JSON.stringify(sent)).not.toContain('mtime_ns');expect(JSON.stringify(sent)).not.toContain(String(unsafe));
+});
+
+it('treats an unindexed folder as an empty state and resolves entry names through Inspect', async () => {
+ const sent:WireSDKRequest[]=[];const host=document.createElement('div');let indexed=false;let serial=0;
+ const meta={root:{id:'root',host:'local',absolute_path:'/repo'},revision:'r2',coverage:[],diagnostics:[{severity:'warning',code:'parse_error',message:'Detailed parser recovery note'}],truncated:false};
+ (window as any).wash={sendAppMsg:(_i:string,m:WireSDKRequest)=>{
+  sent.push(m);let reply:any={kind:m.kind+'_ok',id:m.id};
+  if(m.kind==='source_select_root'||m.kind==='source_binding_get')reply.binding={binding_id:'b',root:'/repo'};
+  else if(m.kind==='source_call') {
+   let result:any=meta;
+   if(m.operation==='status')result={...meta,indexed,freshness:'unknown'};
+   if(m.operation==='scan'){indexed=true;result={...meta,read:4,reused:0,deleted:0};}
+   if(m.operation==='overview')result={...meta,components:[],entry_points:[{definition:'opaque-definition-id',kind:'go-main',condition:'build configuration not evaluated; role=unknown',provenance:{method:'declared-syntax',version:'v1',evidence:[]}}]};
+   if(m.operation==='inspect')result={...meta,definition:{id:'opaque-definition-id',name:'main',kind:'function'},file:{id:'file',path:'cmd/server/main.go'},location:{root:meta.root,path:'cmd/server/main.go'},excerpt:'func main() {}'};
+   reply.job={id:`j${++serial}`,binding_id:'b',operation:m.operation,state:'succeeded',sequence:1,started_at:'now',result};
+  }else if(m.kind!=='source_subscribe')return;
+  queueMicrotask(()=>host.dispatchEvent(new CustomEvent('wash:msg',{detail:reply})));
+ }};
+ const r=render(()=><App instance="i" host={host}/>);
+ fireEvent.input(r.getByLabelText('Absolute source folder'),{target:{value:'/repo'}});fireEvent.click(r.getByText('Select folder'));
+ await waitFor(()=>expect(r.getByText('This folder has no index yet')).toBeTruthy());
+ expect(sent.some(x=>x.operation==='overview'||x.operation==='scan')).toBe(false);
+ fireEvent.click(r.getByText('Build index'));
+ await waitFor(()=>expect(r.getByRole('button',{name:'main'})).toBeTruthy());
+ expect(r.getByText('cmd/server/main.go')).toBeTruthy();
+ expect(r.queryByRole('button',{name:'opaque-definition-id'})).toBeNull();
+ expect(sent.find(x=>x.operation==='inspect')?.arguments).toMatchObject({id:'opaque-definition-id',revision:'r2'});
+ expect(sent.some(x=>x.operation==='open')).toBe(false);
+ expect(r.getByText(/Detailed parser recovery note/).closest('details')?.open).toBe(false);
 });

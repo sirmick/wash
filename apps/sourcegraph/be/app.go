@@ -42,6 +42,7 @@ func ready(c *sdk.Conn, _ string, _ uint32) {
 	b := &bridge{conn: c, bus: sdk.NewBus(c), admitted: make(chan struct{}, 64)}
 	b.register()
 	sdk.HandlePersist(b.bus)
+	sdk.EnableFilePicker(c)
 }
 
 func (b *bridge) register() {
