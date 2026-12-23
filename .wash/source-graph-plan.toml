@@ -1,15 +1,15 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 91
+revision = 92
 
 [[node]]
   id = "M1"
   title = "Eight benchmark repositories ingested into separate useful indexes"
   template = "milestone"
   body = "Deliver a working standalone indexer and shared CLI/MCP operations; ingest pinned Wash, Redoubt, Flask, ripgrep, curl, fmt, Vite and Prometheus into separate indexes. Independent functional QA must verify coverage, useful retrieval/overview, refresh correctness, deterministic outputs, failure recovery and GC. See design/code-index/DESIGN.md and qa/corpus.lock.json."
-  state = "active"
-  revision = 8
+  state = "done"
+  revision = 92
 
 [[node]]
   id = "M2"
