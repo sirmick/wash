@@ -141,6 +141,21 @@ WS can't be reached, so the demo runs fine without one.
 
 Recipe lives in [`web/README.md`](web/README.md#deploy-as-static-html).
 
+## Profile a cold boot
+
+Use the production bundle (`pnpm run build` then `pnpm run preview` in
+`wash-vm/web` after staging the demo assets). Disable the browser cache
+and record network throttling and time to desktop mount. The dev server
+loads individual modules, which skews measurements on high-latency links.
+
+Separate browser and guest CPU time. A browser profile with Emscripten
+`--profiling-funcs` names the emulator functions. For guest hotspots,
+temporarily sample the PC, privilege level and address space after
+`riscv_cpu_interp` in [riscv_machine.c](tinyemu/riscv_machine.c). Match
+kernel PCs to the same build's `System.map` and use `go tool addr2line`
+with the matching multicall binary for Go PCs. Measure final timings
+without instrumentation.
+
 ## Future-self notes
 
 `NEXT-SESSION.md` is the rolling "where we left off" log — pick-up

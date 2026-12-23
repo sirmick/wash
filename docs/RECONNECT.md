@@ -6,6 +6,20 @@ docs/PTY_ROBUST.md (which covers the *channel/terminal* side of a
 reconnect — head ownership, scrollback replay, resync); this doc covers
 the *transport* side — detecting a dead socket and recovering it.
 
+## Trace an unexpected head change
+
+For a login-managed session, find the router's `--log-file` argument
+(`router-<session>.log`). Follow connection IDs across `read-idle reap`,
+`claim head` and `head left, promoting`. Reproduce with one tab hidden long
+enough to exercise the [idle watchdog](../internal/router/shell_session.go).
+Two foreground tabs can miss a background reconnect loop.
+
+If stalls coincide with reconnects, compare `transcript subscribed` entries
+for the same session. The [client](../apps/ai/fe/src/reconnect.ts) requests
+replay even for incremental updates. Check the logged `since` revision and
+whether the [server](../apps/agentd/be/transcript.go) accepted the epoch
+before concluding it resent the whole history.
+
 ## The problem: the laptop-suspend zombie
 
 A clean disconnect is easy: the OS sends a TCP FIN, the browser fires

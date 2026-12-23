@@ -73,6 +73,42 @@ Each verb exits non-zero on the first failing step. Pipe through `tee`, not
 
 ---
 
+## Reproduce a browser failure
+
+After `make e2e-test` has built the test binaries and installed Chromium,
+rerun one spec from the repository root with the same layout. For example:
+
+```sh
+WASH_E2E_SKIP_VM=1 WASH_E2E_MULTICALL=1 pnpm -C e2e exec playwright test tests/cli-open.spec.ts --workers=3
+```
+
+The [fixture](../e2e/fixtures/router.ts) otherwise selects `out/singlecall/`.
+That matters for commands like `xdg-open` whose behavior depends on the
+[dispatcher's invocation name](../cmd/wash/main.go). After code changes,
+rebuild with `make test-app` followed by `make TEST_APP=1 multicall` to
+refresh the helpers, dispatcher and app symlinks. For intermittent failures,
+add `--repeat-each=20` and compare with the base revision at the same worker
+count.
+
+### Real display failures
+
+If using vendored wlroots, keep the flag on every target that can rebuild
+the compositor. Check that the manifest probe loads before debugging guest
+timeouts. Its output is binary.
+
+```sh
+WLROOTS_VENDORED=1 make wash-display
+out/wash-display --wash-manifest >/dev/null
+WLROOTS_VENDORED=1 make display-torture TORTURE_ARGS='--grep crash'
+```
+
+The vendored build includes the absolute path to `out/lib` in its runtime
+search path. Rebuild in the checkout where you run the tests. Check the
+guest dependencies for the selected [scenario](../e2e/torture/) and inspect
+`tmp/torture/<run>/report.md` alongside the logs. The compositor announces
+the X display before the first client starts the lazy Xwayland process.
+Check whether a client maps a window before diagnosing a startup failure.
+
 ## Coverage
 
 ```sh
