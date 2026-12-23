@@ -1,0 +1,164 @@
+{
+  "status": "PASS",
+  "scope": "Final remaining-five project batch; all-eight project checks complete, final aggregation/manual evidence report pending",
+  "candidate": {
+    "api_reference_commit": "09b9986ce612df3568f0804d983c5e17227e64bf",
+    "binary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/codeindex",
+    "binary_sha256": "55830d05ca298e4f252c1e233ab1b19579aaa3d3c59b9db31844b9f5d2a86d99",
+    "binary_size": 32440783,
+    "driver_commit": "3feba8934c8064e78e4c300f67115fa55fc9c792",
+    "helper": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/oracle",
+    "helper_sha256": "9cf89716ad6c2261f220a009c8c27612d030538cc9a11a542b2438497a704684",
+    "helper_source_sha256": "971e540a989f9aa120ed53789aa564811cd21a0148f5beecb4f77615b34bd5d3",
+    "module": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/product-a8d5c42a/codeindex",
+    "module_tree": "8be8cb2d1d42b875c4f3d41265ff8baef9cb9cfb",
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "source_commit": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+    "source_tree": "69d208d2830c67e2de9e3a9c61a5333e9fedf481"
+  },
+  "projects": [
+    {
+      "driver": "a95424deba7a61efdb127ec1224487532f7fa4c9",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/flask/index.sqlite",
+      "index_bytes": 19927040,
+      "maintenance": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/maintenance/flask/report.json",
+      "primary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/flask/primary.json",
+      "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+      "project": "flask",
+      "revision": "a8fedf96e2dea9ea8b29d7284a69343021d0e8714828ab53add4efab33197edb",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/flask",
+      "root_identity": {
+        "absolute_path": "/home/mcloonan/wash/tmp/source-graph-corpus/flask",
+        "host": "local",
+        "id": "de3d8b6cafff687639fbe39fb84209941abef948646fafdb2f198276fdb55cb3"
+      },
+      "status": "PASS",
+      "supplement": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/flask/result.json"
+    },
+    {
+      "driver": "a95424deba7a61efdb127ec1224487532f7fa4c9",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/ripgrep/index.sqlite",
+      "index_bytes": 52191232,
+      "maintenance": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/maintenance/ripgrep/report.json",
+      "primary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/ripgrep/primary.json",
+      "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+      "project": "ripgrep",
+      "revision": "4cd7f3645a8e929e4af1d6e88368039810871aef1c2f0183e039b24c1523b37f",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/ripgrep",
+      "root_identity": {
+        "absolute_path": "/home/mcloonan/wash/tmp/source-graph-corpus/ripgrep",
+        "host": "local",
+        "id": "318a0e9838bb1cce3cd3fb332ed70e0123fac6f2f571ad205fbd0d09db4d3689"
+      },
+      "status": "PASS",
+      "supplement": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/ripgrep/result.json"
+    },
+    {
+      "driver": "a95424deba7a61efdb127ec1224487532f7fa4c9",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/curl/index.sqlite",
+      "index_bytes": 260603904,
+      "maintenance": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/maintenance/curl/report.json",
+      "primary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/curl/primary.json",
+      "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+      "project": "curl",
+      "revision": "fe08d4bdd65deca2e901a10ac5bea69bf867ab98f52ac8abaa6e004861d5d07e",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/curl",
+      "root_identity": {
+        "absolute_path": "/home/mcloonan/wash/tmp/source-graph-corpus/curl",
+        "host": "local",
+        "id": "b7027399936397a3366c7516fb3c38c9b87725bdfe40b5af853c1245772c6e50"
+      },
+      "status": "PASS",
+      "supplement": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/curl/result.json"
+    },
+    {
+      "driver": "a95424deba7a61efdb127ec1224487532f7fa4c9",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/fmt/index.sqlite",
+      "index_bytes": 58175488,
+      "maintenance": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/maintenance/fmt/report.json",
+      "primary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/fmt/primary.json",
+      "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+      "project": "fmt",
+      "revision": "2e2d1c81064d22e675e316221f540800e6acb31dca2ccd9114d3f1df9172cf5d",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/fmt",
+      "root_identity": {
+        "absolute_path": "/home/mcloonan/wash/tmp/source-graph-corpus/fmt",
+        "host": "local",
+        "id": "8b9911fd0eae388ed68ba87b3e111ec35ee221d02bbd1c631ff8e4c3d4c31a24"
+      },
+      "status": "PASS",
+      "supplement": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/fmt/result.json"
+    },
+    {
+      "driver": "a95424deba7a61efdb127ec1224487532f7fa4c9",
+      "index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/indexes/vite/index.sqlite",
+      "index_bytes": 141180928,
+      "maintenance": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/maintenance/vite/report.json",
+      "primary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/vite/primary.json",
+      "product": "a8d5c42a1bca33e10bf0629ad6ae71c88a1e3d83",
+      "project": "vite",
+      "revision": "be1871d088670c196df295623d68f57dad9965938f512501f127984e69f7ec9d",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/vite",
+      "root_identity": {
+        "absolute_path": "/home/mcloonan/wash/tmp/source-graph-corpus/vite",
+        "host": "local",
+        "id": "142049dc0392ab95831e91a16c2bb72c0c47ee4f8aea94cbb51c319261f6bab2"
+      },
+      "status": "PASS",
+      "supplement": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/vite/result.json"
+    }
+  ],
+  "initial_scans": [
+    {
+      "project": "flask",
+      "command": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/commands/0001-scan/command.json",
+      "elapsed_seconds": 0.6161304395645857,
+      "peak_rss_kib": 154224
+    },
+    {
+      "project": "ripgrep",
+      "command": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/commands/0139-scan/command.json",
+      "elapsed_seconds": 0.967074609361589,
+      "peak_rss_kib": 230676
+    },
+    {
+      "project": "curl",
+      "command": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/commands/0253-scan/command.json",
+      "elapsed_seconds": 4.478696991689503,
+      "peak_rss_kib": 760644
+    },
+    {
+      "project": "fmt",
+      "command": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/commands/0377-scan/command.json",
+      "elapsed_seconds": 1.419531213119626,
+      "peak_rss_kib": 361376
+    },
+    {
+      "project": "vite",
+      "command": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/final-a8d5c42a/batches/03-remaining-five/commands/0490-scan/command.json",
+      "elapsed_seconds": 3.224967780523002,
+      "peak_rss_kib": 422748
+    }
+  ],
+  "functional_binary_cgo_enabled": 1,
+  "release_builds": "Orchestrator supplies separately",
+  "vite_tracked_node_modules_paths": [
+    "packages/vite/src/node/__tests__/fixtures/config/native-compat/json-named-import-bare/node_modules/some-pkg/package.json",
+    "packages/vite/src/node/__tests__/fixtures/config/native-compat/json-named-import-ok/node_modules/some-pkg/package.json",
+    "packages/vite/src/node/__tests__/fixtures/glob-exports/node_modules/my-pkg/dist/index.js",
+    "packages/vite/src/node/__tests__/fixtures/glob-exports/node_modules/my-pkg/dist/public.js",
+    "packages/vite/src/node/__tests__/fixtures/glob-exports/node_modules/my-pkg/dist/utils.js",
+    "packages/vite/src/node/__tests__/fixtures/glob-exports/node_modules/my-pkg/package.json",
+    "packages/vite/src/node/__tests__/fixtures/resolve-browser-false/node_modules/resolve-browser-false/index.js",
+    "packages/vite/src/node/__tests__/fixtures/resolve-browser-false/node_modules/resolve-browser-false/package.json",
+    "packages/vite/src/node/__tests__/optimizer/fixtures/lockfile-hash/yarn-patches/node_modules/.yarn-integrity",
+    "packages/vite/src/node/__tests__/optimizer/fixtures/lockfile-hash/yarn-state/node_modules/.yarn-state.yml",
+    "packages/vite/src/node/__tests__/plugins/fixtures/sass-package-resolution/node_modules/sass-pkg-with-index/index.scss",
+    "packages/vite/src/node/__tests__/plugins/fixtures/sass-package-resolution/node_modules/sass-pkg-with-index/main.scss",
+    "packages/vite/src/node/__tests__/plugins/fixtures/sass-package-resolution/node_modules/sass-pkg-with-index/package.json",
+    "packages/vite/src/node/__tests__/plugins/importGlob/fixture-a/node_modules/framework/pages/hello.page.js",
+    "playground/glob-import/root/dir/node_modules/hoge.js",
+    "playground/nested-deps/test-package-b/node_modules/test-package-a/index.js",
+    "playground/nested-deps/test-package-b/node_modules/test-package-a/package.json"
+  ]
+}
