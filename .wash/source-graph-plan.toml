@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 165
+revision = 176
 
 [[node]]
   id = "M1"
@@ -170,8 +170,8 @@ revision = 165
   parent = "M2"
   needs = ["m2-contracts"]
   body = "Register new app and package standalone codeindex alongside Wash using separate module/toolchain. Preserve existing main module deps/toolchain. Isolated builds only; no system install/restart/push."
-  state = "active"
-  revision = 102
+  state = "done"
+  revision = 176
 
 [[node]]
   id = "m2-contracts"
@@ -190,8 +190,9 @@ revision = 165
   parent = "M2"
   needs = ["m2-core", "m2-native", "m2-backend", "m2-agent", "m2-app", "m2-build", "m2-sdk-raw"]
   body = "Resident QA: isolated Wash/browser real build+search/graph/history, Files/Edit/image Open including line/col/stale/missing/host, CLI/MCP parity/root confinement/reviewer policy, cancel/reconnect job lifecycle. Preserve M1 corpus/indexes; use copies or dedicated fixtures. Report exactcommit/screenshots/tests/limits."
-  state = "todo"
-  revision = 122
+  state = "active"
+  revision = 167
+  overrides = ["2026-12-23: started by Orchestrator before m2-app (active), m2-build (reported): All backend/core/native/SDK/agent packages accepted. Root-owned UI and full build acceptance intentionally depend on independent integrated QA; run exact combined candidate to close those gates."]
 
 [[node]]
   id = "m2-core"
@@ -234,3 +235,13 @@ revision = 165
   body = "Add opt-in raw-JSON SDK handlers/calls/emits that preserve numbers and original duplicate fields until strict validation, while leaving legacy map handlers unchanged. Source service/app/agent consume it; actualpipe tests and existing SDK regression required."
   state = "done"
   revision = 156
+
+[[node]]
+  id = "m2-live-agent"
+  title = "Live agent launch Source provisioning"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-agent", "m2-backend", "m2-sdk-raw"]
+  body = "Repair final integrated QA thread m2-qa-live-agent-source-injection. Reproduce actual agent_start dispatch with real SDK/router/service and fake ACP; preserve trusted grants, lifecycle and response correlation. Independent review and resident QA retest required."
+  state = "active"
+  revision = 175
