@@ -3,6 +3,7 @@ import { display } from './controller';
 
 export const categories = ['Callers', 'Callees', 'Imports', 'Imported by', 'Contains', 'Defined in'] as const;
 export type Category = typeof categories[number];
+export type GraphScope = 'Callers' | 'Callees';
 export const options = [...categories, 'Inferred relationships', 'Unresolved references', 'External dependencies'] as const;
 export type Filter = typeof options[number];
 export const defaults = new Set<Filter>([...categories, 'Inferred relationships']);

@@ -5,15 +5,17 @@ import { ancestors, display } from './controller';
 import type { RelatedRequest, RelatedResult, Path } from './generated/source';
 import { addPage, categories, defaults, empty, evidenceIDs, height, inferredReason, layout, linkLabel as label, neighborhood, options, width, type Filter, type Node, type Link } from './relationships';
 import { graphStyles } from './graphStyles';
+import type { GraphScope } from './relationships';
 
 type Props = {
     initial: string;
+    scope?: GraphScope;
     revision?: string;
     selected: string;
     fetch: (params: Omit<RelatedRequest,'root'>) => Promise<RelatedResult>;
     select: (id:string, revision:string) => void;
     focus: (id:string) => void;
-    onReady: (navigate?: (id:string)=>void) => void;
+    onReady: (navigate?: (id:string,scope?:GraphScope)=>void) => void;
     open: (selector:{id:string}|{directory:Path}, revision:string) => void;
     fail: (e:unknown) => void;
 };
@@ -34,7 +36,8 @@ export function Relationships(p:Props) {
     const [data,setData]=createSignal(empty());
     const [pending,setPending]=createSignal(false);
     const [depth,setDepth]=createSignal(1);
-    const [filters,setFilters]=createSignal(new Set(defaults));
+    const scoped=(scope?:GraphScope)=>scope ? new Set<Filter>([scope,'Inferred relationships']) : new Set(defaults);
+    const [filters,setFilters]=createSignal(scoped(p.scope));
     const [filterOpen,setFilterOpen]=createSignal(false);
     const [expanded,setExpanded]=createSignal(new Set<string>());
     const [menu,setMenu]=createSignal<{node:Node;x:number;y:number}>();
@@ -159,7 +162,11 @@ export function Relationships(p:Props) {
         void read(center(),depth(),'',true);
     }, {defer:true}));
     onMount(()=>{
-        p.onReady(navigate);
+        p.onReady((id,scope)=>{
+            setFilters(scoped(scope));
+            if(center()===id){inspect(id);setSites(undefined);scheduleFit();}
+            else navigate(id);
+        });
         document.addEventListener('pointerdown',closeOutside,true);
         void read(center(),1);
     });
@@ -182,7 +189,7 @@ export function Relationships(p:Props) {
                 const d=Number(e.currentTarget.value);setDepth(d);void read(center(),d,'',true);
             }}><option>1</option><option>2</option><option>3</option></select></label>
             <div ref={filterPanel}>
-                <Button size="sm" aria-expanded={filterOpen()} onClick={()=>setFilterOpen(!filterOpen())}><SlidersHorizontal size={13}/> Filters <ChevronDown size={12}/></Button>
+                <Button size="sm" aria-expanded={filterOpen()} onClick={()=>setFilterOpen(!filterOpen())}><SlidersHorizontal size={13}/> {filters().size===2 && filters().has('Inferred relationships') ? categories.find(c=>filters().has(c)) ?? 'Filters':'Filters'} <ChevronDown size={12}/></Button>
                 <Show when={filterOpen()}><div class="rel-filters">
                     <For each={options}>{key=><Checkbox label={key} checked={filters().has(key)} onChange={v=>toggle(key,v)}/>}</For>
                     <Button size="sm" onClick={()=>{setFilters(new Set(defaults));setSites(undefined);scheduleFit();}}>Reset filters</Button>

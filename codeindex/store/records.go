@@ -199,7 +199,10 @@ func (p *Publication) insertFile(ctx context.Context, f model.FileFacts, src, pa
 	if rec.Path == "go.mod" || strings.HasSuffix(string(rec.Path), "/go.mod") {
 		thin.Chunks = f.Chunks
 	}
-	header, e := encode(thin)
+	header, e := encode(struct {
+		model.FileFacts
+		Lines lineCounts `json:"lines"`
+	}{thin, countLines(rec.Language, src)})
 	if e != nil {
 		return classify(e)
 	}
@@ -266,7 +269,7 @@ func (p *Publication) insertFile(ctx context.Context, f model.FileFacts, src, pa
 	return nil
 }
 
-func (s *snapshot) lookup(ctx context.Context, id model.ID) (model.FileRecord, []byte, string, []byte, error) {
+func (s *snapshot) lookup(ctx context.Context, id model.ID, navigation *model.FileFacts) (model.FileRecord, []byte, string, []byte, error) {
 	var record, packed, src []byte
 	var kind, slot int
 	e := s.tx.QueryRowContext(ctx, "SELECT record,facts,source,n.kind,n.slot FROM fact_index n JOIN files USING(fid) JOIN bodies USING(fid) WHERE n.id=?", idBytes(id)).Scan(&record, &packed, &src, &kind, &slot)
@@ -277,12 +280,18 @@ func (s *snapshot) lookup(ctx context.Context, id model.ID) (model.FileRecord, [
 	if e = json.Unmarshal(record, &rec); e != nil {
 		return rec, nil, "", nil, e
 	}
-	if kind == fileNode {
+	if kind == fileNode && navigation == nil {
 		return rec, nil, "file", src, nil
 	}
 	f, e := unpackFacts(record, packed, src)
 	if e != nil {
 		return rec, nil, "", nil, e
+	}
+	if navigation != nil {
+		*navigation = f
+	}
+	if kind == fileNode {
+		return rec, nil, "file", src, nil
 	}
 	var name string
 	var v any

@@ -308,5 +308,10 @@ func (p *Publication) updateOverview(ctx context.Context, fs []model.FileFacts, 
 		sort.Slice(built.Components, func(i, j int) bool { return built.Components[i].ID < built.Components[j].ID })
 		sort.Slice(built.EntryPoints, func(i, j int) bool { return built.EntryPoints[i].Definition < built.EntryPoints[j].Definition })
 	}
+	summary, err := projectSummary(ctx, p.tx)
+	if err != nil {
+		return err
+	}
+	built.Project = summary
 	return savePayload(ctx, p.tx, "overview", built)
 }

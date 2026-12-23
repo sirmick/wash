@@ -84,6 +84,12 @@ func (s *snapshot) Overview(ctx context.Context, r model.OverviewRequest) (model
 	if e != nil {
 		return model.OverviewResult{}, e
 	}
+	if out.Project == nil && s.st.Revision != "" {
+		out.Project, e = projectSummary(ctx, s.tx)
+		if e != nil {
+			return model.OverviewResult{}, e
+		}
+	}
 	a, b := bounds(len(out.Components), off, n)
 	out.Page = next(s.st.Revision, key, b, len(out.Components))
 	out.Components = out.Components[a:b]
@@ -112,7 +118,12 @@ func (s *snapshot) Search(ctx context.Context, r model.SearchRequest) (model.Sea
 		return out, e
 	}
 	if strings.TrimSpace(r.Text) == "" {
-		return out, api(model.InvalidArgument, "search text required")
+		if r.Mode != "files" && r.Mode != "symbols" {
+			return out, api(model.InvalidArgument, "search text required")
+		}
+	}
+	if r.Mode != "" || r.SymbolKind != "" {
+		return s.explore(ctx, r, key, off, n)
 	}
 	table := "current_fts"
 	columns := "id,path,span,text,-bm25(current_fts),(SELECT json_extract(record,'$.content') FROM files WHERE files.path=current_fts.path)"
@@ -220,7 +231,11 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 		out.Truncated = b.Truncated
 		return out, nil
 	}
-	rec, data, kind, src, e := s.lookup(ctx, r.ID)
+	var facts *model.FileFacts
+	if r.Navigation {
+		facts = new(model.FileFacts)
+	}
+	rec, data, kind, src, e := s.lookup(ctx, r.ID, facts)
 	if errors.Is(e, sql.ErrNoRows) {
 		return s.inspectNode(ctx, r)
 	}
@@ -314,6 +329,12 @@ func (s *snapshot) Inspect(ctx context.Context, r model.InspectRequest) (model.I
 	rg, _ := model.RangeFor(src, left, right)
 	out.ExcerptRange = &rg
 	out.Excerpt = model.Text(src[left:right])
+	if facts != nil {
+		out.Links, e = s.sourceLinks(ctx, facts, src, left, right)
+		if e != nil {
+			return model.InspectResult{}, e
+		}
+	}
 	return out, nil
 }
 func (s *snapshot) Related(ctx context.Context, r model.RelatedRequest) (model.RelatedResult, error) {
@@ -451,6 +472,7 @@ func (s *snapshot) buildOverview(ctx context.Context) (model.OverviewResult, err
 			return out, e
 		}
 		out.Components = append(out.Components, stored.Components...)
+		out.Project = stored.Project
 		out.EntryPoints = append(out.EntryPoints, stored.EntryPoints...)
 		out.Diagnostics = mergeDiagnostics(out.Diagnostics, stored.Diagnostics)
 		return out, nil

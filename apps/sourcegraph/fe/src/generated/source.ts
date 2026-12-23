@@ -2,8 +2,8 @@
 export const version = 1;
 export const apiVersion = 'source-v1';
 export const maxFrameBytes = 16777216;
-export const schemaHash = "e2ca24bb2914d1971c3394894aba234e9d85bc78b677889ecd2426fa3565c98d";
-export const catalog = {"history":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"enrich":{"type":"boolean"},"limit":{"type":"integer"},"max_commits":{"description":"Ingestion only: 0 means unlimited collection, independent of page limit","minimum":0,"type":"integer"},"mode":{"description":"Ingestion only: empty defaults to merge; replacement must be explicit","enum":["","merge","replace"],"type":"string"},"path":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"ref":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"inspect":{"additionalProperties":false,"properties":{"context_lines":{"type":"integer"},"historical":{"additionalProperties":false,"properties":{"blob":{"type":"string"},"commit":{"type":"string"},"parent_ordinal":{"type":"integer"},"path":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"side":{"type":"string"},"start_byte":{"type":"integer"}},"type":"object"},"id":{"type":"string"},"max_bytes":{"type":"integer"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"open":{"additionalProperties":false,"oneOf":[{"not":{"required":["directory"]},"required":["id"]},{"not":{"required":["id"]},"required":["directory"]}],"properties":{"directory":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}],"description":"Canonical root-relative directory; literal . explicitly selects the root"},"id":{"minLength":1,"type":"string"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"overview":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"limit":{"type":"integer"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"related":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"depth":{"description":"0 selects the default depth of 1","maximum":32,"minimum":0,"type":"integer"},"direction":{"type":"string"},"id":{"type":"string"},"include_candidates":{"type":"boolean"},"kinds":{"items":{"type":"string"},"type":"array"},"limit":{"type":"integer"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"scan":{"additionalProperties":false,"properties":{"exclusions":{"items":{"type":"string"},"type":"array"},"language_overrides":{"additionalProperties":{"type":"string"},"type":"object"},"root":{"type":"string"},"verify":{"type":"boolean"},"workers":{"type":"integer"}},"type":"object"},"search":{"additionalProperties":false,"properties":{"corpus":{"type":"string"},"cursor":{"type":"string"},"language":{"type":"string"},"limit":{"type":"integer"},"path_prefix":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"revision":{"type":"string"},"root":{"type":"string"},"text":{"type":"string"}},"type":"object"},"status":{"additionalProperties":false,"properties":{"root":{"type":"string"}},"type":"object"}} as const;
+export const schemaHash = "b0420d1422911737b5e8cd4ae8cdcc01089d7a103ab4b80403a58f59b5b09ad0";
+export const catalog = {"history":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"enrich":{"type":"boolean"},"limit":{"type":"integer"},"max_commits":{"description":"Ingestion only: 0 means unlimited collection, independent of page limit","minimum":0,"type":"integer"},"mode":{"description":"Ingestion only: empty defaults to merge; replacement must be explicit","enum":["","merge","replace"],"type":"string"},"path":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"ref":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"inspect":{"additionalProperties":false,"properties":{"context_lines":{"type":"integer"},"historical":{"additionalProperties":false,"properties":{"blob":{"type":"string"},"commit":{"type":"string"},"parent_ordinal":{"type":"integer"},"path":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"side":{"type":"string"},"start_byte":{"type":"integer"}},"type":"object"},"id":{"type":"string"},"max_bytes":{"type":"integer"},"navigation":{"type":"boolean"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"open":{"additionalProperties":false,"oneOf":[{"not":{"required":["directory"]},"required":["id"]},{"not":{"required":["id"]},"required":["directory"]}],"properties":{"directory":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}],"description":"Canonical root-relative directory; literal . explicitly selects the root"},"id":{"minLength":1,"type":"string"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"overview":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"limit":{"type":"integer"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"related":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"depth":{"description":"0 selects the default depth of 1","maximum":32,"minimum":0,"type":"integer"},"direction":{"type":"string"},"id":{"type":"string"},"include_candidates":{"type":"boolean"},"kinds":{"items":{"type":"string"},"type":"array"},"limit":{"type":"integer"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"scan":{"additionalProperties":false,"properties":{"exclusions":{"items":{"type":"string"},"type":"array"},"language_overrides":{"additionalProperties":{"type":"string"},"type":"object"},"root":{"type":"string"},"verify":{"type":"boolean"},"workers":{"type":"integer"}},"type":"object"},"search":{"additionalProperties":false,"properties":{"corpus":{"type":"string"},"cursor":{"type":"string"},"language":{"type":"string"},"limit":{"type":"integer"},"mode":{"type":"string"},"path_prefix":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"revision":{"type":"string"},"root":{"type":"string"},"symbol_kind":{"type":"string"},"text":{"type":"string"}},"type":"object"},"status":{"additionalProperties":false,"properties":{"root":{"type":"string"}},"type":"object"}} as const;
 export interface APIError {
   code: ErrorCode;
   message: string;
@@ -163,6 +163,7 @@ export type ID = string;
 export interface InspectRequest {
   root: string;
   revision?: Revision;
+  navigation?: boolean;
   id?: ID;
   historical?: HistoricalSource;
   max_bytes?: number;
@@ -173,6 +174,7 @@ export interface InspectResult {
   revision: Revision;
   coverage: Array<Coverage> | null;
   diagnostics: Array<Diagnostic> | null;
+  links?: Array<SourceLink> | null;
   historical?: HistoricalSource;
   location?: Location;
   component?: Component;
@@ -183,6 +185,14 @@ export interface InspectResult {
   excerpt: Text;
   excerpt_range?: Range;
   truncated: boolean;
+}
+export interface LanguageSummary {
+  language: string;
+  files: number;
+  lines: number;
+  code: number;
+  comments: number;
+  blank: number;
 }
 export interface Location {
   kind?: FileKind;
@@ -221,6 +231,7 @@ export interface OverviewResult {
   diagnostics: Array<Diagnostic> | null;
   next_cursor?: string;
   truncated: boolean;
+  project?: ProjectSummary;
   components: Array<Component> | null;
   entry_points: Array<EntryPoint> | null;
 }
@@ -235,6 +246,14 @@ export interface Progress {
   phase: string;
   files_done: number;
   files_total: number;
+}
+export interface ProjectSummary {
+  readme?: RelatedNode;
+  languages: Array<LanguageSummary> | null;
+  tests: number;
+  generated: number;
+  vendored: number;
+  symbol_kinds: Array<string> | null;
 }
 export interface Provenance {
   method: string;
@@ -315,6 +334,9 @@ export interface ScanResult {
 }
 export type SearchCorpus = string;
 export interface SearchHit {
+  file_id?: ID;
+  kind?: string;
+  symbols?: Array<SymbolSummary> | null;
   id: ID;
   location?: Location;
   commit?: string;
@@ -326,6 +348,8 @@ export interface SearchRequest {
   revision?: Revision;
   limit?: number;
   cursor?: string;
+  mode?: string;
+  symbol_kind?: string;
   text: string;
   corpus?: SearchCorpus;
   language?: string;
@@ -342,6 +366,16 @@ export interface SearchResult {
 }
 export type Severity = string;
 export type SourceKind = string;
+export interface SourceLink {
+  start: number;
+  end: number;
+  name: string;
+  kind: string;
+  signature?: string;
+  targets?: Array<RelatedNode> | null;
+  state: EdgeState;
+  partial?: boolean;
+}
 export interface Stat {
   mode: number;
   size: number;
@@ -367,6 +401,12 @@ export interface StatusResult {
   job?: Progress;
 }
 export type Support = string;
+export interface SymbolSummary {
+  id: ID;
+  name: string;
+  kind: string;
+  line?: number;
+}
 export type Text = string | { base64: string };
 export interface WireAPIError {
   code: string;

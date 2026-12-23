@@ -56,7 +56,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		if key == "json" {
 			continue
 		}
-		boolFlag := key == "verify" || key == "enrich" || key == "include-candidates"
+		boolFlag := key == "verify" || key == "enrich" || key == "include-candidates" || key == "navigation"
 		if !has {
 			if boolFlag {
 				value = "true"
@@ -92,7 +92,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 					return fail(invalid(err.Error()))
 				}
 				fields[key] = n
-			case "verify", "enrich", "include_candidates":
+			case "verify", "enrich", "include_candidates", "navigation":
 				b, err := strconv.ParseBool(value)
 				if err != nil {
 					return fail(invalid(err.Error()))

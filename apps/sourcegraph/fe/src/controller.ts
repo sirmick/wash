@@ -25,6 +25,10 @@ export interface Saved {
     binding: string;
     view: View;
     query: string;
+    mode?: 'all'|'symbols'|'files'|'text';
+    language?: string;
+    symbolKind?: string;
+    prefix?: string;
     selection: string;
     jobID: string;
     tab?: View | 'log';
@@ -146,7 +150,7 @@ export class Pages<K extends View> {
             }
             if (more && this.result) {
                 const merged = { ...r } as any;
-                for (const key of ['components', 'entry_points', 'hits', 'edges', 'commits', 'changes'])
+                for (const key of ['components', 'hits', 'edges', 'commits', 'changes'])
                     if (key in r)
                         merged[key] = [...((this.result as any)[key] ?? []), ...((r as any)[key] ?? [])];
                 this.result = merged;

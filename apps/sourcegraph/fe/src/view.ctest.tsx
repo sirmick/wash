@@ -92,7 +92,7 @@ it('refreshes a published revision once and replaces stale pages without replayi
     await f.r.findByText('function-three');
     expect(f.r.getByText('three.go')).toBeTruthy();
     expect(f.sent.filter(m=>m.operation==='status')).toHaveLength(3);
-    expect(f.sent.filter(m=>m.operation==='search').at(-1)?.arguments).toEqual({root:'/repo',text:'needle',limit:40});
+    expect(f.sent.filter(m=>m.operation==='search').at(-1)?.arguments).toEqual({root:'/repo',text:'needle',limit:40,mode:'all'});
     expect(f.sent.some(m=>m.operation==='scan'||m.operation==='open')).toBe(false);
     expect(f.r.queryByRole('alert')).toBeNull();
 });
@@ -285,7 +285,7 @@ it('renders evidence and maps explicit native links and history controls',async(
  chooseFolder(r, '/repo');
  await waitFor(()=>expect(r.getByText('Core')).toBeTruthy());fireEvent.click(r.getByText('Core'));
  await waitFor(()=>expect(r.getByText('base64:/w==')).toBeTruthy());
- expect(sent.find(x=>x.operation==='inspect')?.arguments).toEqual({root:'/repo',revision:'r1',id:'component',max_bytes:8192,context_lines:3});
+ expect(sent.find(x=>x.operation==='inspect')?.arguments).toEqual({root:'/repo',revision:'r1',id:'component',max_bytes:8192,context_lines:3,navigation:true});
  expect(sent.some(x=>x.operation==='open')).toBe(false);
  fireEvent.click(r.getByText('Open in Wash'));await waitFor(()=>expect(sent.find(x=>x.operation==='open')?.arguments).toEqual({root:'/repo',revision:'r1',id:'component'}));
  fireEvent.click(r.getByTestId('source-menu-file')); await waitFor(()=>expect(document.body.textContent).toContain('Open folder in Files')); fireEvent.click(screen.getByText('Open folder in Files')); expect(sent.filter(x=>x.operation==='open')[1].arguments).toEqual({root:'/repo',revision:'r1',directory:'.'});

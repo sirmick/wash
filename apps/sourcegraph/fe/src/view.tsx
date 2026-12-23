@@ -1,11 +1,14 @@
 import { For, Show, createSignal, onCleanup, onMount } from 'solid-js';
-import { Button, FilePicker, SearchField, MenuBar, Menu, MenuItem, MenuSeparator, Tab, Splitter, StatusBar, createAppBus, tokens } from '@wash/ui';
+import { Button, FilePicker, Markdown, MenuBar, Menu, MenuItem, MenuSeparator, Tab, Splitter, StatusBar, createAppBus, tokens } from '@wash/ui';
+import { Hit, Project, SearchTools } from './Explore';
+import { exploreStyles } from './exploreStyles';
+import type { GraphScope } from './relationships';
 import { FolderOpen } from 'lucide-solid';
 import type * as S from './generated/source';
 import { Log } from './Log';
 import { Relationships } from './Relationships';
 import { Breadcrumbs, SourcePreview } from './SourcePreview';
-import { Client, Pages, initial, display, snippet, terminal, integerLabel, rangeLabel, type Saved, type View } from './controller';
+import { Client, Pages, initial, display, terminal, integerLabel, rangeLabel, type Saved, type View } from './controller';
 export function App(props: {
     instance: string;
     host: HTMLElement;
@@ -18,15 +21,18 @@ export function App(props: {
     const [status, setStatus] = createSignal<S.StatusResult>();
     const [result, setResult] = createSignal<S.OverviewResult | S.SearchResult | S.RelatedResult | S.HistoryResult>();
     const [inspect, setInspect] = createSignal<S.InspectResult>();
+    const [project,setProject] = createSignal<S.ProjectSummary>();
+    const [trail,setTrail] = createSignal<string[]>([]);
+    const [ahead,setAhead] = createSignal<string[]>([]);
     const [entities, setEntities] = createSignal<Record<string, S.InspectResult>>({});
     const [job, setJob] = createSignal<S.WireJob>();
     const [activeTab, setActiveTab] = createSignal<View | 'log'>('overview');
     const [logs, setLogs] = createSignal<string[]>([]);
     const [split, setSplit] = createSignal(65);
     let body!: HTMLDivElement;
-    let centerGraph: ((id:string)=>void) | undefined;
+    let centerGraph: ((id:string,scope?:GraphScope)=>void) | undefined;
     const running = () => !!job() && !terminal(job()!);
-    const hasQuery = () => !!saved().query.trim();
+    const hasQuery = () => !!saved().query.trim() || saved().mode==='files' || saved().mode==='symbols';
     const canLoad = (view: View) => !!status()?.indexed && (view !== 'related' || !!saved().center || !!relatedID());
     const viewNames = {overview:'Overview',search:'Search',related:'Relationships',history:'History',log:'Log'};
     let lastJobLog = '';
@@ -38,7 +44,7 @@ export function App(props: {
     const showLog = () => { setActiveTab('log'); update({ tab: 'log' }); };
     const relatedID = () => inspect()?.historical || inspect()?.component ? '' :
         inspect()?.definition?.id ?? inspect()?.reference?.container ?? inspect()?.file?.id ?? '';
-    const [graphStart,setGraphStart] = createSignal<{id:string}>();
+    const [graphStart,setGraphStart] = createSignal<{id:string;scope?:GraphScope}>();
     const [graphRevision,setGraphRevision] = createSignal<string | undefined>(undefined, {equals:false});
     const [busy, setBusy] = createSignal(false);
     const [ref, setRef] = createSignal<S.RefName>('HEAD');
@@ -243,6 +249,7 @@ export function App(props: {
         selectionEpoch++;
         setEntities({});
         setInspect(undefined);
+        setTrail([]);setAhead([]);
         resetPage();
         if (!r.indexed) {
             setGraphStart(undefined);
@@ -250,12 +257,18 @@ export function App(props: {
             return;
         }
         const {view, selection, center} = saved();
+        if(view!=='overview'){
+            const info=await client.call(binding,'overview',{root,limit:1,revision:r.revision});
+            if(!currentBinding(binding,epoch)||request!==refreshEpoch)return;
+            setProject(info.project);
+            if(saved().view!==view)return;
+        }
         if (view === 'related' && center && graphStart() && centerGraph) {
             setGraphRevision(r.revision);
         } else if (canLoad(view)) {
             void load(view, false, false);
         }
-        if (selection) {
+        if (selection && saved().selection===selection) {
             await select(selection, r.revision, true);
             if (currentBinding(binding, epoch) && request === refreshEpoch && saved().view === 'related' &&
                 !saved().center && relatedID()) void load('related', false, false);
@@ -267,15 +280,18 @@ export function App(props: {
         setResult(undefined);
         setBusy(false);
     };
-    const editQuery = (query: string) => {
-        update({ query });
+    const editQuery = (patch: Partial<Saved>, submit=false) => {
+        update(patch);
         resetPage();
         setError(undefined);
+        if(submit) void load('search');
     };
-    const load = async (view: View = saved().view, more = false, activate = true, focus?:string) => {
-        if (!saved().binding || !canLoad(view))
+    const find = (query:string,mode:'files'|'text'|'symbols',language='') =>
+        editQuery({query,mode,language,prefix:'',symbolKind:''},true);
+    const load = async (view: View = saved().view, more = false, activate = true, focus?:string,scope?:GraphScope) => {
+        if (!saved().binding || (!canLoad(view)&&!(focus&&status()?.indexed)))
             return;
-        if (focus && centerGraph && saved().view==='related') {centerGraph(focus);return;}
+        if (focus && centerGraph && saved().view==='related') {centerGraph(focus,scope);return;}
         if(activate) { setActiveTab(view); update({tab:view}); setNotice(''); }
         setError(undefined);
         if (!more) {
@@ -288,13 +304,17 @@ export function App(props: {
                 const revision = status()?.revision;
                 setGraphRevision(revision);
                 update({center:id});
-                setGraphStart({id});
+                setGraphStart({id,scope});
                 return;
             }
             // Opening, restoring or reloading a blank Search is navigation only.
             if (view === 'search' && !hasQuery()) return;
             const common = { root: saved().root, limit: 40 };
-            const args = view === 'search' ? { ...common, text: saved().query } : view === 'history' ? { ...common, ref: ref(), enrich: false } : common;
+            const {query,mode,language,prefix,symbolKind} = saved();
+            const path = prefix?.trim().replace(/^\.\//,'').replace(/\/+$/,'');
+            const args = view === 'search' ? { ...common, text: query,mode:mode??'all',
+                ...(language&&{language}),...(path&&{path_prefix:path}),...(mode==='symbols'&&symbolKind&&{symbol_kind:symbolKind})
+            } : view === 'history' ? { ...common, ref: ref(), enrich: false } : common;
             page = new Pages(view, saved().binding, args as any);
         }
         setBusy(true);
@@ -303,6 +323,7 @@ export function App(props: {
             if (current && await current.load(client, more) && current === page) {
                 setResult(current.result);
                 const value = current.result;
+                if(value && 'components' in value)setProject(value.project);
                 if (value && 'entry_points' in value) void hydrate(value.entry_points?.map((e: S.EntryPoint) => e.definition) ?? [], value.revision);
             }
         }
@@ -326,6 +347,7 @@ export function App(props: {
         setInspect(undefined);
         setGraphStart(undefined);
         setGraphRevision(undefined);
+        setProject(undefined);setTrail([]);setAhead([]);
         setEntities({});
         setStatus(undefined);
         setJob(undefined);
@@ -346,17 +368,23 @@ export function App(props: {
     };
     const clearSelection = () => {
         selectionEpoch++;
+        setTrail([]);setAhead([]);
         setInspect(undefined);
         update({selection:''});
     };
-    const select = async (id: string, revision = result()?.revision, restoring = false) => {
+    const select = async (id: string, revision = result()?.revision, restoring = false, moving=false) => {
         if (saved().selection===id && inspect()?.revision===revision && inspect()) return;
+        const previous=saved().selection;
+        if(!restoring&&!moving&&previous&&previous!==id){
+            setTrail(old=>[...old,previous].slice(-50));setAhead([]);
+        }
         update({ selection: id });
         const epoch = ++selectionEpoch;
         setInspect(undefined);
         setError(undefined);
         try {
-        const r = await client.call(saved().binding, 'inspect', { root: saved().root, revision, id, max_bytes: 8192, context_lines: 3 });
+        const r = await client.call(saved().binding, 'inspect', { root: saved().root, revision, id,
+            max_bytes: project()?.readme?.id===id ? 65536 : 8192, context_lines: 3, navigation:true });
         if (epoch === selectionEpoch) {
             setInspect(r);
             remember(id, r);
@@ -368,6 +396,22 @@ export function App(props: {
         if (restoring && (e as S.APIError).code === 'not_found') clearSelection();
         else fail(e, 'Inspect');
     } };
+    const signature = async (id:string) => {
+        const r = await client.call(saved().binding,'inspect',{root:saved().root,id,revision:inspect()?.revision,max_bytes:512});
+        return typeof r.excerpt==='string' ? r.excerpt.split('\n')[0].trim() : '';
+    };
+    const jump = (id:string,scope?:GraphScope) => {
+        if(saved().view!=='related') void select(id,result()?.revision??inspect()?.revision);
+        void load('related',false,true,id,scope);
+    };
+    const move = (forward:boolean) => {
+        const id=(forward?ahead():trail()).at(-1);
+        if(!id)return;
+        const previous=saved().selection;
+        (forward?setAhead:setTrail)(old=>old.slice(0,-1));
+        (forward?setTrail:setAhead)(old=>[...old,previous]);
+        void select(id,status()?.revision,false,true);
+    };
     const open = (selector: {
         id: string;
     } | {
@@ -416,7 +460,7 @@ export function App(props: {
  .sg .empty-state{padding:48px 20px;text-align:center;color:${tokens.fgMuted}}.sg .search-snippet{margin:6px 0;color:${tokens.fg};font:${tokens.type.monoSm};max-height:5em;overflow:hidden}.sg .source-path{margin:4px 0}.sg .digest{font:${tokens.type.monoSm};overflow-wrap:anywhere}.sg .coverage-summary{padding:8px 0;font:${tokens.type.textSm}}
  .sg .source-log{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}.sg .source-log-accessible{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  @container sourcegraph (max-width:640px){.sg .body{grid-template-columns:minmax(0,1fr)!important}.sg .divider{display:none}.sg aside{border-left:0;border-top:1px solid ${tokens.borderMenu}}}
- `}</style>
+ ${exploreStyles}`}</style>
  <MenuBar testidPrefix="source-menu" menus={[
     {id:'file',label:'File',render:(at,close)=><Menu {...at} onDismiss={close}>
       <MenuItem label="Open folder…" trailing="Ctrl+O" onClick={()=>{close();setPicking(true);}}/>
@@ -442,20 +486,16 @@ export function App(props: {
  <div ref={body} class="body" style={{display:activeTab()==='log'?'none':'grid','grid-template-columns':saved().selection||inspect()?`minmax(0, ${split()}fr) 5px minmax(240px, ${100-split()}fr)`:'minmax(0,1fr)'}}>
  <main classList={{'rel-main':saved().view==='related'}}>
  <Show when={saved().view==='related' && graphStart()} keyed>{start=>
-    <Relationships initial={start.id} revision={graphRevision()} selected={saved().selection}
+    <Relationships initial={start.id} scope={start.scope} revision={graphRevision()} selected={saved().selection}
         fetch={args=>client.call(saved().binding,'related',{root:saved().root,...args})}
         focus={id=>update({center:id})} onReady={fn=>centerGraph=fn} select={select} open={open}
         fail={e=>fail(e,'Relationships')}/>
  }</Show>
  <Show when={saved().view === 'search' && status()?.indexed}>
-    <form class="controls" onSubmit={e => { e.preventDefault(); if (hasQuery() && !busy()) void load('search'); }}>
-        <SearchField aria-label="Search source" placeholder="Search code, symbols or paths" wrapperStyle={{flex:1}}
-            value={saved().query} onInput={e => editQuery(e.currentTarget.value)}/>
-        <Button type="submit" disabled={!hasQuery() || busy()}>Search</Button>
-    </form>
+    <SearchTools state={saved()} summary={project()} enabled={hasQuery()} busy={busy()} change={editQuery} submit={()=>void load('search')}/>
  </Show>
  <Show when={saved().view === 'history' && status()?.indexed}><div class="controls"><label>Ref <input aria-label="History ref" value={typeof ref() === 'string' ? ref() as string : display(ref())} onInput={e => setRef(e.currentTarget.value)}/></label><label>Max commits <input aria-label="Max commits" type="number" min="1" max="10000" value={maxCommits()} onInput={e => setMaxCommits(e.currentTarget.value)}/></label><Button disabled={running()} onClick={historyLoad}>Load history</Button><small>Cached reads only until Load history. Merge, bounded to {maxCommits()} commits.</small></div></Show>
- <Show when={!saved().binding}><section class="empty-state"><FolderOpen size={32}/><h2>Explore a source folder</h2><p>Choose a folder to find its files, symbols and starting points.</p><Button onClick={()=>setPicking(true)}>Open folder…</Button></section></Show><Show when={saved().binding && status() && !status()!.indexed}><section class="empty-state"><h2>This folder has no index yet</h2><p>Use Index folder to search source and explore its structure.</p></section></Show><Show when={busy()}>Loading…</Show><Show when={result()}>{r => <><Show when={saved().view==='overview'}><Meta result={r()}/></Show>
+ <Show when={!saved().binding}><section class="empty-state"><FolderOpen size={32}/><h2>Explore a source folder</h2><p>Choose a folder to find its files, symbols and starting points.</p><Button onClick={()=>setPicking(true)}>Open folder…</Button></section></Show><Show when={saved().binding && status() && !status()!.indexed}><section class="empty-state"><h2>This folder has no index yet</h2><p>Use Index folder to search source and explore its structure.</p></section></Show><Show when={busy()}>Loading…</Show><Show when={result()}>{r => <><Show when={saved().view==='overview'}><Show when={project()}>{summary=><Project summary={summary()} root={saved().root} choose={lang=>find("", "files",lang)} read={select}/>}</Show><Meta result={r()}/></Show>
  <Show when={'components' in r()}>
     <h2>Entry points</h2>
     <Show when={(r() as S.OverviewResult).entry_points?.length}>
@@ -475,14 +515,26 @@ export function App(props: {
         <Show when={c.kind}><small>{componentNames[c.kind] ?? c.kind.replaceAll(/[-_]/g, ' ')}</small></Show>
     </article>}</For>
  </Show>
- <Show when={'hits' in r()}><h2>Search results</h2><Show when={(r() as S.SearchResult).hits?.length} fallback={<p>No results.</p>}><For each={(r() as S.SearchResult).hits}>{h => <article>{pick(h.id, h.location ? display(h.location.path) : h.id)}<Show when={h.location}><Button variant="ghost" onClick={() => open({ id: h.id })}>Open file</Button></Show><Show when={h.excerpt}><pre class="search-snippet">{snippet(h.excerpt, (page?.args as S.SearchRequest | undefined)?.text ?? '')}</pre></Show><Show when={h.commit}><small>{h.commit}</small></Show></article>}</For></Show></Show>
+ <Show when={'hits' in r()}><h2>Search results</h2>
+    <Show when={(r() as S.SearchResult).hits?.length} fallback={<p>No results.</p>}>
+        <For each={(r() as S.SearchResult).hits}>{h=>
+            <Hit hit={h} query={saved().query} select={select} related={jump} open={id=>open({id},r().revision)}/>
+        }</For>
+    </Show>
+ </Show>
  <Show when={'commits' in r()}><h2>Cached history</h2><small>Complete: {String((r() as S.HistoryResult).history_coverage.complete)} · Shallow: {String((r() as S.HistoryResult).history_coverage.shallow)} · Bounded: {String((r() as S.HistoryResult).history_coverage.bounded)}</small><For each={(r() as S.HistoryResult).history_coverage.missing_objects ?? []}>{id => <small>Missing history object: {id}</small>}</For><For each={(r() as S.HistoryResult).history_coverage.refs ?? []}>{v => <Button variant="ghost" onClick={() => setRef(v.name)}>{display(v.name)} · {v.object_id}</Button>}</For><Show when={(r() as S.HistoryResult).commits?.length} fallback={<p>No cached commits.</p>}><For each={(r() as S.HistoryResult).commits}>{c => <article><strong>{c.object_id}</strong><p>{display(c.message)}</p><small>{display(c.author.name)}</small></article>}</For></Show><For each={(r() as S.HistoryResult).changes}>{c => <article>{display(c.path)} · {c.kind} · parent {integerLabel(c.parent_ordinal)}<For each={(['before', 'after'] as const).filter(side => side === 'before' ? c.before_blob : c.after_blob)}>{side => <Button onClick={() => run(async () => { const epoch = ++selectionEpoch; const x = await client.call(saved().binding, 'inspect', { root: saved().root, revision: r().revision, historical: { commit: c.commit, parent_ordinal: c.parent_ordinal, side, blob: (side === 'before' ? c.before_blob : c.after_blob)!, path: c.path }, max_bytes: 8192 }); if (epoch === selectionEpoch)
             setInspect(x); })}>Inspect {side}</Button>}</For></article>}</For></Show>
  <Show when={r().next_cursor}><Button disabled={busy() || page?.stale} onClick={() => load(saved().view, true)}>More results</Button></Show></>}</Show></main>
  <Show when={saved().selection||inspect()}>
     <div class="divider"><Splitter container={body} thickness={5} min={40} max={80} onChange={setSplit}/></div>
     <aside>
-        <div class="inspector-title"><h2>Inspect</h2><Button variant="icon" aria-label="Close inspector" title="Close inspector" onClick={clearSelection}>×</Button></div>
+        <div class="inspector-title"><h2 style={{flex:1}}>Inspect</h2>
+            <Show when={trail().length||ahead().length}>
+                <Button variant="icon" aria-label="Previous source" title="Previous source" disabled={!trail().length} onClick={()=>move(false)}>←</Button>
+                <Button variant="icon" aria-label="Next source" title="Next source" disabled={!ahead().length} onClick={()=>move(true)}>→</Button>
+            </Show>
+            <Button variant="icon" aria-label="Close inspector" title="Close inspector" onClick={clearSelection}>×</Button>
+        </div>
         <Show when={inspect()} fallback={<small>{error()?'Source unavailable':'Loading source…'}</small>}>{i => <>
             <strong class="symbol">{i().definition?.name ?? i().reference?.written_target ?? i().component?.name ?? (i().file ? display(i().file!.path).split('/').pop() : 'Historical source')}</strong>
             <Show when={i().component?.files?.length}>
@@ -501,7 +553,11 @@ export function App(props: {
                         </Show>
                     </div>
                 </Show>
-                <SourcePreview value={i()}/>
+                <Show when={i().file?.id && i().file?.id===project()?.readme?.id && !i().historical && !i().definition && !i().reference && typeof i().excerpt==='string' && /\.m(d|arkdown)$/i.test(display(l().path))}
+                    fallback={<SourcePreview value={i()} graph={jump} signature={signature} definition={id=>void select(id,i().revision)} search={find} open={id=>open({id},i().revision)}/>}>
+                    <div class="readme"><Markdown text={i().excerpt as string}/></div>
+                    <Show when={i().truncated}><small>Preview truncated. Open in Wash to read the full file.</small></Show>
+                </Show>
                 <details><summary>Source location</summary>
                     <small>Bytes {rangeLabel(l().range)} · Excerpt {rangeLabel(i().excerpt_range)}</small>
                     <code class="digest">{l().content}</code>
@@ -540,7 +596,7 @@ function Meta(p: {
 }) {
     const total = (field: 'files' | 'parse_errors') => (p.result.coverage ?? []).reduce((sum, row) => sum + row[field], 0);
     return <section class="coverage-summary">
-        <small>{integerLabel(total('files'))} files · {(p.result.coverage ?? []).filter(c => c.language).length} file types<Show when={total('parse_errors')}> · {integerLabel(total('parse_errors'))} syntax warnings</Show>{p.result.truncated ? ' · More results available' : ''}</small>
+        <small>{integerLabel(total('files'))} files discovered · {(p.result.coverage ?? []).filter(c => c.language).length} file types<Show when={total('parse_errors')}> · {integerLabel(total('parse_errors'))} syntax warnings</Show>{p.result.truncated ? ' · More results available' : ''}</small>
         <details><summary>Coverage &amp; diagnostics</summary>
             <small>Index version {p.result.revision}</small>
             <For each={p.result.coverage}>{c => <small>{c.language || 'Other files'}: {integerLabel(c.indexed)} indexed / {integerLabel(c.files)} files · {integerLabel(c.text_only)} text only · {integerLabel(c.parse_errors)} syntax warnings · {integerLabel(c.unsupported)} unsupported · {integerLabel(c.skipped)} skipped · {integerLabel(c.binary)} binary · {integerLabel(c.errors)} errors · calls {c.capabilities?.calls?.support ?? 'unknown'}, resolution {c.capabilities?.resolution?.support ?? 'unknown'}</small>}</For>

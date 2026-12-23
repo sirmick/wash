@@ -77,11 +77,29 @@ type EntryPoint struct {
 type OverviewResult struct {
 	Meta
 	Page
-	Components  []Component  `json:"components"`
-	EntryPoints []EntryPoint `json:"entry_points"`
+	Project     *ProjectSummary `json:"project,omitempty"`
+	Components  []Component     `json:"components"`
+	EntryPoints []EntryPoint    `json:"entry_points"`
+}
+type ProjectSummary struct {
+	Readme      *RelatedNode      `json:"readme,omitempty"`
+	Languages   []LanguageSummary `json:"languages"`
+	Tests       int               `json:"tests"`
+	Generated   int               `json:"generated"`
+	Vendored    int               `json:"vendored"`
+	SymbolKinds []string          `json:"symbol_kinds"`
+}
+type LanguageSummary struct {
+	Language string `json:"language"`
+	Files    int    `json:"files"`
+	Lines    int    `json:"lines"`
+	Code     int    `json:"code"`
+	Comments int    `json:"comments"`
+	Blank    int    `json:"blank"`
 }
 type InspectRequest struct {
 	Query
+	Navigation   bool              `json:"navigation,omitempty"`
 	ID           ID                `json:"id,omitempty"`
 	Historical   *HistoricalSource `json:"historical,omitempty"`
 	MaxBytes     int               `json:"max_bytes,omitempty"`
@@ -89,6 +107,7 @@ type InspectRequest struct {
 }
 type InspectResult struct {
 	Meta
+	Links []SourceLink `json:"links,omitempty"`
 	// Historical repeats the selector only after verifying its exact retained change provenance.
 	Historical *HistoricalSource `json:"historical,omitempty"`
 	// Location is absent for non-file nodes (components and Git commits).
@@ -102,6 +121,18 @@ type InspectResult struct {
 	ExcerptRange *Range      `json:"excerpt_range,omitempty"`
 	Truncated    bool        `json:"truncated"`
 }
+
+// SourceLink spans are half-open absolute byte offsets in the indexed file.
+type SourceLink struct {
+	Start     int64         `json:"start"`
+	End       int64         `json:"end"`
+	Name      string        `json:"name"`
+	Kind      string        `json:"kind"`
+	Signature string        `json:"signature,omitempty"`
+	Targets   []RelatedNode `json:"targets,omitempty"`
+	State     EdgeState     `json:"state"`
+	Partial   bool          `json:"partial,omitempty"`
+}
 type SearchCorpus string
 
 const (
@@ -112,17 +143,28 @@ const (
 type SearchRequest struct {
 	Query
 	PageRequest
+	Mode       string       `json:"mode,omitempty"`
+	SymbolKind string       `json:"symbol_kind,omitempty"`
 	Text       string       `json:"text"`
 	Corpus     SearchCorpus `json:"corpus,omitempty"`
 	Language   string       `json:"language,omitempty"`
 	PathPrefix Path         `json:"path_prefix,omitempty"`
 }
 type SearchHit struct {
-	ID       ID        `json:"id"`
-	Location *Location `json:"location,omitempty"`
-	Commit   string    `json:"commit,omitempty"`
-	Score    float64   `json:"score"`
-	Excerpt  Text      `json:"excerpt"`
+	FileID   ID              `json:"file_id,omitempty"`
+	Kind     string          `json:"kind,omitempty"`
+	Symbols  []SymbolSummary `json:"symbols,omitempty"`
+	ID       ID              `json:"id"`
+	Location *Location       `json:"location,omitempty"`
+	Commit   string          `json:"commit,omitempty"`
+	Score    float64         `json:"score"`
+	Excerpt  Text            `json:"excerpt"`
+}
+type SymbolSummary struct {
+	ID   ID     `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	Line int64  `json:"line,omitempty"`
 }
 type SearchResult struct {
 	Meta

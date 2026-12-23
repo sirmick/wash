@@ -152,6 +152,37 @@ Search includes source text and searchable path/name text while preserving raw
 path identity separately. CLI/MCP/UI must not implement different escaping or
 ranking rules. Every returned inspectable hit ID must work with Inspect in the
 same root/revision; source chunk IDs retain their exact range and file context.
+
+### Source exploration
+
+With no `mode`, Search retains the chunk and history behavior above. For
+current source, `mode` can be `files`, `symbols`, `text`, or `all`. Files
+and Symbols allow empty text for browsing. They match literal path and name
+substrings using SQLite's ASCII case folding. Symbols also accepts exact
+Go package and receiver qualifications such as `inference.Background.Generate`.
+The optional `symbol_kind` is specific to Symbols. All modes accept
+`language` and `path_prefix`. Text limits FTS to file contents. All combines
+path, declaration and FTS matches, suppressing chunk results for paths
+already matched. Exact paths and exact simple names rank first, then other
+paths, other declarations and ranked chunks. Ties use path, slot and ID.
+File hits carry up to eight declaration shortcuts. Symbol hits have a
+definition ID, a one-based display line and the indexed declaration header.
+
+Overview includes a `project` summary with a root README selector, detected
+symbol kinds and line counts by language across searchable text. Each
+nonempty final line counts even without a trailing newline. A line with
+code and a trailing comment counts as code. Code and comment counts use
+line-based estimates for recognized languages. Nonblank lines from other
+formats contribute to the total only. Generated, test and vendored file
+counts use path or header hints and can overlap.
+
+Inspect with `navigation: true` returns up to 512 declaration and call links
+within the current source excerpt, with absolute half-open UTF-8 byte spans.
+Targets come from definitions or edges witnessed by the specific call.
+A candidate is inferred. Several matches require a choice. A missing target
+supports a search by name. Each link carries at most 16 targets and marks
+`partial` if more exist. Historical excerpts have no current-source links.
+
 Related includes a compact `nodes` array for the requested ID and indexed
 endpoints on the current page. Labels, paths, kinds and optional Go package
 names come from the same snapshot as the edges. IDs remain authoritative.
