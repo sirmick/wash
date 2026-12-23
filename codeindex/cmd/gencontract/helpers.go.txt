@@ -1,0 +1,261 @@
+
+// Error implements error without flattening the error's structured fields.
+func (e *APIError) Error() string { return e.Code + ": " + e.Message }
+
+// Hello is the only permitted first frame in each direction.
+func Hello() Frame {
+	return Frame{V: Version, Type: "hello", APIVersion: APIVersion, SchemaHash: SchemaHash}
+}
+func (f Frame) ValidateHello() error {
+	if err := f.Validate(); err != nil {
+		return err
+	}
+	if f.Type != "hello" || f.APIVersion != APIVersion || f.SchemaHash != SchemaHash {
+		return fmt.Errorf("source protocol handshake mismatch")
+	}
+	return nil
+}
+
+// Validate rejects malformed envelope combinations. Domain arguments are
+// validated solely by cli.Execute in the worker; they remain opaque here.
+func (f Frame) Validate() error {
+	if f.V != Version {
+		return fmt.Errorf("unsupported source protocol version")
+	}
+	required := []string{"v", "type"}
+	var fields string
+	switch f.Type {
+	case "hello":
+		fields = "api_version schema_hash"
+		required = append(required, "api_version", "schema_hash")
+	case "call":
+		fields = "id operation arguments"
+		required = append(required, "id", "operation", "arguments")
+	case "result":
+		fields = "id result error"
+		required = append(required, "id")
+		if (len(f.Result) == 0) == (f.Error == nil) {
+			return fmt.Errorf("result requires exactly one result or error")
+		}
+	case "cancel":
+		fields = "id"
+		required = append(required, "id")
+	case "host_open":
+		fields = "id callback_id location"
+		required = append(required, "id", "callback_id", "location")
+	case "host_result":
+		fields = "callback_id state error"
+		required = append(required, "callback_id")
+		if (f.State == "") == (f.Error == nil) {
+			return fmt.Errorf("host_result requires exactly one state or error")
+		}
+		if f.State != "" && f.State != "opened" && f.State != "opened_stale" && f.State != "missing_target" {
+			return fmt.Errorf("invalid open state")
+		}
+	default:
+		return fmt.Errorf("unknown source frame type")
+	}
+	b, e := json.Marshal(f)
+	if e != nil {
+		return e
+	}
+	if e = validateTypedJSON(b, reflect.TypeOf(f)); e != nil {
+		return e
+	}
+	if f.Error != nil && (f.Error.Code == "" || f.Error.Message == "") {
+		return fmt.Errorf("error code and message must be nonempty")
+	}
+	if f.Location != nil {
+		l := f.Location
+		if l.Kind != "" && l.Kind != "regular" && l.Kind != "directory" {
+			return fmt.Errorf("invalid location kind")
+		}
+		if l.Kind == "directory" && (len(l.Range) != 0 || l.Content != "" || l.GitObject != "" || l.IndexedText) {
+			return fmt.Errorf("directory location cannot carry file metadata")
+		}
+	}
+	var obj map[string]json.RawMessage
+	if e = json.Unmarshal(b, &obj); e != nil {
+		return e
+	}
+	allowed := map[string]bool{"v": true, "type": true}
+	for _, k := range strings.Fields(fields) {
+		allowed[k] = true
+	}
+	for k, v := range obj {
+		if !allowed[k] {
+			return fmt.Errorf("unexpected %s field on %s", k, f.Type)
+		}
+		if bytes.Equal(v, []byte("null")) {
+			return fmt.Errorf("null frame field: %s", k)
+		}
+	}
+	for _, k := range required {
+		if _, ok := obj[k]; !ok {
+			return fmt.Errorf("missing frame field: %s", k)
+		}
+	}
+	if f.Type == "call" {
+		var obj map[string]json.RawMessage
+		if e := json.Unmarshal(f.Arguments, &obj); e != nil || obj == nil {
+			return fmt.Errorf("arguments must be an object")
+		}
+	}
+	return nil
+}
+
+// DecodeFrame bounds encoded input and rejects duplicate and unknown envelope
+// fields, including typed APIError/Location objects. Arguments/Result remain
+// opaque domain JSON. Serialization preserves values, not original JSON bytes.
+func DecodeFrame(b []byte) (Frame, error) {
+	var f Frame
+	if len(b) > MaxFrameBytes {
+		return f, fmt.Errorf("source frame exceeds 16 MiB")
+	}
+	if !utf8.Valid(b) {
+		return f, fmt.Errorf("source frame is not UTF-8")
+	}
+	if e := validateTypedJSON(b, reflect.TypeOf(f)); e != nil {
+		return f, e
+	}
+	var seen map[string]json.RawMessage
+	if e := json.Unmarshal(b, &seen); e != nil {
+		return f, e
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if e := d.Decode(&f); e != nil {
+		return f, e
+	}
+	if e := f.Validate(); e != nil {
+		return f, e
+	}
+	canonical, e := json.Marshal(f)
+	if e != nil {
+		return f, e
+	}
+	var fields map[string]json.RawMessage
+	if e = json.Unmarshal(canonical, &fields); e != nil {
+		return f, e
+	}
+	for k := range seen {
+		if _, ok := fields[k]; !ok {
+			return f, fmt.Errorf("empty or unexpected frame field: %s", k)
+		}
+	}
+	return f, nil
+}
+
+// ReadFrame requires a newline delimiter and bounds accumulation even when the
+// peer never sends one. An error is fatal to the stream; do not resume it.
+func ReadFrame(r *bufio.Reader) (Frame, error) {
+	var b []byte
+	for {
+		part, e := r.ReadSlice('\n')
+		if len(b)+len(part) > MaxFrameBytes+1 {
+			return Frame{}, fmt.Errorf("source frame exceeds 16 MiB")
+		}
+		b = append(b, part...)
+		if e == bufio.ErrBufferFull {
+			continue
+		}
+		if e != nil {
+			return Frame{}, e
+		}
+		return DecodeFrame(b[:len(b)-1])
+	}
+}
+
+// WriteFrame does not synchronize concurrent writes; the connection owner must.
+func WriteFrame(w io.Writer, f Frame) error {
+	if e := f.Validate(); e != nil {
+		return e
+	}
+	b, e := json.Marshal(f)
+	if e != nil {
+		return e
+	}
+	if len(b) > MaxFrameBytes {
+		return fmt.Errorf("source frame exceeds 16 MiB")
+	}
+	b = append(b, '\n')
+	n, e := w.Write(b)
+	if e == nil && n != len(b) {
+		e = io.ErrShortWrite
+	}
+	return e
+}
+
+// validateTypedJSON validates transport shape before encoding/json can discard
+// duplicate keys or turn null into a zero value. Raw domain payloads are opaque:
+// only the field itself must be non-null. Their nested values are owned by core.
+func validateTypedJSON(b []byte, t reflect.Type) error {
+	// encoding/json accepts invalid UTF-8 inside RawMessage strings. Reject it
+	// before writing, just as DecodeFrame does before accepting a peer's frame.
+	if !utf8.Valid(b) {
+		return fmt.Errorf("source transport JSON is not UTF-8")
+	}
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		return fmt.Errorf("missing or null %s", t)
+	}
+	if t == reflect.TypeOf(json.RawMessage{}) {
+		if !json.Valid(b) {
+			return fmt.Errorf("invalid raw JSON")
+		}
+		return nil
+	}
+	if t.Kind() == reflect.Pointer {
+		return validateTypedJSON(b, t.Elem())
+	}
+	if t.Kind() != reflect.Struct {
+		v := reflect.New(t)
+		return json.Unmarshal(b, v.Interface())
+	}
+	fields := map[string]reflect.StructField{}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		name := strings.Split(f.Tag.Get("json"), ",")[0]
+		fields[name] = f
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	token, e := d.Token()
+	if e != nil || token != json.Delim('{') {
+		return fmt.Errorf("%s must be an object", t)
+	}
+	seen := map[string]bool{}
+	for d.More() {
+		token, e = d.Token()
+		if e != nil {
+			return e
+		}
+		key := token.(string)
+		if seen[key] {
+			return fmt.Errorf("duplicate %s field: %s", t, key)
+		}
+		seen[key] = true
+		field, ok := fields[key]
+		if !ok {
+			return fmt.Errorf("unknown %s field: %s", t, key)
+		}
+		var raw json.RawMessage
+		if e = d.Decode(&raw); e != nil {
+			return e
+		}
+		if e = validateTypedJSON(raw, field.Type); e != nil {
+			return fmt.Errorf("%s.%s: %w", t, key, e)
+		}
+	}
+	if _, e = d.Token(); e != nil {
+		return e
+	}
+	if _, e = d.Token(); e != io.EOF {
+		return fmt.Errorf("expected one %s object", t)
+	}
+	for name, field := range fields {
+		if !seen[name] && !strings.Contains(field.Tag.Get("json"), ",omitempty") {
+			return fmt.Errorf("missing %s field: %s", t, name)
+		}
+	}
+	return nil
+}

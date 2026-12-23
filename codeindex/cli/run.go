@@ -93,6 +93,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 					return fail(invalid(err.Error()))
 				}
 				fields[key] = b
+			case "directory":
+				fields[key] = model.Text([]byte(value))
 			case "path", "path_prefix":
 				fields[key] = model.Path(value)
 			case "ref":
