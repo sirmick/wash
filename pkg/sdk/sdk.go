@@ -2,6 +2,7 @@ package sdk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -103,6 +104,8 @@ type AppDef struct {
 
 // Conn is the live connection state for one app process.
 type Conn struct {
+	// Installed by the opt-in raw bus path; called before any/map decoding.
+	rawAppMsg func(*Conn, uint32, json.RawMessage, *wire.Sender) bool
 	transport wire.FrameTransport
 	def       *AppDef
 
