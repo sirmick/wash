@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 98
+revision = 165
 
 [[node]]
   id = "M1"
@@ -135,30 +135,33 @@ revision = 98
   title = "Agent and reviewer Source graph access"
   template = "package"
   parent = "M2"
-  needs = ["m2-contracts"]
+  needs = ["m2-wire"]
   body = "Shared8 operation surface, actual session worktree root, narrowly scoped read-only tools for reviewers, no general external-MCP relaxation. No implicit refresh/history writes. Native Open uses same host bridge; no UI-only operations."
-  state = "todo"
-  revision = 93
+  state = "done"
+  revision = 165
+  overrides = ["2026-12-23: started by Orchestrator before m2-wire (reported): Final generated wire is immutable under review; agent lifecycle/policy plumbing can implement independently against sealed binding SDK API. Acceptance remains gated on reviewed wire and real service."]
 
 [[node]]
   id = "m2-app"
   title = "Simple Source graph Wash app"
   template = "package"
   parent = "M2"
-  needs = ["m2-contracts"]
-  body = "Accepted minimal mock: folder/index selection, explicit build/refresh/verify, status/coverage, overview/search/related/history/Inspect, native path links. Thin Solid app; shared API semantics, uncertainty and revision/truncation visible, no duplicate editor or library-heavy graph engine."
-  state = "todo"
-  revision = 93
+  needs = ["m2-wire"]
+  body = "Owner requested direct root ownership of FE/BE/importer. Root preserved workerhandoff d5f8efa8 in isolated branch source-graph-ui, assembling real committed backend/worker/build candidates for browser inspection and refinement. First real private-router build/search/Inspect browser test and exact app checks PASS; readable entrypoints/paths and reduced diagnostic clutter being refined. Independent finalQA/review still required."
+  state = "active"
+  revision = 141
+  overrides = ["2026-12-23: started by Orchestrator before m2-wire (reported): Final generated wire candidate is immutable under independent review; frontend can implement against its fixed types while corrections are limited to transport validation. Acceptance remains gated on reviewed wire and real service.", "2026-12-23: started by Orchestrator before m2-wire (active): Shared final wire is under independent audit; Source app implementation may finish its transport migration before package acceptance, which remains gated on wire."]
 
 [[node]]
   id = "m2-backend"
   title = "Source graph service bridge and native host operations"
   template = "package"
   parent = "M2"
-  needs = ["m2-contracts"]
+  needs = ["m2-wire"]
   body = "Thin external-executable bridge, explicit scan jobs/cancellation/status, checkout-specific index storage, native root/host-aware Open and directory navigation. No duplicate query/ranking implementation; validate actual filesystem state and preserve typed errors."
-  state = "todo"
-  revision = 93
+  state = "done"
+  revision = 163
+  overrides = ["2026-12-23: started by Orchestrator before m2-wire (active): Immutable generated field foundation is available; strict decoder/nativecontext correction is being reviewed separately. Service can implement independent manager/SDK/HTTP logic now and must merge final reviewed wire before acceptance.", "2026-12-23: started by Orchestrator before m2-wire (active): Service follow-up completes resolver correctness while shared dependencies are separately reviewed; final acceptance remains gated on wire."]
 
 [[node]]
   id = "m2-build"
@@ -167,8 +170,8 @@ revision = 98
   parent = "M2"
   needs = ["m2-contracts"]
   body = "Register new app and package standalone codeindex alongside Wash using separate module/toolchain. Preserve existing main module deps/toolchain. Isolated builds only; no system install/restart/push."
-  state = "todo"
-  revision = 93
+  state = "active"
+  revision = 102
 
 [[node]]
   id = "m2-contracts"
@@ -185,7 +188,49 @@ revision = 98
   title = "Integrated Source graph app and agent functional QA"
   template = "step"
   parent = "M2"
-  needs = ["m2-backend", "m2-agent", "m2-app", "m2-build"]
+  needs = ["m2-core", "m2-native", "m2-backend", "m2-agent", "m2-app", "m2-build", "m2-sdk-raw"]
   body = "Resident QA: isolated Wash/browser real build+search/graph/history, Files/Edit/image Open including line/col/stale/missing/host, CLI/MCP parity/root confinement/reviewer policy, cancel/reconnect job lifecycle. Preserve M1 corpus/indexes; use copies or dedicated fixtures. Report exactcommit/screenshots/tests/limits."
   state = "todo"
-  revision = 93
+  revision = 122
+
+[[node]]
+  id = "m2-core"
+  title = "Worker, attached CLI/MCP proxy and publication completion"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-wire"]
+  body = "Implement fixed-binding codeindexworker, hostcallback, sharedProxyOperations, attachedCLI/MCP and postcommit cancellation correctness against generated protocol. No Wash SDK import."
+  state = "done"
+  revision = 157
+  overrides = ["2026-12-23: started by Orchestrator before m2-wire (reported): Final wire ae763f4a is frozen and under fresh independent review. Implement separate runtime files against that immutable API while review runs; do not alter reviewed generator/model fields without coordination. Acceptance gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (active): Frozen final wire correction is in independent review on native6017e966; combine immutable runtime with that tested correction now, acceptance remains gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (active): Immutable runtime includes final wire correction; read-only runtime review can run alongside separate wire audit. Acceptance remains gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (reported): Wire independently passed at6017e966 and is being accepted; focused runtime review correction can proceed."]
+
+[[node]]
+  id = "m2-native"
+  title = "Acknowledged native Files/Edit/image navigation"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-wire"]
+  body = "Native adapter+routerpeer acknowledgements and narrow targethandlers; root/host confinement, hash/stale/missing, UTF16 caret, handlerreuse without Places/AI impersonation. Shared SourceOpen callback; real isolatedbrowser acceptance."
+  state = "done"
+  revision = 145
+  overrides = ["2026-12-23: started by Orchestrator before m2-wire (active): Native router/SDK/target-handler seam is independent of generated Source transport; implement that first, then consume reviewed generated callback types. Acceptance remains gated on m2-wire.", "2026-12-23: started by Orchestrator before m2-wire (reported): Native and final wire reviews will run on one immutable combined candidate; wire acceptance remains pending the UTF-8 correction audit.", "2026-12-23: started by Orchestrator before m2-wire (reported): Read-only review of immutable native candidate can run while its contained final wire correction is audited separately; acceptance remains gated on wire."]
+
+[[node]]
+  id = "m2-wire"
+  title = "Shared generated wire and model extensions"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-contracts"]
+  body = "Core-owned generated Go1.25/Go1.26/TypeScript protocol/catalog and minimal directory/native Location fields. Fixed field names for bind/provision/job/HTTP/native callbacks before parallel consumers; compile both modules without imports/replace. Preserve M1 fact IDs."
+  state = "done"
+  revision = 144
+
+[[node]]
+  id = "m2-sdk-raw"
+  title = "Lossless Source request path through Wash SDK"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-contracts"]
+  body = "Add opt-in raw-JSON SDK handlers/calls/emits that preserve numbers and original duplicate fields until strict validation, while leaving legacy map handlers unchanged. Source service/app/agent consume it; actualpipe tests and existing SDK regression required."
+  state = "done"
+  revision = 156
