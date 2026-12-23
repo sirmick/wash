@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 	"unicode/utf8"
 )
@@ -16,7 +17,7 @@ const APIVersion = "source-v1"
 
 // MaxFrameBytes bounds the encoded JSON frame, excluding its newline delimiter.
 const MaxFrameBytes = 16 << 20
-const SchemaHash = "03fef0c8b805c6af515e42c931d0130390ee9494488bd17a971ae39b320dcd90"
+const SchemaHash = "efca7604c67081e35be53588ceacace2bb3b2f3004c654ff21d9f58ed4dac266"
 const CatalogJSON = "{\"history\":{\"additionalProperties\":false,\"properties\":{\"cursor\":{\"type\":\"string\"},\"enrich\":{\"type\":\"boolean\"},\"limit\":{\"type\":\"integer\"},\"max_commits\":{\"description\":\"Ingestion only: 0 means unlimited collection, independent of page limit\",\"minimum\":0,\"type\":\"integer\"},\"mode\":{\"description\":\"Ingestion only: empty defaults to merge; replacement must be explicit\",\"enum\":[\"\",\"merge\",\"replace\"],\"type\":\"string\"},\"path\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}]},\"ref\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}]},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"inspect\":{\"additionalProperties\":false,\"properties\":{\"context_lines\":{\"type\":\"integer\"},\"historical\":{\"additionalProperties\":false,\"properties\":{\"blob\":{\"type\":\"string\"},\"commit\":{\"type\":\"string\"},\"parent_ordinal\":{\"type\":\"integer\"},\"path\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}]},\"side\":{\"type\":\"string\"},\"start_byte\":{\"type\":\"integer\"}},\"type\":\"object\"},\"id\":{\"type\":\"string\"},\"max_bytes\":{\"type\":\"integer\"},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"open\":{\"additionalProperties\":false,\"oneOf\":[{\"not\":{\"required\":[\"directory\"]},\"required\":[\"id\"]},{\"not\":{\"required\":[\"id\"]},\"required\":[\"directory\"]}],\"properties\":{\"directory\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}],\"description\":\"Canonical root-relative directory; literal . explicitly selects the root\"},\"id\":{\"minLength\":1,\"type\":\"string\"},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"overview\":{\"additionalProperties\":false,\"properties\":{\"cursor\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\"},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"related\":{\"additionalProperties\":false,\"properties\":{\"cursor\":{\"type\":\"string\"},\"depth\":{\"description\":\"0 selects the default depth of 1\",\"maximum\":32,\"minimum\":0,\"type\":\"integer\"},\"direction\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"include_candidates\":{\"type\":\"boolean\"},\"kinds\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"limit\":{\"type\":\"integer\"},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"scan\":{\"additionalProperties\":false,\"properties\":{\"exclusions\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"language_overrides\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"root\":{\"type\":\"string\"},\"verify\":{\"type\":\"boolean\"},\"workers\":{\"type\":\"integer\"}},\"type\":\"object\"},\"search\":{\"additionalProperties\":false,\"properties\":{\"corpus\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\"},\"path_prefix\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}]},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"type\":\"object\"},\"status\":{\"additionalProperties\":false,\"properties\":{\"root\":{\"type\":\"string\"}},\"type\":\"object\"}}"
 
 // APIError preserves the complete domain error. Transport failures are separate.
@@ -56,15 +57,15 @@ type Frame struct {
 	State      string          `json:"state,omitempty"`
 }
 
-// Binding is authoritative service state. NativeContext is raw JSON containing
-// the router-attested opaque string, never browser authority or index Root.Host.
+// Binding is authoritative service state. NativeContext is the router-attested
+// opaque per-lifetime string, never browser authority or index Root.Host.
 type Binding struct {
-	BindingID     string          `json:"binding_id"`
-	HostID        string          `json:"host_id"`
-	Root          string          `json:"root"`
-	Index         string          `json:"index"`
-	ReadOnly      bool            `json:"read_only"`
-	NativeContext json.RawMessage `json:"native_context,omitempty"`
+	BindingID     string `json:"binding_id"`
+	HostID        string `json:"host_id"`
+	Root          string `json:"root"`
+	Index         string `json:"index"`
+	ReadOnly      bool   `json:"read_only"`
+	NativeContext string `json:"native_context,omitempty"`
 }
 type Job struct {
 	ID                string          `json:"id"`
@@ -209,6 +210,21 @@ func (f Frame) Validate() error {
 	if e != nil {
 		return e
 	}
+	if e = validateTypedJSON(b, reflect.TypeOf(f)); e != nil {
+		return e
+	}
+	if f.Error != nil && (f.Error.Code == "" || f.Error.Message == "") {
+		return fmt.Errorf("error code and message must be nonempty")
+	}
+	if f.Location != nil {
+		l := f.Location
+		if l.Kind != "" && l.Kind != "regular" && l.Kind != "directory" {
+			return fmt.Errorf("invalid location kind")
+		}
+		if l.Kind == "directory" && (len(l.Range) != 0 || l.Content != "" || l.GitObject != "" || l.IndexedText) {
+			return fmt.Errorf("directory location cannot carry file metadata")
+		}
+	}
 	var obj map[string]json.RawMessage
 	if e = json.Unmarshal(b, &obj); e != nil {
 		return e
@@ -240,7 +256,8 @@ func (f Frame) Validate() error {
 }
 
 // DecodeFrame bounds encoded input and rejects duplicate and unknown envelope
-// fields. Payloads remain unmodified raw JSON and retain all API metadata.
+// fields, including typed APIError/Location objects. Arguments/Result remain
+// opaque domain JSON. Serialization preserves values, not original JSON bytes.
 func DecodeFrame(b []byte) (Frame, error) {
 	var f Frame
 	if len(b) > MaxFrameBytes {
@@ -249,42 +266,19 @@ func DecodeFrame(b []byte) (Frame, error) {
 	if !utf8.Valid(b) {
 		return f, fmt.Errorf("source frame is not UTF-8")
 	}
+	if e := validateTypedJSON(b, reflect.TypeOf(f)); e != nil {
+		return f, e
+	}
+	var seen map[string]json.RawMessage
+	if e := json.Unmarshal(b, &seen); e != nil {
+		return f, e
+	}
 	d := json.NewDecoder(bytes.NewReader(b))
-	t, e := d.Token()
-	if e != nil || t != json.Delim('{') {
-		return f, fmt.Errorf("source frame must be an object")
-	}
-	seen := map[string]bool{}
-	for d.More() {
-		t, e = d.Token()
-		if e != nil {
-			return f, e
-		}
-		k := t.(string)
-		if seen[k] {
-			return f, fmt.Errorf("duplicate frame field: %s", k)
-		}
-		seen[k] = true
-		var raw json.RawMessage
-		if e = d.Decode(&raw); e != nil {
-			return f, e
-		}
-		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-			return f, fmt.Errorf("null frame field: %s", k)
-		}
-	}
-	if _, e = d.Token(); e != nil {
-		return f, e
-	}
-	if _, e = d.Token(); e != io.EOF {
-		return f, fmt.Errorf("expected one source frame")
-	}
-	d = json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
-	if e = d.Decode(&f); e != nil {
+	if e := d.Decode(&f); e != nil {
 		return f, e
 	}
-	if e = f.Validate(); e != nil {
+	if e := f.Validate(); e != nil {
 		return f, e
 	}
 	canonical, e := json.Marshal(f)
@@ -341,4 +335,73 @@ func WriteFrame(w io.Writer, f Frame) error {
 		e = io.ErrShortWrite
 	}
 	return e
+}
+
+// validateTypedJSON validates transport shape before encoding/json can discard
+// duplicate keys or turn null into a zero value. Raw domain payloads are opaque:
+// only the field itself must be non-null. Their nested values are owned by core.
+func validateTypedJSON(b []byte, t reflect.Type) error {
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		return fmt.Errorf("missing or null %s", t)
+	}
+	if t == reflect.TypeOf(json.RawMessage{}) {
+		if !json.Valid(b) {
+			return fmt.Errorf("invalid raw JSON")
+		}
+		return nil
+	}
+	if t.Kind() == reflect.Pointer {
+		return validateTypedJSON(b, t.Elem())
+	}
+	if t.Kind() != reflect.Struct {
+		v := reflect.New(t)
+		return json.Unmarshal(b, v.Interface())
+	}
+	fields := map[string]reflect.StructField{}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		name := strings.Split(f.Tag.Get("json"), ",")[0]
+		fields[name] = f
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	token, e := d.Token()
+	if e != nil || token != json.Delim('{') {
+		return fmt.Errorf("%s must be an object", t)
+	}
+	seen := map[string]bool{}
+	for d.More() {
+		token, e = d.Token()
+		if e != nil {
+			return e
+		}
+		key := token.(string)
+		if seen[key] {
+			return fmt.Errorf("duplicate %s field: %s", t, key)
+		}
+		seen[key] = true
+		field, ok := fields[key]
+		if !ok {
+			return fmt.Errorf("unknown %s field: %s", t, key)
+		}
+		var raw json.RawMessage
+		if e = d.Decode(&raw); e != nil {
+			return e
+		}
+		if e = validateTypedJSON(raw, field.Type); e != nil {
+			return fmt.Errorf("%s.%s: %w", t, key, e)
+		}
+	}
+	if _, e = d.Token(); e != nil {
+		return e
+	}
+	if _, e = d.Token(); e != io.EOF {
+		return fmt.Errorf("expected one %s object", t)
+	}
+	for name, field := range fields {
+		if !seen[name] && !strings.Contains(field.Tag.Get("json"), ",omitempty") {
+			return fmt.Errorf("missing %s field: %s", t, name)
+		}
+	}
+	return nil
 }

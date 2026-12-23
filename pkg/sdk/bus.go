@@ -86,6 +86,8 @@ type Bus struct {
 	// pending awaits keyed by req_id for Bus.Call. Each waiter
 	// gets the matching reply data on its one-shot channel.
 	pending *pendingCalls[string, map[string]any]
+	// nativePending requires router attestation for the native RPC only.
+	nativePending map[string]bool
 
 	// prevAppMsg / prevAppMsgFrom hold whatever callbacks the app
 	// already installed. The bus chains to them for any kind it
@@ -142,6 +144,12 @@ func (b *Bus) dispatch(c *Conn, win uint32, data any, from *wire.Sender) {
 	}
 	// Pending-reply waiter (Bus.Call). Match on req_id; consume.
 	if reqID, _ := m["req_id"].(string); reqID != "" {
+		b.mu.RLock()
+		native := b.nativePending[reqID]
+		b.mu.RUnlock()
+		if native && (from == nil || from.AppID != "com.wash.router" || from.InstanceID != "") {
+			return
+		}
 		if b.pending.resolve(reqID, m) {
 			return
 		}
