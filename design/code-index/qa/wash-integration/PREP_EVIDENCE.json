@@ -1,0 +1,259 @@
+{
+  "candidate": "8085b7861e09e6e07093577919eadcff4073c937",
+  "runtime": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187",
+  "fixture": {
+    "source": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+    "worktree": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01-worktree",
+    "files": [
+      {
+        "path_base64": "Z28ubW9k",
+        "sha256": "5d883e4c28dee2382a54b1b9bfa83887dd176a8ed06728921673872b6716c175",
+        "bytes": 40
+      },
+      {
+        "path_base64": "bWFpbi5nbw==",
+        "sha256": "4e66224bc2479a1fd2c6ba0d975b786a073e1ec1c259706155907cd2e0d0820d",
+        "bytes": 137
+      },
+      {
+        "path_base64": "Zm9sZGVyIHdpdGggc3BhY2VzL25vdGVzLnR4dA==",
+        "sha256": "6c9a96f5342d87cf2779273164d6e45db7071a84282de3156f4e1f2d8f7e6a65",
+        "bytes": 29
+      },
+      {
+        "path_base64": "Y29sb246bmFtZS50eHQ=",
+        "sha256": "15ebcaa88a9d8000df7b05b9c0d7ecc2a9e00fc12c3edbac2ccef90c0388b6bb",
+        "bytes": 15
+      },
+      {
+        "path_base64": "bGluZQpicmVhay50eHQ=",
+        "sha256": "ec0a749a07653a2a7173290fb73340801bb1904b6f64c2c09da3e8cf91a2301a",
+        "bytes": 17
+      },
+      {
+        "path_base64": "cmF3Lf8udHh0",
+        "sha256": "ce95e00bd4f10591966aa719f3baafae4097a4ca76a2e9438169c71c5fa38ef8",
+        "bytes": 18
+      },
+      {
+        "path_base64": "cGl4ZWwucG5n",
+        "sha256": "dd2f7b620f99beca7f871778d15112869283b4f13399e4ebdf389bb616969bd3",
+        "bytes": 68
+      }
+    ],
+    "symbol_line": 4,
+    "symbol_column": 1,
+    "port_base": 12528,
+    "note": "File bytes deterministic; Git commit timestamps are not pinned. No M2 integration pass implied.",
+    "binary": {
+      "path": "/home/mcloonan/wash/tmp/source-graph-release/a8d5c42a/codeindex-linux-amd64",
+      "sha256": "2728436f87272c9f0975e882525519b96974825702a853023fc3a2c9a176873b"
+    },
+    "real_engine_smoke": "scan/status/nonempty search/inspect passed"
+  },
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "init",
+        "-q",
+        "--initial-branch=fixture"
+      ],
+      "cwd": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+      "exit": 0,
+      "seconds": 0.010121097788214684,
+      "output": "command-00"
+    },
+    {
+      "argv": [
+        "git",
+        "add",
+        "--all"
+      ],
+      "cwd": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+      "exit": 0,
+      "seconds": 0.0030380450189113617,
+      "output": "command-01"
+    },
+    {
+      "argv": [
+        "git",
+        "-c",
+        "user.name=M2 QA",
+        "-c",
+        "user.email=m2@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-qm",
+        "M2 deterministic contents"
+      ],
+      "cwd": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+      "exit": 0,
+      "seconds": 0.0056758178398013115,
+      "output": "command-02"
+    },
+    {
+      "argv": [
+        "git",
+        "worktree",
+        "add",
+        "--detach",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01-worktree"
+      ],
+      "cwd": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+      "exit": 0,
+      "seconds": 0.00548905972391367,
+      "output": "command-03"
+    },
+    {
+      "argv": [
+        "/home/mcloonan/wash/tmp/source-graph-release/a8d5c42a/codeindex-linux-amd64",
+        "scan",
+        "--root",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+        "--index",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/prep-01/index.sqlite"
+      ],
+      "cwd": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/prep-01",
+      "exit": 0,
+      "seconds": 0.04456032067537308,
+      "output": "command-04"
+    },
+    {
+      "argv": [
+        "/home/mcloonan/wash/tmp/source-graph-release/a8d5c42a/codeindex-linux-amd64",
+        "status",
+        "--root",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+        "--index",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/prep-01/index.sqlite"
+      ],
+      "cwd": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/prep-01",
+      "exit": 0,
+      "seconds": 0.008204767480492592,
+      "output": "command-05"
+    },
+    {
+      "argv": [
+        "/home/mcloonan/wash/tmp/source-graph-release/a8d5c42a/codeindex-linux-amd64",
+        "search",
+        "--root",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+        "--index",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/prep-01/index.sqlite",
+        "M2Needle"
+      ],
+      "cwd": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/prep-01",
+      "exit": 0,
+      "seconds": 0.00675409659743309,
+      "output": "command-06"
+    },
+    {
+      "argv": [
+        "/home/mcloonan/wash/tmp/source-graph-release/a8d5c42a/codeindex-linux-amd64",
+        "inspect",
+        "--root",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/fixtures/prep-01",
+        "--index",
+        "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/prep-01/index.sqlite",
+        "27f719380bb251b6f035c75757aeddfa814b38067e761701eb4b9644c9634efd"
+      ],
+      "cwd": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/prep-01",
+      "exit": 0,
+      "seconds": 0.006253913976252079,
+      "output": "command-07"
+    }
+  ],
+  "evidence_files": {
+    "m2-prep/build.stderr": {
+      "sha256": "18f8e3629b4a685f6d338edd4fa2b1bf6be5a4e3f8cc3078e0a0996dde6685df",
+      "bytes": 613
+    },
+    "m2-prep/build.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "m2-prep/unit.stderr": {
+      "sha256": "d7bfd66116efc3f37c2263302df7e869b6220a50cdbeaf901e8f188087958f8a",
+      "bytes": 145
+    },
+    "m2-prep/unit.stdout": {
+      "sha256": "8b6395230fd58390f2e2e1e9e8f9b18b1947238c0f8debf9109d615abe71c988",
+      "bytes": 123
+    },
+    "prep-01/command-00.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-00.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-01.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-01.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-02.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-02.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-03.stderr": {
+      "sha256": "661fd013e6a886674766bcb29dc1c0102a1c31e22d2ddb62dcda56022e798d72",
+      "bytes": 43
+    },
+    "prep-01/command-03.stdout": {
+      "sha256": "d8ba4fbd3f74d460edc241840cc290c5414593d3318770bedcd0b9eb9b067942",
+      "bytes": 49
+    },
+    "prep-01/command-04.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-04.stdout": {
+      "sha256": "8374ababd6a184adf73b1abed3231051a13104d5861b041cef40a81a20b3b4bf",
+      "bytes": 3344
+    },
+    "prep-01/command-05.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-05.stdout": {
+      "sha256": "c3851a1f0c775b91cf96c8f44026fdb8130b07b6c324c68e1fc94926db17dd60",
+      "bytes": 3357
+    },
+    "prep-01/command-06.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-06.stdout": {
+      "sha256": "9e896ac44b421fe82771104a3a71c6cea18537e0d3463ef5894c21391318654d",
+      "bytes": 6168
+    },
+    "prep-01/command-07.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "prep-01/command-07.stdout": {
+      "sha256": "8c5f1719ebccd366dc113aa180ba0c40cc01a017ee186d50e81041a9556369ab",
+      "bytes": 4487
+    },
+    "prep-01/commands.json": {
+      "sha256": "f166a810d5c8a296a0b5b3829b6c4e74ae9b41176769b6e052c562ed9e379b8f",
+      "bytes": 3588
+    },
+    "prep-01/fixture.json": {
+      "sha256": "6f1b4255e9290285c3f16b56882718f5b6f765638cd84aa6c093344b5f966331",
+      "bytes": 1779
+    }
+  },
+  "m2_acceptance": "PENDING integrated candidate, dependencies, host/app/job/session contracts"
+}
