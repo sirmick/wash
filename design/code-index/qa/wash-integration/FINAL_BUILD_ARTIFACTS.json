@@ -1,0 +1,140 @@
+[
+  {
+    "source": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+    "arch": "amd64",
+    "artifact": "/tmp/wash-source-final-build/wash-linux-amd64",
+    "command": [
+      "go",
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-ldflags=-s -w",
+      "-tags=multicall,netgo,osusergo",
+      "-o",
+      "/tmp/wash-source-final-build/wash-linux-amd64",
+      "./cmd/wash"
+    ],
+    "cwd": "/home/mcloonan/wash/tmp/source-graph-ui",
+    "exit": 0,
+    "seconds": 1.3311480022966862,
+    "bytes": 44380344,
+    "sha256": "eba985ef225ff8a29ecf7e4bf6f036d425a0063e14fa1df4afa11a4193e3bb82",
+    "file": "/tmp/wash-source-final-build/wash-linux-amd64: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, BuildID[sha1]=1449cf0e231e2a82ad4963bfa924dce0c08bd78c, stripped",
+    "buildinfo": "/tmp/wash-source-final-build/wash-linux-amd64: go1.25.10\n\tpath\tgithub.com/sirmick/wash/cmd/wash\n\tmod\tgithub.com/sirmick/wash\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/coder/websocket\tv1.8.14\th1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=\n\tdep\tgithub.com/creack/pty\tv1.1.24\th1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=\n\tdep\tgithub.com/fsnotify/fsnotify\tv1.10.1\th1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=\n\tdep\tgithub.com/godbus/dbus/v5\tv5.2.2\th1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ=\n\tdep\tgithub.com/hanwen/go-fuse/v2\tv2.10.1\th1:QAqZuc9+aBtTou+OPruU/hkYQYCkgPtQd2QaepHkTTs=\n\tdep\tgithub.com/kr/fs\tv0.1.0\th1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=\n\tdep\tgithub.com/pkg/sftp\tv1.13.10\th1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=\n\tdep\tgithub.com/robfig/cron/v3\tv3.0.1\th1:WdRxkvbJztn8LMz/QEvLN5sBU+xKpSqwwUO1Pjr4qDs=\n\tdep\tgolang.org/x/crypto\tv0.52.0\th1:RMs7fP2rXdep0CftQlK8Uf+kibLm7qkCcradZWYz988=\n\tdep\tgolang.org/x/net\tv0.54.0\th1:2zJIZAxAHV/OHCDTCOHAYehQzLfSXuf/5SoL/Dv6w/w=\n\tdep\tgolang.org/x/sys\tv0.45.0\th1:dO4czNzziLiiXplLQgBCEpCvXQ3dnkn0SdaZSYdQ+FY=\n\tdep\tgopkg.in/yaml.v3\tv3.0.1\th1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=multicall,netgo,osusergo\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tGOOS=linux\n\tbuild\tGOAMD64=v1\n"
+  },
+  {
+    "source": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+    "arch": "amd64",
+    "artifact": "/tmp/wash-source-final-build/codeindex-linux-amd64",
+    "command": [
+      "go",
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-ldflags=-s -w",
+      "-tags=netgo,osusergo",
+      "-o",
+      "/tmp/wash-source-final-build/codeindex-linux-amd64",
+      "./cmd/codeindex"
+    ],
+    "cwd": "/home/mcloonan/wash/tmp/source-graph-ui/codeindex",
+    "exit": 0,
+    "seconds": 2.3928775545209646,
+    "bytes": 26820770,
+    "sha256": "6f822fb9bbba2aa9d3d50f4f3c873b3f48c8398555083e0f9205da208980b51d",
+    "file": "/tmp/wash-source-final-build/codeindex-linux-amd64: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=U_6LARmUNljKk5dM_gU3/wqSbAd1OqgFfEnMJ9cpP/D0vgsW8U0128uCBLJahw/Rb5Gq8wSJDk9QR0MIpCn, BuildID[sha1]=349a4dd1642659c50466bd44b9b96970d7140c10, stripped",
+    "buildinfo": "/tmp/wash-source-final-build/codeindex-linux-amd64: go1.26.8\n\tpath\tgithub.com/sirmick/wash/codeindex/cmd/codeindex\n\tmod\tgithub.com/sirmick/wash/codeindex\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/dustin/go-humanize\tv1.0.1\th1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY=\n\tdep\tgithub.com/google/jsonschema-go\tv0.3.0\th1:6AH2TxVNtk3IlvkkhjrtbUc4S8AvO0Xii0DxIygDg+Q=\n\tdep\tgithub.com/google/uuid\tv1.6.0\th1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=\n\tdep\tgithub.com/modelcontextprotocol/go-sdk\tv1.2.0\th1:Y23co09300CEk8iZ/tMxIX1dVmKZkzoSBZOpJwUnc/s=\n\tdep\tgithub.com/odvcencio/gotreesitter\tv1.0.0-rc.4.0.20261222111326-da7c6cf2afe6\th1:z9dLQKwu2Gprg+tHpBvp+6sdMcw+nbLrw/N/tv+qU2I=\n\tdep\tgithub.com/remyoudompheng/bigfft\tv0.0.0-20230129092748-24d4a6f8daec\th1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=\n\tdep\tgithub.com/yosida95/uritemplate/v3\tv3.0.2\th1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=\n\tdep\tgolang.org/x/exp\tv0.0.0-20251023183803-a4bb9ffd2546\th1:mgKeJMpvi0yx/sU5GsxQ7p6s2wtOnGAHZWCHUM4KGzY=\n\tdep\tgolang.org/x/sys\tv0.37.0\th1:fdNQudmxPjkdUTPnLn5mdQv7Zwvbvpaxqs831goi9kQ=\n\tdep\tmodernc.org/libc\tv1.67.6\th1:eVOQvpModVLKOdT+LvBPjdQqfrZq+pC39BygcT+E7OI=\n\tdep\tmodernc.org/mathutil\tv1.7.1\th1:GCZVGXdaN8gTqB1Mf/usp1Y/hSqgI2vAGGP4jZMCxOU=\n\tdep\tmodernc.org/memory\tv1.11.0\th1:o4QC8aMQzmcwCK3t3Ux/ZHmwFPzE6hf2Y5LbkRs+hbI=\n\tdep\tmodernc.org/sqlite\tv1.46.1\th1:eFJ2ShBLIEnUWlLy12raN0Z1plqmFX9Qe3rjQTKt6sU=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=netgo,osusergo\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tGOOS=linux\n\tbuild\tGOAMD64=v1\n"
+  },
+  {
+    "source": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+    "arch": "arm64",
+    "artifact": "/tmp/wash-source-final-build/wash-linux-arm64",
+    "command": [
+      "go",
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-ldflags=-s -w",
+      "-tags=multicall,netgo,osusergo",
+      "-o",
+      "/tmp/wash-source-final-build/wash-linux-arm64",
+      "./cmd/wash"
+    ],
+    "cwd": "/home/mcloonan/wash/tmp/source-graph-ui",
+    "exit": 0,
+    "seconds": 1.3509073108434677,
+    "bytes": 43057336,
+    "sha256": "a6892541fe85ced7e2eff8cd1bfae1018410d5a0092cab5079d4eb547c8ab115",
+    "file": "/tmp/wash-source-final-build/wash-linux-arm64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, BuildID[sha1]=206e9b77e40686169864a7d6414f30f685120c4a, stripped",
+    "buildinfo": "/tmp/wash-source-final-build/wash-linux-arm64: go1.25.10\n\tpath\tgithub.com/sirmick/wash/cmd/wash\n\tmod\tgithub.com/sirmick/wash\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/coder/websocket\tv1.8.14\th1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=\n\tdep\tgithub.com/creack/pty\tv1.1.24\th1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=\n\tdep\tgithub.com/fsnotify/fsnotify\tv1.10.1\th1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=\n\tdep\tgithub.com/godbus/dbus/v5\tv5.2.2\th1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ=\n\tdep\tgithub.com/hanwen/go-fuse/v2\tv2.10.1\th1:QAqZuc9+aBtTou+OPruU/hkYQYCkgPtQd2QaepHkTTs=\n\tdep\tgithub.com/kr/fs\tv0.1.0\th1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=\n\tdep\tgithub.com/pkg/sftp\tv1.13.10\th1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=\n\tdep\tgithub.com/robfig/cron/v3\tv3.0.1\th1:WdRxkvbJztn8LMz/QEvLN5sBU+xKpSqwwUO1Pjr4qDs=\n\tdep\tgolang.org/x/crypto\tv0.52.0\th1:RMs7fP2rXdep0CftQlK8Uf+kibLm7qkCcradZWYz988=\n\tdep\tgolang.org/x/net\tv0.54.0\th1:2zJIZAxAHV/OHCDTCOHAYehQzLfSXuf/5SoL/Dv6w/w=\n\tdep\tgolang.org/x/sys\tv0.45.0\th1:dO4czNzziLiiXplLQgBCEpCvXQ3dnkn0SdaZSYdQ+FY=\n\tdep\tgopkg.in/yaml.v3\tv3.0.1\th1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=multicall,netgo,osusergo\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+  },
+  {
+    "source": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+    "arch": "arm64",
+    "artifact": "/tmp/wash-source-final-build/codeindex-linux-arm64",
+    "command": [
+      "go",
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-ldflags=-s -w",
+      "-tags=netgo,osusergo",
+      "-o",
+      "/tmp/wash-source-final-build/codeindex-linux-arm64",
+      "./cmd/codeindex"
+    ],
+    "cwd": "/home/mcloonan/wash/tmp/source-graph-ui/codeindex",
+    "exit": 0,
+    "seconds": 2.4351293426007032,
+    "bytes": 25821346,
+    "sha256": "ea82a740e8ddf5d1221814aa11dce06e82775e8364b22b361be195b3283f4988",
+    "file": "/tmp/wash-source-final-build/codeindex-linux-arm64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=iENHk0MSEIG8NGac5qEF/Y7RmkLBZ4n1eJGrVQua4/sVJqS-K2QJuwghvy06a2/np3Ys1hMfgI5CEdJT7mF, BuildID[sha1]=fd37fe278e60d1cb09f8502979d769bf8defb5c8, stripped",
+    "buildinfo": "/tmp/wash-source-final-build/codeindex-linux-arm64: go1.26.8\n\tpath\tgithub.com/sirmick/wash/codeindex/cmd/codeindex\n\tmod\tgithub.com/sirmick/wash/codeindex\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/dustin/go-humanize\tv1.0.1\th1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY=\n\tdep\tgithub.com/google/jsonschema-go\tv0.3.0\th1:6AH2TxVNtk3IlvkkhjrtbUc4S8AvO0Xii0DxIygDg+Q=\n\tdep\tgithub.com/google/uuid\tv1.6.0\th1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=\n\tdep\tgithub.com/modelcontextprotocol/go-sdk\tv1.2.0\th1:Y23co09300CEk8iZ/tMxIX1dVmKZkzoSBZOpJwUnc/s=\n\tdep\tgithub.com/odvcencio/gotreesitter\tv1.0.0-rc.4.0.20261222111326-da7c6cf2afe6\th1:z9dLQKwu2Gprg+tHpBvp+6sdMcw+nbLrw/N/tv+qU2I=\n\tdep\tgithub.com/remyoudompheng/bigfft\tv0.0.0-20230129092748-24d4a6f8daec\th1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=\n\tdep\tgithub.com/yosida95/uritemplate/v3\tv3.0.2\th1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=\n\tdep\tgolang.org/x/exp\tv0.0.0-20251023183803-a4bb9ffd2546\th1:mgKeJMpvi0yx/sU5GsxQ7p6s2wtOnGAHZWCHUM4KGzY=\n\tdep\tgolang.org/x/sys\tv0.37.0\th1:fdNQudmxPjkdUTPnLn5mdQv7Zwvbvpaxqs831goi9kQ=\n\tdep\tmodernc.org/libc\tv1.67.6\th1:eVOQvpModVLKOdT+LvBPjdQqfrZq+pC39BygcT+E7OI=\n\tdep\tmodernc.org/mathutil\tv1.7.1\th1:GCZVGXdaN8gTqB1Mf/usp1Y/hSqgI2vAGGP4jZMCxOU=\n\tdep\tmodernc.org/memory\tv1.11.0\th1:o4QC8aMQzmcwCK3t3Ux/ZHmwFPzE6hf2Y5LbkRs+hbI=\n\tdep\tmodernc.org/sqlite\tv1.46.1\th1:eFJ2ShBLIEnUWlLy12raN0Z1plqmFX9Qe3rjQTKt6sU=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=netgo,osusergo\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=linux\n\tbuild\tGOARM64=v8.0\n"
+  },
+  {
+    "source": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+    "arch": "riscv64",
+    "artifact": "/tmp/wash-source-final-build/wash-linux-riscv64",
+    "command": [
+      "go",
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-ldflags=-s -w",
+      "-tags=multicall,netgo,osusergo",
+      "-o",
+      "/tmp/wash-source-final-build/wash-linux-riscv64",
+      "./cmd/wash"
+    ],
+    "cwd": "/home/mcloonan/wash/tmp/source-graph-ui",
+    "exit": 0,
+    "seconds": 1.4767178613692522,
+    "bytes": 43385016,
+    "sha256": "e94cb16d2ce49d4b00caeff9c98252d9d6619dd874ce602682de58b489f765c9",
+    "file": "/tmp/wash-source-final-build/wash-linux-riscv64: ELF 64-bit LSB executable, UCB RISC-V, double-float ABI, version 1 (SYSV), statically linked, BuildID[sha1]=de0de838cad4c442a0dbfc7d563d84a5984d82a6, stripped",
+    "buildinfo": "/tmp/wash-source-final-build/wash-linux-riscv64: go1.25.10\n\tpath\tgithub.com/sirmick/wash/cmd/wash\n\tmod\tgithub.com/sirmick/wash\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/coder/websocket\tv1.8.14\th1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=\n\tdep\tgithub.com/creack/pty\tv1.1.24\th1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=\n\tdep\tgithub.com/fsnotify/fsnotify\tv1.10.1\th1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=\n\tdep\tgithub.com/godbus/dbus/v5\tv5.2.2\th1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ=\n\tdep\tgithub.com/hanwen/go-fuse/v2\tv2.10.1\th1:QAqZuc9+aBtTou+OPruU/hkYQYCkgPtQd2QaepHkTTs=\n\tdep\tgithub.com/kr/fs\tv0.1.0\th1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=\n\tdep\tgithub.com/pkg/sftp\tv1.13.10\th1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=\n\tdep\tgithub.com/robfig/cron/v3\tv3.0.1\th1:WdRxkvbJztn8LMz/QEvLN5sBU+xKpSqwwUO1Pjr4qDs=\n\tdep\tgolang.org/x/crypto\tv0.52.0\th1:RMs7fP2rXdep0CftQlK8Uf+kibLm7qkCcradZWYz988=\n\tdep\tgolang.org/x/net\tv0.54.0\th1:2zJIZAxAHV/OHCDTCOHAYehQzLfSXuf/5SoL/Dv6w/w=\n\tdep\tgolang.org/x/sys\tv0.45.0\th1:dO4czNzziLiiXplLQgBCEpCvXQ3dnkn0SdaZSYdQ+FY=\n\tdep\tgopkg.in/yaml.v3\tv3.0.1\th1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=multicall,netgo,osusergo\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=riscv64\n\tbuild\tGOOS=linux\n\tbuild\tGORISCV64=rva20u64\n"
+  },
+  {
+    "source": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+    "arch": "riscv64",
+    "artifact": "/tmp/wash-source-final-build/codeindex-linux-riscv64",
+    "command": [
+      "go",
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-ldflags=-s -w",
+      "-tags=netgo,osusergo",
+      "-o",
+      "/tmp/wash-source-final-build/codeindex-linux-riscv64",
+      "./cmd/codeindex"
+    ],
+    "cwd": "/home/mcloonan/wash/tmp/source-graph-ui/codeindex",
+    "exit": 0,
+    "seconds": 2.3937811637297273,
+    "bytes": 25034914,
+    "sha256": "be1053576e7d2c27380999464c54e467df3ea5f154ae321ba995c9aaccd89437",
+    "file": "/tmp/wash-source-final-build/codeindex-linux-riscv64: ELF 64-bit LSB executable, UCB RISC-V, double-float ABI, version 1 (SYSV), statically linked, Go BuildID=ne_cpB1R8A1K8t8Mxo0h/uiBFiAzknohMdkuQby4w/M0ch1WMWWrDd1mmd4DdM/k7XCKfteprvsNTMNThzU, BuildID[sha1]=2a8e1ce9e79ddb0b93469e8fb44776c3b0decf97, stripped",
+    "buildinfo": "/tmp/wash-source-final-build/codeindex-linux-riscv64: go1.26.8\n\tpath\tgithub.com/sirmick/wash/codeindex/cmd/codeindex\n\tmod\tgithub.com/sirmick/wash/codeindex\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/dustin/go-humanize\tv1.0.1\th1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY=\n\tdep\tgithub.com/google/jsonschema-go\tv0.3.0\th1:6AH2TxVNtk3IlvkkhjrtbUc4S8AvO0Xii0DxIygDg+Q=\n\tdep\tgithub.com/google/uuid\tv1.6.0\th1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=\n\tdep\tgithub.com/modelcontextprotocol/go-sdk\tv1.2.0\th1:Y23co09300CEk8iZ/tMxIX1dVmKZkzoSBZOpJwUnc/s=\n\tdep\tgithub.com/odvcencio/gotreesitter\tv1.0.0-rc.4.0.20261222111326-da7c6cf2afe6\th1:z9dLQKwu2Gprg+tHpBvp+6sdMcw+nbLrw/N/tv+qU2I=\n\tdep\tgithub.com/yosida95/uritemplate/v3\tv3.0.2\th1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=\n\tdep\tgolang.org/x/exp\tv0.0.0-20251023183803-a4bb9ffd2546\th1:mgKeJMpvi0yx/sU5GsxQ7p6s2wtOnGAHZWCHUM4KGzY=\n\tdep\tgolang.org/x/sys\tv0.37.0\th1:fdNQudmxPjkdUTPnLn5mdQv7Zwvbvpaxqs831goi9kQ=\n\tdep\tmodernc.org/libc\tv1.67.6\th1:eVOQvpModVLKOdT+LvBPjdQqfrZq+pC39BygcT+E7OI=\n\tdep\tmodernc.org/mathutil\tv1.7.1\th1:GCZVGXdaN8gTqB1Mf/usp1Y/hSqgI2vAGGP4jZMCxOU=\n\tdep\tmodernc.org/memory\tv1.11.0\th1:o4QC8aMQzmcwCK3t3Ux/ZHmwFPzE6hf2Y5LbkRs+hbI=\n\tdep\tmodernc.org/sqlite\tv1.46.1\th1:eFJ2ShBLIEnUWlLy12raN0Z1plqmFX9Qe3rjQTKt6sU=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=netgo,osusergo\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=riscv64\n\tbuild\tGOOS=linux\n\tbuild\tGORISCV64=rva20u64\n"
+  }
+]

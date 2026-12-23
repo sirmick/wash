@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 190
+revision = 194
 
 [[node]]
   id = "M1"
@@ -17,8 +17,8 @@ revision = 190
   template = "milestone"
   needs = ["M1"]
   body = "Owner authorized M2 after accepted M1. Build simple Source graph app, native Files/Edit/image navigation and agent integration using the same8 operations. Keep standalone parser/DB module separate. No snapshots/watchers/LLM explanations. Isolated source-graph branch; no pushes or installed service restart. Independent package review and real isolated-browser/agent QA required."
-  state = "active"
-  revision = 93
+  state = "done"
+  revision = 194
 
 [[node]]
   id = "acceptance"
@@ -148,8 +148,8 @@ revision = 190
   parent = "M2"
   needs = ["m2-wire"]
   body = "Owner requested direct root ownership of FE/BE/importer. Root preserved workerhandoff d5f8efa8 in isolated branch source-graph-ui, assembling real committed backend/worker/build candidates for browser inspection and refinement. First real private-router build/search/Inspect browser test and exact app checks PASS; readable entrypoints/paths and reduced diagnostic clutter being refined. Independent finalQA/review still required."
-  state = "active"
-  revision = 141
+  state = "done"
+  revision = 192
   overrides = ["2026-12-23: started by Orchestrator before m2-wire (reported): Final generated wire candidate is immutable under independent review; frontend can implement against its fixed types while corrections are limited to transport validation. Acceptance remains gated on reviewed wire and real service.", "2026-12-23: started by Orchestrator before m2-wire (active): Shared final wire is under independent audit; Source app implementation may finish its transport migration before package acceptance, which remains gated on wire."]
 
 [[node]]
@@ -190,8 +190,8 @@ revision = 190
   parent = "M2"
   needs = ["m2-core", "m2-native", "m2-backend", "m2-agent", "m2-app", "m2-build", "m2-sdk-raw"]
   body = "Resident QA: isolated Wash/browser real build+search/graph/history, Files/Edit/image Open including line/col/stale/missing/host, CLI/MCP parity/root confinement/reviewer policy, cancel/reconnect job lifecycle. Preserve M1 corpus/indexes; use copies or dedicated fixtures. Report exactcommit/screenshots/tests/limits."
-  state = "active"
-  revision = 167
+  state = "done"
+  revision = 193
   overrides = ["2026-12-23: started by Orchestrator before m2-app (active), m2-build (reported): All backend/core/native/SDK/agent packages accepted. Root-owned UI and full build acceptance intentionally depend on independent integrated QA; run exact combined candidate to close those gates."]
 
 [[node]]
