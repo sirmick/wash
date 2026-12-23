@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 84
+revision = 87
 
 [[node]]
   id = "M1"
@@ -75,8 +75,9 @@ revision = 84
   parent = "M1"
   needs = ["corpus", "interfaces", "history", "resolve"]
   body = "Run isolated pinned corpus ingestion; produce root/index/revision manifest, timings, memory/storage and per-language coverage. Exercise seed queries and entry-point overviews. Fix gaps; scan-success alone is insufficient."
-  state = "todo"
-  revision = 32
+  state = "active"
+  revision = 85
+  overrides = ["2026-12-22: started by Orchestrator before interfaces (active): Prepare the acceptance driver against committed engine interface while final identity correction/review runs. Do not execute or accept production corpus ingestion until a reviewed integrated SHA is assigned."]
 
 [[node]]
   id = "interfaces"
@@ -85,8 +86,8 @@ revision = 84
   parent = "M1"
   needs = ["extract", "store", "history", "adapters"]
   body = "Assemble accepted scanner/extractor/resolver/store/history using the shared adapters. Build runnable codeindex binary with external index paths, canonical configuration/version/reuse semantics, status/search/inspect/related/history/overview and host-unavailable Open. Integration tests and protocol parity before corpus ingestion."
-  state = "active"
-  revision = 80
+  state = "done"
+  revision = 87
 
 [[node]]
   id = "store"

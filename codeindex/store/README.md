@@ -102,3 +102,12 @@ nodes, not implicit file-open requests. No new operation or host capability was
 introduced. Component inspection rebuilds the full pure overview and therefore
 retains its current all-facts memory limitation; commit lookup uses SQLite JSON
 selection of the retained commit and decodes only that commit into Go.
+
+`Export(ctx, Query) (store.Export, error)` is an engine/maintenance helper added
+for full-fact QA, not another CLI/MCP operation. It reads Root, Revision, Manifest,
+Files (including chunks and stat), persisted Resolution (including lookup
+Dependencies) and retained HistoryBatch in ONE Snapshot transaction. It uses the
+same root/revision validation, returns not_indexed before first publication, and
+closes the snapshot on every path. Cancellation/load failure returns a zero
+export. It does not recompute resolution or query live Git/source. The engine's
+Export wrapper removes local root/stat fields for logical comparisons.
