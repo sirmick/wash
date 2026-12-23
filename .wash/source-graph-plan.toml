@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 186
+revision = 190
 
 [[node]]
   id = "M1"
@@ -263,5 +263,5 @@ revision = 186
   parent = "M2"
   needs = ["m2-backend"]
   body = "Root-owned UI recovery plus scoped existing-field binding discovery. Fix QA m2-qa-window-rejoin-job; require independent review and actual browser close/reopen/cancel retest. Preserve no replay, ownership and root isolation."
-  state = "active"
-  revision = 185
+  state = "done"
+  revision = 190

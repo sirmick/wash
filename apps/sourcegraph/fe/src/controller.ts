@@ -87,7 +87,7 @@ export class Client {
             return;
         clearTimeout(p.timer);
         this.pending.delete(m.id!);
-        m.error ? p.reject(m.error) : p.resolve(m);
+        m.error ? p.reject({ ...m.error, ...(m.active_job_id ? { active_job_id: m.active_job_id } : {}) }) : p.resolve(m);
     }
     request(m: Omit<S.WireSDKRequest, 'id'>): Promise<S.WireSDKResponse> {
         if (this.detached)
