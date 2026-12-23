@@ -45,7 +45,7 @@ type sourceService struct {
 var sources *sourceService
 
 func startSources(bus *sdk.Bus) error {
-	dir, err := os.MkdirTemp("", "wash-source-agent-")
+	dir, err := sourceSocketDirectory()
 	if err != nil {
 		return err
 	}
@@ -377,14 +377,38 @@ func (h *hosted) authorizeSource(ctx context.Context, call p.CallRequest, read b
 // policy and asks once for mutations, including direct HTTP calls.
 type sourceAuthorizationKey struct{}
 
-func (h *hosted) sourcePermission(tc acp.ToolCall) (string, bool) {
+func (h *hosted) sourcePermissionCall(tc acp.ToolCall) (p.CallRequest, bool) {
+	if !h.sourceBound.Load() {
+		return p.CallRequest{}, false
+	}
 	meta, ok := claudeToolMeta(tc)
 	const prefix = "mcp__wash_source__source_"
-	if !ok || !h.sourceBound.Load() || meta.Server.Name != sourceServerName || meta.Server.Source != "dynamic" || !strings.HasPrefix(meta.Tool, prefix) {
-		return "", false
+	if ok && meta.Server.Name == sourceServerName && meta.Server.Source == "dynamic" && strings.HasPrefix(meta.Tool, prefix) {
+		op := strings.TrimPrefix(meta.Tool, prefix)
+		args := tc.RawInput
+		if len(args) == 0 {
+			args = json.RawMessage(`{}`)
+		}
+		return p.CallRequest{Operation: op, Arguments: args}, sourceKnown(op)
 	}
-	op := strings.TrimPrefix(meta.Tool, prefix)
-	return op, sourceKnown(op)
+	// Codex ACP's recorded wire uses an explicit MCP marker and a wrapped
+	// server/tool/arguments input. Do not infer trust from kind=read/execute.
+	// This server name is reserved before any user MCP is supplied to ACP.
+	if h.agent == "codex" {
+		var marker struct {
+			MCP bool `json:"is_mcp_tool_call"`
+		}
+		var input struct {
+			Server    string          `json:"server"`
+			Tool      string          `json:"tool"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if json.Unmarshal(tc.Meta, &marker) == nil && marker.MCP && json.Unmarshal(tc.RawInput, &input) == nil && input.Server == sourceServerName && strings.HasPrefix(input.Tool, "source_") {
+			op := strings.TrimPrefix(input.Tool, "source_")
+			return p.CallRequest{Operation: op, Arguments: input.Arguments}, sourceKnown(op)
+		}
+	}
+	return p.CallRequest{}, false
 }
 
 // Validate transport JSON before interpreting authority-bearing fields. Decoding
@@ -438,4 +462,15 @@ func sourceUniqueJSON(raw []byte) error {
 		return errors.New("trailing JSON")
 	}
 	return nil
+}
+
+// Unix socket addresses are bounded (typically 108 bytes). Managed worktree
+// TMPDIR paths may already consume that budget; keep the capability socket in
+// a fresh private short directory in that case.
+func sourceSocketDirectory() (string, error) {
+	base := os.TempDir()
+	if len(filepath.Join(base, "wash-source-agent-0123456789", "source.sock")) >= 104 {
+		base = "/tmp"
+	}
+	return os.MkdirTemp(base, "wash-source-agent-")
 }

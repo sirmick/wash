@@ -205,3 +205,34 @@ func TestSourceStartupOnlyAllowsBindingHandshake(t *testing.T) {
 		t.Fatal("pre-session source operation allowed", w.Body)
 	}
 }
+
+func TestSourceCodexPermissionMetadata(t *testing.T) {
+	h := &hosted{agent: "codex", capability: "reviewer"}
+	h.sourceBound.Store(true)
+	old := hostedPolicy
+	hostedPolicy = func() agentpolicy.Policy { return agentpolicy.Policy{} }
+	defer func() { hostedPolicy = old }()
+	tc := acp.ToolCall{Kind: acp.ToolKindExecute, Meta: json.RawMessage(`{"is_mcp_tool_call":true}`), RawInput: json.RawMessage(`{"server":"wash_source","tool":"source_history","arguments":{}}`)}
+	options := []acp.PermissionOption{{OptionID: "yes", Kind: acp.OptionAllowOnce}, {OptionID: "no", Kind: acp.OptionRejectOnce}}
+	answer := func() string {
+		r, e := h.RequestPermission(context.Background(), acp.RequestPermissionRequest{ToolCall: tc, Options: options})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return r.Outcome.OptionID
+	}
+	if answer() != "yes" {
+		t.Fatal("Codex MCP read not recognized")
+	}
+	hostedPolicy = func() agentpolicy.Policy {
+		return agentpolicy.Policy{Enabled: true, Rules: []agentpolicy.Rule{{Match: "mcp__wash_source__source_history", Decision: "deny"}}}
+	}
+	if answer() != "no" {
+		t.Fatal("Codex execute kind bypassed Source deny rule")
+	}
+	tc.RawInput = json.RawMessage(`{"server":"foreign","tool":"source_history","arguments":{}}`)
+	tc.Kind = acp.ToolKindRead
+	if _, ok := h.sourcePermissionCall(tc); ok {
+		t.Fatal("foreign MCP promoted to Source")
+	}
+}

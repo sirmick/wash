@@ -1065,6 +1065,10 @@ func (h *hosted) toolMayChangeCheckout(u acp.SessionUpdate) bool {
 func (h *hosted) RequestPermission(ctx context.Context, req acp.RequestPermissionRequest) (acp.RequestPermissionResponse, error) {
 	pol := hostedPolicy()
 	preq := toolRequest(req.ToolCall, h.cwd)
+	sourceCall, trustedSource := h.sourcePermissionCall(req.ToolCall)
+	if trustedSource {
+		preq = toolRequest(sourceTool(sourceCall), h.cwd)
+	}
 	_, _, wpol := workspaceApprovalPolicy(h.sessionID)
 	res, scope := decideWithWorkspace(pol, wpol, preq)
 	// Leaving plan mode is the orchestrator's decision, not the member's:
@@ -1093,8 +1097,8 @@ func (h *hosted) RequestPermission(ctx context.Context, req acp.RequestPermissio
 		}
 		return pick(req.Options, acp.OptionRejectOnce, acp.OptionRejectAlways), nil
 	}
-	if op, ok := h.sourcePermission(req.ToolCall); ok && ctx.Value(sourceAuthorizationKey{}) == nil {
-		if res.Decision == agentpolicy.DecisionDeny || h.capability == "reviewer" && !sourceRead(op, req.ToolCall.RawInput) {
+	if trustedSource && ctx.Value(sourceAuthorizationKey{}) == nil {
+		if res.Decision == agentpolicy.DecisionDeny || h.capability == "reviewer" && !sourceRead(sourceCall.Operation, sourceCall.Arguments) {
 			return pick(req.Options, acp.OptionRejectOnce, acp.OptionRejectAlways), nil
 		}
 		return pick(req.Options, acp.OptionAllowOnce, acp.OptionAllowAlways), nil
