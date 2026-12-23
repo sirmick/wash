@@ -14,6 +14,10 @@ pin to select its compiler independently of Wash's Go 1.25.10. It builds with
 CGO disabled, trimpath, buildvcs=false and stripped symbols. Root module files
 and dependency versions do not change. `make codeindex-test` runs the nested
 module's tests, which root `go test ./...` deliberately does not discover.
+`make gen-source-protocol` regenerates the two Go wire copies and TypeScript
+catalog; `make check-source-protocol` checks all three byte-for-byte. Both use
+the nested module and its toolchain. The existing `unit-test` gate runs the
+freshness check and nested-module tests.
 Cross-build with `make GOARCH=arm64 OUT=out-arm64 out-arm64/codeindex` (or
 riscv64). Cross-building alone does not validate target execution.
 
@@ -53,8 +57,7 @@ Commands ran with `GOTOOLCHAIN=go1.25.10`,
   This did not build native packages or execute the app links.
 
 Gaps: full app registration/assets builds await accepted app implementations
-and integration base. Schema freshness target awaits the core owner's exact
-command. Backend lookup must cover executable sibling, out/singlecall parent,
+and integration base. Backend lookup must cover executable sibling, out/singlecall parent,
 and PATH; its implementation/test belongs to backend ownership. No package
 installation, Docker image build, VM boot or browser/runtime validation was
 performed. `go list -m all` could not complete because several root-module
@@ -62,3 +65,24 @@ metadata entries were uncached and sandbox networking was unavailable; no
 module graph success is claimed. An initial 1-second build invocation timed
 out; the complete rerun passed. An initial go-version query omitted GOMODCACHE
 and failed on the read-only default cache; the corrected command passed.
+
+## Wire freshness target validation
+
+Merged the frozen wire candidate `ae763f4aee2844e11cd4cf7fd40276f92134f556`
+with orchestrator authorization. Added `gen-source-protocol` and
+`check-source-protocol`; the existing `unit-test` recipe now calls the latter
+and `codeindex-test`. With the cache/toolchain environment above:
+
+- `make gen-source-protocol check-source-protocol check-imports check-pkg-binaries`:
+  passed. Regeneration changed none of the three committed generated outputs.
+- `make codeindex-test`: all packages passed, including gencontract and hostproto.
+- In a private temporary output root, ran the generator with `-root DIR`, then
+  `-root DIR -check`: passed. Appended a deliberate comment separately to each
+  of the three temporary outputs: each check exited nonzero and identified
+  that exact stale file. Restored each temporary file before the next probe.
+  The tracked generated files were untouched by these negative probes.
+- `git diff --exit-code -- codeindex/hostproto/generated.go internal/sourceproto/generated.go apps/sourcegraph/fe/src/generated/source.ts go.mod go.sum codeindex/go.mod codeindex/go.sum`
+  and `git diff --check`: passed.
+
+The full `unit-test` target remains pending real consumer app implementations;
+its wiring is added, but no full app/frontend validation is claimed here.

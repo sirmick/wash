@@ -310,6 +310,14 @@ $(OUT)/codeindex: | $(OUT)
 	chmod 0755 $@.tmp
 	mv -f $@.tmp $@
 
+# The core generator owns both Go wire copies and the TypeScript catalog.
+# Run in the nested module, preserving the root Go 1.25 dependency boundary.
+.PHONY: gen-source-protocol check-source-protocol
+gen-source-protocol:
+	cd codeindex && GOWORK=off GOTOOLCHAIN=auto GOFLAGS= go run ./cmd/gencontract
+check-source-protocol:
+	cd codeindex && GOWORK=off GOTOOLCHAIN=auto GOFLAGS= go run ./cmd/gencontract -check
+
 # Run independently: root go test ./... intentionally excludes this module.
 codeindex-test:
 	cd codeindex && CGO_ENABLED=0 GOWORK=off GOTOOLCHAIN=auto GOFLAGS= go test ./...
@@ -1183,6 +1191,8 @@ unit-test: test-app fe-unit component
 	$(MAKE) -s check-interactive
 	$(MAKE) -s check-types
 	$(MAKE) -s check-agent-protocol
+	$(MAKE) -s check-source-protocol
+	$(MAKE) codeindex-test
 	go vet ./...
 	go test -count=1 -p 1 -timeout 120s $(GO_UNIT_PKGS)
 
