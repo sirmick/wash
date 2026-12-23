@@ -190,6 +190,11 @@ func WriteFrame(w io.Writer, f Frame) error {
 // duplicate keys or turn null into a zero value. Raw domain payloads are opaque:
 // only the field itself must be non-null. Their nested values are owned by core.
 func validateTypedJSON(b []byte, t reflect.Type) error {
+	// encoding/json accepts invalid UTF-8 inside RawMessage strings. Reject it
+	// before writing, just as DecodeFrame does before accepting a peer's frame.
+	if !utf8.Valid(b) {
+		return fmt.Errorf("source transport JSON is not UTF-8")
+	}
 	b = bytes.TrimSpace(b)
 	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
 		return fmt.Errorf("missing or null %s", t)

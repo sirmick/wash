@@ -187,3 +187,46 @@ func TestOpaquePayloadValues(t *testing.T) {
 		}
 	}
 }
+
+func TestInvalidUTF8NeverEmitted(t *testing.T) {
+	badString := json.RawMessage{'"', 0xff, '"'}
+	badObject := append([]byte(`{"source":`), badString...)
+	badObject = append(badObject, '}')
+	cases := map[string]Frame{
+		"result":         {V: Version, Type: "result", ID: "r", Result: badObject},
+		"arguments":      {V: Version, Type: "call", ID: "r", Operation: "search", Arguments: badObject},
+		"location root":  {V: Version, Type: "host_open", ID: "r", CallbackID: "c", Location: &Location{Root: badObject, Path: json.RawMessage(`"a.go"`)}},
+		"location path":  {V: Version, Type: "host_open", ID: "r", CallbackID: "c", Location: &Location{Root: json.RawMessage(`{}`), Path: badString}},
+		"location range": {V: Version, Type: "host_open", ID: "r", CallbackID: "c", Location: &Location{Root: json.RawMessage(`{}`), Path: json.RawMessage(`"a.go"`), Range: badObject}},
+	}
+	for name, frame := range cases {
+		t.Run(name, func(t *testing.T) {
+			if err := frame.Validate(); err == nil {
+				t.Fatal("Validate accepted invalid UTF-8")
+			}
+			var output bytes.Buffer
+			if err := WriteFrame(&output, frame); err == nil || output.Len() != 0 {
+				t.Fatalf("invalid frame emitted: err=%v bytes=%q", err, output.Bytes())
+			}
+		})
+	}
+	valid := Frame{V: Version, Type: "result", ID: "r", Result: json.RawMessage(`{"source":{"base64":"/w=="},"rows":null,"text":"λ"}`)}
+	var output bytes.Buffer
+	if err := WriteFrame(&output, valid); err != nil {
+		t.Fatal(err)
+	}
+	got, err := DecodeFrame(bytes.TrimSuffix(output.Bytes(), []byte{'\n'}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before, after any
+	if err := json.Unmarshal(valid.Result, &before); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(got.Result, &after); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Fatal("lossless tagged bytes or opaque null changed")
+	}
+}
