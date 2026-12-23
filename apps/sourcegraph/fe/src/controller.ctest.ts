@@ -10,3 +10,12 @@ describe('source transport and revision isolation', () => {
     it('polls existing jobs without replay and detaches without cancellation', async () => { vi.useFakeTimers(); const sent: WireSDKRequest[] = []; const seen: WireJob[] = []; const c = new Client(m => sent.push(m), j => seen.push(j)); const result = c.call('b', 'scan', { root: '/repo', verify: true }); c.receive({ kind: 'source_call_ok', id: sent[0].id, job: job({ state: 'running', operation: 'scan' }) }); await vi.advanceTimersByTimeAsync(350); expect(sent[1]).toMatchObject({ kind: 'source_job_get', job_id: 'j1' }); c.receive({ kind: 'source_job_get_ok', id: sent[1].id, job: job({ operation: 'scan', result: { revision: 'r1' } }) }); await expect(result).resolves.toEqual({ revision: 'r1' }); c.dispose(); expect(sent.filter(m => m.kind === 'source_call')).toHaveLength(1); expect(sent.some(m => m.kind === 'source_job_cancel')).toBe(false); expect(seen.map(j => j.state)).toEqual(['running', 'succeeded']); vi.useRealTimers(); });
     it('recognizes cancellation and unknown outcomes without inventing results', async () => { let sent!: WireSDKRequest; const c = new Client(m => sent = m, () => { }); const p = c.call('b', 'scan', { root: '/repo', verify: false }); c.receive({ kind: 'source_call_ok', id: sent.id, job: job({ state: 'failed', outcome_unknown: true }) }); await expect(p).rejects.toMatchObject({ message: 'Job outcome unknown; check status.' }); expect(terminal(job({ state: 'canceled' }))).toBe(true); c.dispose(); });
 });
+
+it('distinguishes mutation tracking from cached history reads',async()=>{
+ const mutations:boolean[]=[];
+ const c=new Client(m=>queueMicrotask(()=>c.receive({kind:'source_call_ok',id:m.id,job:job({operation:m.operation,result:{}})})),(_j,mutation)=>mutations.push(!!mutation));
+ await c.call('b','scan',{root:'/repo',verify:false});
+ await c.call('b','history',{root:'/repo',enrich:false});
+ await c.call('b','history',{root:'/repo',enrich:true,max_commits:100});
+ expect(mutations).toEqual([true,false,true]);c.dispose();
+});

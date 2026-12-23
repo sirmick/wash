@@ -23,8 +23,8 @@ export function App(props: {
     let selectionEpoch = 0;
     let bindingEpoch = 0;
     const update = (part: Partial<Saved>) => { setSaved({ ...saved(), ...part }); bus.saveState(saved()); };
-    const client = new Client(m => bus.send(m), j => { if (j.binding_id !== saved().binding)
-        return; if (j.operation === 'scan' || j.operation === 'history') {
+    const client = new Client(m => bus.send(m), (j, mutation) => { if (j.binding_id !== saved().binding)
+        return; if (mutation || job()?.id === j.id) {
         if (job()?.id === j.id && job()!.sequence > j.sequence)
             return;
         setJob(j);
@@ -150,7 +150,7 @@ export function App(props: {
             setInspect(x); })}>Inspect {side}</Button>}</For></article>}</For></Show>
  <Show when={r().next_cursor}><Button disabled={busy() || page?.stale} onClick={() => load(saved().view, true)}>More results</Button></Show></>}</Show></main>
  <aside><h2>Inspect</h2><Show when={inspect()} fallback={<p>Select a component, file, symbol or graph node to inspect indexed evidence.</p>}>{i => <><strong>{i().definition?.name ?? i().component?.name ?? (i().file ? display(i().file!.path) : saved().selection)}</strong><Meta result={i()}/><Show when={i().location}>{l => <><p>{display(l().path)}</p><small>Content: {l().content} · byte range {l().range?.start.byte}–{l().range?.end.byte}</small><Show when={!i().historical}><Button onClick={() => open({ id: saved().selection })}>Open in Wash</Button><For each={ancestors(l().path)}>{dir => <Button variant="ghost" onClick={() => open({ directory: dir })}>{display(dir)}</Button>}</For></Show></>}</Show><Show when={i().historical}><small>Historical bytes · {i().historical!.commit} · {display(i().historical!.path)}</small></Show><small>Excerpt bytes {i().excerpt_range?.start.byte}–{i().excerpt_range?.end.byte}</small><pre>{typeof i().excerpt === 'string' ? i().excerpt as string : display(i().excerpt)}</pre><Show when={!i().historical && saved().selection}><Button onClick={() => load('related')}>Related</Button></Show></>}</Show></aside></div>
- <footer>{saved().root} <Show when={job()}> · Job {job()?.id}: {job()?.state} · {progressLabel(job()?.progress)}<Show when={job()?.outcome_unknown}> · Outcome unknown; check status</Show><Show when={job()?.error}> · {job()?.error?.code}: {job()?.error?.message}</Show></Show></footer></div>;
+ <footer>{saved().root} <Show when={job()}> · Job {job()?.id}: {job()?.state} · {progressLabel(job()?.progress)}<Show when={job()?.result_unavailable}> · Result unavailable; reload reads explicitly</Show><Show when={job()?.outcome_unknown}> · Outcome unknown; check status</Show><Show when={job()?.error}> · {job()?.error?.code}: {job()?.error?.message}</Show></Show></footer></div>;
 }
 function Meta(p: {
     result: Pick<S.OverviewResult, 'revision' | 'coverage' | 'diagnostics'> & {

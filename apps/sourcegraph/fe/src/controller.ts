@@ -47,7 +47,7 @@ export class Client {
         reject: (e: unknown) => void;
         timer: ReturnType<typeof setTimeout>;
     }>();
-    constructor(private send: (m: S.WireSDKRequest) => void, readonly job: (j: S.WireJob) => void) { }
+    constructor(private send: (m: S.WireSDKRequest) => void, readonly job: (j: S.WireJob, mutation?: boolean) => void) { }
     receive(m: S.WireSDKResponse) {
         if (m.kind === 'source_job' && m.job) {
             this.job(m.job);
@@ -70,13 +70,13 @@ export class Client {
         let r = await this.request({ kind: 'source_call', binding_id: binding, operation, arguments: args });
         if (!r.job)
             throw { code: 'io_failure', message: 'Service omitted job', retryable: false };
-        this.job(r.job);
+        this.job(r.job, operation === 'scan' || (operation === 'history' && (args as S.HistoryRequest).enrich));
         while (!terminal(r.job!)) {
             await new Promise(resolve => setTimeout(resolve, 350));
             r = await this.request({ kind: 'source_job_get', job_id: r.job!.id });
             if (!r.job)
                 throw { code: 'io_failure', message: 'Job unavailable', retryable: false };
-            this.job(r.job);
+            this.job(r.job, operation === 'scan' || (operation === 'history' && (args as S.HistoryRequest).enrich));
         }
         if (r.job!.error)
             throw r.job!.error;
