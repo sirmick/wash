@@ -16,9 +16,15 @@ Two foreground tabs can miss a background reconnect loop.
 
 If stalls coincide with reconnects, compare `transcript subscribed` entries
 for the same session. The [client](../apps/ai/fe/src/reconnect.ts) requests
-replay even for incremental updates. Check the logged `since` revision and
-whether the [server](../apps/agentd/be/transcript.go) accepted the epoch
-before concluding it resent the whole history.
+replay even for incremental updates. The [subscription log](../apps/agentd/be/transcript.go#L605)
+records the requested `since`. The [server](../apps/agentd/be/transcript_emit.go#L227-L231)
+sets it to zero if the epoch is missing or stale.
+
+Inspect the [first returned snapshot](../apps/agentd/be/transcript.go#L493-L519)
+to see what the server sent. A full replay starts with `reset: true` and
+zero [`since` (omitted on the wire)](../internal/agentproto/transcript.go#L115-L118).
+An incremental replay has `reset: false` and a positive `since`, even when
+no rows changed. Later chunks of a full replay also have `reset: false`.
 
 ## The problem: the laptop-suspend zombie
 

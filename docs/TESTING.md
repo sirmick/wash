@@ -109,6 +109,10 @@ guest dependencies for the selected [scenario](../e2e/torture/) and inspect
 the X display before the first client starts the lazy Xwayland process.
 Check whether a client maps a window before diagnosing a startup failure.
 
+If the compositor crashes during the [Xwayland restart scenario](../e2e/torture/crash.tort.ts),
+capture a symbolized stack trace using debug symbols that match the exact
+binary that crashed.
+
 ## Coverage
 
 ```sh
