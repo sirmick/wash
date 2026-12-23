@@ -92,7 +92,7 @@ func (rc *RawChannel) Write(p []byte) (int, error) {
 		return 0, io.ErrClosedPipe
 	default:
 	}
-	err := rc.conn.transport.WriteFrame(wire.Frame{
+	err := rc.conn.writeFrame(wire.Frame{
 		Flags:   wire.FlagEnd,
 		Channel: rc.id,
 		Payload: p,

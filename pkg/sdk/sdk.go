@@ -2,6 +2,7 @@ package sdk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -103,8 +104,12 @@ type AppDef struct {
 
 // Conn is the live connection state for one app process.
 type Conn struct {
-	transport wire.FrameTransport
-	def       *AppDef
+	// Installed by the opt-in raw bus path; called before any/map decoding.
+	rawAppMsg     func(*Conn, uint32, json.RawMessage, *wire.Sender) bool
+	transport     wire.FrameTransport
+	writeGateOnce sync.Once
+	writeGate     chan struct{}
+	def           *AppDef
 
 	instanceID string
 	windowID   uint32
@@ -369,6 +374,8 @@ func Connect(def *AppDef) (*Conn, error) {
 
 // ConnectWith uses a caller-supplied transport instead of fd 3. The
 // in-process loopback test (C8) and the SDK's own tests use this.
+// The SDK owns transport I/O after this call; Close must interrupt blocked
+// reads/writes. Do not write concurrently through the supplied transport.
 func ConnectWith(t wire.FrameTransport, def *AppDef) (*Conn, error) {
 	c := &Conn{
 		transport:           t,
@@ -459,7 +466,7 @@ func (c *Conn) writeCtrl(m any) error {
 	if err != nil {
 		return err
 	}
-	return c.transport.WriteFrame(wire.Frame{Flags: wire.FlagEnd, Channel: channelControl, Payload: b})
+	return c.writeFrame(wire.Frame{Flags: wire.FlagEnd, Channel: channelControl, Payload: b})
 }
 
 // writeEvt encodes m as JSON and writes a channel-1 frame at the
@@ -480,7 +487,7 @@ func (c *Conn) writeEvtClass(m any, class wire.Class) error {
 		return err
 	}
 	f := wire.Frame{Flags: wire.FlagEnd, Channel: channelEvent, Payload: b}.WithClass(class)
-	return c.transport.WriteFrame(f)
+	return c.writeFrame(f)
 }
 
 func fatal(format string, args ...any) {

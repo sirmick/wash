@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 145
+revision = 156
 
 [[node]]
   id = "M1"
@@ -137,8 +137,8 @@ revision = 145
   parent = "M2"
   needs = ["m2-wire"]
   body = "Shared8 operation surface, actual session worktree root, narrowly scoped read-only tools for reviewers, no general external-MCP relaxation. No implicit refresh/history writes. Native Open uses same host bridge; no UI-only operations."
-  state = "reported"
-  revision = 138
+  state = "active"
+  revision = 147
   overrides = ["2026-12-23: started by Orchestrator before m2-wire (reported): Final generated wire is immutable under review; agent lifecycle/policy plumbing can implement independently against sealed binding SDK API. Acceptance remains gated on reviewed wire and real service."]
 
 [[node]]
@@ -159,8 +159,8 @@ revision = 145
   parent = "M2"
   needs = ["m2-wire"]
   body = "Thin external-executable bridge, explicit scan jobs/cancellation/status, checkout-specific index storage, native root/host-aware Open and directory navigation. No duplicate query/ranking implementation; validate actual filesystem state and preserve typed errors."
-  state = "reported"
-  revision = 136
+  state = "active"
+  revision = 153
   overrides = ["2026-12-23: started by Orchestrator before m2-wire (active): Immutable generated field foundation is available; strict decoder/nativecontext correction is being reviewed separately. Service can implement independent manager/SDK/HTTP logic now and must merge final reviewed wire before acceptance.", "2026-12-23: started by Orchestrator before m2-wire (active): Service follow-up completes resolver correctness while shared dependencies are separately reviewed; final acceptance remains gated on wire."]
 
 [[node]]
@@ -200,8 +200,8 @@ revision = 145
   parent = "M2"
   needs = ["m2-wire"]
   body = "Implement fixed-binding codeindexworker, hostcallback, sharedProxyOperations, attachedCLI/MCP and postcommit cancellation correctness against generated protocol. No Wash SDK import."
-  state = "active"
-  revision = 142
+  state = "reported"
+  revision = 155
   overrides = ["2026-12-23: started by Orchestrator before m2-wire (reported): Final wire ae763f4a is frozen and under fresh independent review. Implement separate runtime files against that immutable API while review runs; do not alter reviewed generator/model fields without coordination. Acceptance gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (active): Frozen final wire correction is in independent review on native6017e966; combine immutable runtime with that tested correction now, acceptance remains gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (active): Immutable runtime includes final wire correction; read-only runtime review can run alongside separate wire audit. Acceptance remains gated on wire.", "2026-12-23: started by Orchestrator before m2-wire (reported): Wire independently passed at6017e966 and is being accepted; focused runtime review correction can proceed."]
 
 [[node]]
@@ -232,5 +232,5 @@ revision = 145
   parent = "M2"
   needs = ["m2-contracts"]
   body = "Add opt-in raw-JSON SDK handlers/calls/emits that preserve numbers and original duplicate fields until strict validation, while leaving legacy map handlers unchanged. Source service/app/agent consume it; actualpipe tests and existing SDK regression required."
-  state = "active"
-  revision = 143
+  state = "done"
+  revision = 156
