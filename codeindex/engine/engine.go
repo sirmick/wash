@@ -342,10 +342,17 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 		}
 		f := model.FileFacts{File: in.File, Versions: m.Versions}
 		prev, ok := old[in.File.Path]
-		if ok && eligible(in.File) && eligible(prev.File) && in.File.Content == prev.File.Content {
+		// Binary files retain validated source bytes but contribute no searchable facts.
+		// Stat-cache hits omit Content, so reuse the stored source just as for text.
+		searchableReuse := eligible(in.File) && eligible(prev.File)
+		binaryReuse := in.File.Kind == model.Regular && prev.File.Kind == model.Regular && in.File.Disposition == model.DispositionBinary && prev.File.Disposition == model.DispositionBinary
+		if ok && (searchableReuse || binaryReuse) && in.File.Content == prev.File.Content {
 			f = prev
 			f.File.Stat = in.File.Stat
-			out.Reused++
+			// Reused counts searchable fact reuse, excluding binary metadata.
+			if searchableReuse {
+				out.Reused++
+			}
 			if er := pub.Reuse(ctx, f.File); er != nil {
 				return er
 			}
