@@ -238,6 +238,14 @@ func (m *Manager) execute(ctx context.Context, b p.Binding, r p.CallRequest, j *
 	j.Job.State = "succeeded"
 	j.Job.Result = result
 	j.Job.Error = domain
+	if j.Mutation && domain == nil && e == nil {
+		var meta struct {
+			Revision string `json:"revision"`
+		}
+		if json.Unmarshal(result, &meta) == nil {
+			j.Job.Revision = meta.Revision
+		}
+	}
 	if e != nil {
 		j.Job.Error = api("io_failure", "worker transport failed; operation outcome unknown")
 		j.Job.OutcomeUnknown = true

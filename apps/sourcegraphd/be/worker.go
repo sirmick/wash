@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -106,6 +107,7 @@ func startChild(path string, b p.Binding, open func(context.Context, p.Binding, 
 	args := []string{"serve", "--worker", "--root", b.Root, "--index", b.Index}
 	args = append(args, "--read-only="+strconv.FormatBool(b.ReadOnly))
 	cmd := exec.Command(path, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Env = workerEnvironment(os.Environ())
 	input, e := cmd.StdinPipe()
 	if e != nil {
@@ -176,6 +178,7 @@ func (c *child) fail() {
 		close(c.done)
 		_ = c.input.Close()
 		if c.cmd.Process != nil {
+			_ = syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL)
 			_ = c.cmd.Process.Kill()
 		}
 	})

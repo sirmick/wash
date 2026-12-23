@@ -31,6 +31,7 @@ func onReady(c *sdk.Conn, _ string, _ uint32) {
 	base, e := os.UserCacheDir()
 	if e != nil {
 		log.Printf("source service: %v", e)
+		_ = c.Close()
 		return
 	}
 	bus := sdk.NewBus(c)
@@ -39,12 +40,14 @@ func onReady(c *sdk.Conn, _ string, _ uint32) {
 	}})
 	if e != nil {
 		log.Printf("source service: %v", e)
+		_ = c.Close()
 		return
 	}
 	server, e := m.ServeHTTP()
 	if e != nil {
 		m.Close()
 		log.Printf("source service HTTP: %v", e)
+		_ = c.Close()
 		return
 	}
 	manager = m

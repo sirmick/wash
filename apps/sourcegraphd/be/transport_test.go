@@ -1,0 +1,161 @@
+package sourcegraphd
+
+import (
+	"context"
+	"encoding/json"
+	p "github.com/sirmick/wash/internal/sourceproto"
+	"github.com/sirmick/wash/internal/wiretest"
+	"github.com/sirmick/wash/pkg/sdk"
+	"github.com/sirmick/wash/pkg/wire"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSDKProvisionAttestationAndCorrelation(t *testing.T) {
+	m, _, binding := setup(t)
+	pp := wiretest.NewPipePair()
+	defer pp.Close()
+	router := pp.EndB()
+	connected := make(chan *sdk.Conn, 1)
+	errCh := make(chan error, 1)
+	go func() {
+		c, e := sdk.ConnectWith(pp.EndA(), &sdk.AppDef{Manifest: def.Manifest})
+		if e != nil {
+			errCh <- e
+			return
+		}
+		connected <- c
+	}()
+	if _, e := router.ReadFrame(); e != nil {
+		t.Fatal(e)
+	}
+	ack := wire.NewIdentityAck("service", 0)
+	ack.Session = &wire.Session{Root: binding.Root, NativeContext: "genuine-router-context"}
+	raw, e := wire.EncodeCtrl(ack)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = router.WriteFrame(wire.Frame{Flags: wire.FlagEnd, Channel: 0, Payload: raw}); e != nil {
+		t.Fatal(e)
+	}
+	var c *sdk.Conn
+	select {
+	case c = <-connected:
+	case e = <-errCh:
+		t.Fatal(e)
+	case <-time.After(time.Second):
+		t.Fatal("SDK handshake timeout")
+	}
+	defer c.Close()
+	bus := sdk.NewBus(c)
+	m.Register(bus)
+	go func() { _ = c.Run(context.Background()) }()
+	send := func(app string) p.SDKResponse {
+		msg := wire.NewEvtAppMsgFrom(0, map[string]any{"kind": "source_binding_provision", "req_id": "correlation", "id": "ui-request", "provision": map[string]any{"root": binding.Root}}, wire.Sender{AppID: app, InstanceID: "source-window"})
+		raw, e := wire.EncodeEvt(msg)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = router.WriteFrame(wire.Frame{Flags: wire.FlagEnd, Channel: 1, Payload: raw}); e != nil {
+			t.Fatal(e)
+		}
+		f, e := router.ReadFrame()
+		if e != nil {
+			t.Fatal(e)
+		}
+		evt, e := wire.DecodeEvt(f.Payload)
+		if e != nil {
+			t.Fatal(e)
+		}
+		reply, ok := evt.(wire.EvtAppMsg)
+		if !ok {
+			t.Fatalf("reply %T", evt)
+		}
+		if reply.To.InstanceID != "source-window" {
+			t.Fatal("reply target", reply.To)
+		}
+		var envelope map[string]json.RawMessage
+		if e = json.Unmarshal(reply.Data, &envelope); e != nil {
+			t.Fatal(e)
+		}
+		if string(envelope["req_id"]) != `"correlation"` {
+			t.Fatal("lost SDK correlation")
+		}
+		var resp p.SDKResponse
+		if e = json.Unmarshal(reply.Data, &resp); e != nil {
+			t.Fatal(e)
+		}
+		return resp
+	}
+	if r := send("com.wash.fake"); r.Error == nil || r.Error.Code != "unsupported" {
+		t.Fatal("unattested sender accepted", r)
+	}
+	r := send("com.wash.sourcegraph")
+	if r.Error != nil || r.Binding == nil || r.Binding.NativeContext != "genuine-router-context" || r.Credentials != nil {
+		t.Fatalf("provision response %+v", r)
+	}
+}
+func TestUnixHTTPRoundTripAndRevocation(t *testing.T) {
+	m, _, b := setup(t)
+	short, e0 := os.MkdirTemp("/tmp", "source-uds-")
+	if e0 != nil {
+		t.Fatal(e0)
+	}
+	defer os.RemoveAll(short)
+	m.opts.SocketPath = filepath.Join(short, "source.sock")
+	who := Principal{Sender: wire.Sender{AppID: "com.wash.agentd", InstanceID: "agentd"}}
+	binding, creds, e := m.Provision(who, p.ProvisionRequest{Root: b.Root, OwnerSession: "hosted"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	server, err := m.ServeHTTP()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", creds.Socket)
+	}}
+	defer tr.CloseIdleConnections()
+	client := &http.Client{Transport: tr, Timeout: 3 * time.Second}
+	request := func(method, path, body string) (int, []byte) {
+		r, err := http.NewRequest(method, "http://source"+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Authorization", "Bearer "+creds.Token)
+		resp, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, raw
+	}
+	_, raw := request("POST", "/source/call", `{"binding_id":"`+binding.BindingID+`","operation":"status","arguments":{}}`)
+	var accepted p.CallResponse
+	if err = json.Unmarshal(raw, &accepted); err != nil || accepted.Error != nil || accepted.Job == nil {
+		t.Fatal(string(raw), err)
+	}
+	terminal(t, m, who, accepted.Job.ID)
+	_, raw = request("GET", "/source/jobs/"+accepted.Job.ID, "")
+	var result p.JobResponse
+	if err = json.Unmarshal(raw, &result); err != nil || result.Job == nil || result.Job.State != "succeeded" {
+		t.Fatal(string(raw), err)
+	}
+	if e = m.Revoke(who, binding.BindingID); e != nil {
+		t.Fatal(e)
+	}
+	if status, _ := request("GET", "/source/binding", ""); status != http.StatusUnauthorized {
+		t.Fatal("revoked credentials accepted")
+	}
+}

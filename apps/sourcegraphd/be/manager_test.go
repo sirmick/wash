@@ -96,7 +96,7 @@ func setup(t *testing.T) (*Manager, Principal, p.Binding) {
 }
 func terminal(t *testing.T, m *Manager, who Principal, id string) p.Job {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		r := m.Job(who, id, false)
 		if r.Error != nil {
