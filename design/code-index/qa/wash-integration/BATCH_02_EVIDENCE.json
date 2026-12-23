@@ -1,0 +1,215 @@
+{
+  "product": "35c853ab27989f2c1892e67b4ef2264e7590ceb7",
+  "runtime": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/final-35c853ab",
+  "files": {
+    "jobs-1.stdout": {
+      "sha256": "1ad763c392144883db9a8306338c92ec257bd6922ef936e05bc3469095bf146b",
+      "bytes": 3039
+    },
+    "jobs-1.stderr": {
+      "sha256": "ad2b4c3fa59648b5bfcbbe35b1a4aa850f36a0cd49a44c2868786a3eb84a4a2b",
+      "bytes": 348
+    },
+    "browser-jobs-1/.last-run.json": {
+      "sha256": "c709db8f556f2f1d3aab61a75e6a6e333858f9b527ac3dbbefea4883f1f18b5c",
+      "bytes": 96
+    },
+    "browser-jobs-1/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/jobs.json": {
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "bytes": 2
+    },
+    "browser-jobs-1/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/trace.zip": {
+      "sha256": "16932a2f2a19176b66d0975f65d66ee8581e52f0aadc410bf47a6afb291054be",
+      "bytes": 1241799
+    },
+    "browser-jobs-1/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/error-context.md": {
+      "sha256": "c17274ede120cf18f442a21594a2f8985a39588c2453296b24303b891d6b4306",
+      "bytes": 13687
+    },
+    "browser-jobs-1/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/router.log": {
+      "sha256": "b6253d1a9896289efb15abf8c551a90cad5600085f6fcc1b821a901c9ca82c41",
+      "bytes": 6987
+    },
+    "jobs-2.stdout": {
+      "sha256": "8625a76e2a7420a782ae77f1ca4aa6e36bed16416c9160277696a563c1d645e2",
+      "bytes": 224
+    },
+    "jobs-2.stderr": {
+      "sha256": "cf7e39190dba04d0f96157ddfb6ebae746a056b970c6fa996a679036625a24e6",
+      "bytes": 348
+    },
+    "browser-jobs-2/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-jobs-2/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/jobs.json": {
+      "sha256": "a8c142bb51762081c9927f33ad1bc7e1435b115a1010fae932d2957282c590dc",
+      "bytes": 12155
+    },
+    "browser-jobs-2/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/reopened-running.png": {
+      "sha256": "5903f5c0b3b064a06ae76c5d7cc4f0db21ca4abf5a13355c76041ac5082b7087",
+      "bytes": 84875
+    },
+    "browser-jobs-2/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/router.log": {
+      "sha256": "ca7b60ef22c34663fd61c4883ee048ee9aeb37e9099d85f802a925cc09378686",
+      "bytes": 10643
+    },
+    "jobs-3.stdout": {
+      "sha256": "c701032396658818dcaddc7c12a120e8392995d079181de4a638bb0c6c6a2457",
+      "bytes": 2846
+    },
+    "jobs-3.stderr": {
+      "sha256": "8d7e183d0da26bae481d0e0b156d597b791483dc7dabc2f63cc9785424591da9",
+      "bytes": 348
+    },
+    "browser-jobs-3/.last-run.json": {
+      "sha256": "c709db8f556f2f1d3aab61a75e6a6e333858f9b527ac3dbbefea4883f1f18b5c",
+      "bytes": 96
+    },
+    "browser-jobs-3/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/jobs.json": {
+      "sha256": "258c91b0bfa28022ba8b813af5f4322320e021e2cf75ec69bdbd3afc7b0e3788",
+      "bytes": 12155
+    },
+    "browser-jobs-3/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/trace.zip": {
+      "sha256": "0c4e1931c4df235bfae09582269b398d96634857f09b51c92d25b050d0220315",
+      "bytes": 2867726
+    },
+    "browser-jobs-3/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/reopened-running.png": {
+      "sha256": "2fff553b8fd459e3f6b1c4ee00b6231b6c4db20a38d28924d04916bc06b42d31",
+      "bytes": 87849
+    },
+    "browser-jobs-3/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/error-context.md": {
+      "sha256": "a68cf371d8c890bb2315b26a9e0e899f5bfe2e0d562bcb8439b440decdda6f7b",
+      "bytes": 10277
+    },
+    "browser-jobs-3/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/router.log": {
+      "sha256": "8b83604ae865e8e0f866d71d3bde66e950d5e682b62eab0656f0c4e23d4629c7",
+      "bytes": 10862
+    },
+    "jobs-4.stdout": {
+      "sha256": "ec15f302ef9d51338a721b3dc316bc568607c3831e4b932e8cca0b1703d44749",
+      "bytes": 3016
+    },
+    "jobs-4.stderr": {
+      "sha256": "883d6b2e5155a76ca922547542849e5240d3cea8a627ff4402e4e63f80686849",
+      "bytes": 348
+    },
+    "browser-jobs-4/.last-run.json": {
+      "sha256": "c709db8f556f2f1d3aab61a75e6a6e333858f9b527ac3dbbefea4883f1f18b5c",
+      "bytes": 96
+    },
+    "browser-jobs-4/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/jobs.json": {
+      "sha256": "095e78c42d852a9f5f0b02dc6de41a93b5b28ef35f085e929b2e593ee5b75cad",
+      "bytes": 12152
+    },
+    "browser-jobs-4/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/trace.zip": {
+      "sha256": "d2553c843dc2d947c8a545a5828ed29f297155fb22b5eba715860b05da119306",
+      "bytes": 3379163
+    },
+    "browser-jobs-4/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/reopened-running.png": {
+      "sha256": "220ab9e90ef82b5f12b1e05f3bbc45b205ab4f43c7f8cd6e7a963b12395af31c",
+      "bytes": 87900
+    },
+    "browser-jobs-4/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/error-context.md": {
+      "sha256": "1299b2e510167238d993df4f65caaf0a48645be62919ce595f6c14b90fb18323",
+      "bytes": 8486
+    },
+    "browser-jobs-4/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/router.log": {
+      "sha256": "7347df2c1d0f6be15018662449a88412537879baf056a5bb651b11037aa90ae8",
+      "bytes": 10958
+    },
+    "root-state-1.stdout": {
+      "sha256": "78a5bc02ca03c86de992681c61740395a6c14b63c7a679387145afd2c3872148",
+      "bytes": 4000
+    },
+    "root-state-1.stderr": {
+      "sha256": "ec9ef47b2c404b8a22bc936e8a1624ac1e6e711d4dcb609c58909699b94a1d20",
+      "bytes": 348
+    },
+    "browser-root-state-1/.last-run.json": {
+      "sha256": "6d8215aa421578b5f5f04a907cf8ec2b1169240ac0685cc7f01c6453a8d0f301",
+      "bytes": 96
+    },
+    "browser-root-state-1/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/trace.zip": {
+      "sha256": "8790e711f8b4874c2d62b27ec05b866118093738f34935a44505d825f2898db7",
+      "bytes": 5002458
+    },
+    "browser-root-state-1/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/error-context.md": {
+      "sha256": "852528fcfcd89e277eda6daa41de85bf02116ec095d13da60bdaf101e2530518",
+      "bytes": 7660
+    },
+    "browser-root-state-1/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/router.log": {
+      "sha256": "2bae39b194972eab83f87f93446bd787f5b73c8f02b61fb0f85f3c7195bc025f",
+      "bytes": 11248
+    },
+    "root-state-2.stdout": {
+      "sha256": "9c20695620756ac25f3b05229d9e07b2f9cb57eeaf9060d085170284f78091ad",
+      "bytes": 3782
+    },
+    "root-state-2.stderr": {
+      "sha256": "5e604ca20ef9d4e936bae08eab5b6cddb38d0b9bd88265a89de84ac58bb11395",
+      "bytes": 348
+    },
+    "browser-root-state-2/.last-run.json": {
+      "sha256": "6d8215aa421578b5f5f04a907cf8ec2b1169240ac0685cc7f01c6453a8d0f301",
+      "bytes": 96
+    },
+    "browser-root-state-2/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/trace.zip": {
+      "sha256": "58721b418296174714e61415072011411b5b5033cbc779aef86da349929c59ce",
+      "bytes": 6124325
+    },
+    "browser-root-state-2/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/error-context.md": {
+      "sha256": "d08180840c2093aec0bd130cf05ef2d72af9cf7a1913c101a827612c47c4b241",
+      "bytes": 11142
+    },
+    "browser-root-state-2/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/router.log": {
+      "sha256": "5d32e542f287745093e45cbc6c6bbe966d31ae190cac0cbfadcb3182192439a1",
+      "bytes": 13390
+    },
+    "root-state-3.stdout": {
+      "sha256": "21039d6fcc4993edd4dc78aa3733e4421fbe2efc3230fd3d85be0dc869a5d96f",
+      "bytes": 208
+    },
+    "root-state-3.stderr": {
+      "sha256": "7dbe98a90aeca8c80bc9f174989520d60d73b71597f247be2536866c225c876c",
+      "bytes": 348
+    },
+    "browser-root-state-3/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-root-state-3/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/restored-beta.png": {
+      "sha256": "fb24b8613d43e8568e59cd431572ecbcbab69c7d66306d9bb37dff13071f8fc6",
+      "bytes": 106382
+    },
+    "browser-root-state-3/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/router.log": {
+      "sha256": "db27f017f7156b5004f59b63a1117143b7f7607905ceb5ae55244c71d25aa3d4",
+      "bytes": 16651
+    },
+    "crash-1.stdout": {
+      "sha256": "9b0bd0d32edf16521e88a9012540ed597a832397db83bcf464e5c8c08c3c4408",
+      "bytes": 213
+    },
+    "crash-1.stderr": {
+      "sha256": "4f0e452ebf6c90b794a9c3a2892659653ec4fd788000c9f82477e847192df357",
+      "bytes": 348
+    },
+    "browser-crash-1/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-crash-1/crash-private-worker-and-s-fe78a--and-report-unknown-outcome/jobs.json": {
+      "sha256": "0615390c83111fc622a2dee8c2ecc66f2f08530cd74350d91aeaf518f704db4c",
+      "bytes": 7736
+    },
+    "browser-crash-1/crash-private-worker-and-s-fe78a--and-report-unknown-outcome/after-private-restart.png": {
+      "sha256": "6e599a47c8b8616f8133cf88502edea7fe2a7ffb21fc32e66893bc34101cc060",
+      "bytes": 88729
+    },
+    "browser-crash-1/crash-private-worker-and-s-fe78a--and-report-unknown-outcome/router.log": {
+      "sha256": "8d098cb5bac60536dacef4e32cb90b08e5f5f91eeb4685a4988c62c4fa787870",
+      "bytes": 7853
+    }
+  },
+  "status": "IN_PROGRESS; UI rejoin blocker added; reviewed integrated fixes pending"
+}
