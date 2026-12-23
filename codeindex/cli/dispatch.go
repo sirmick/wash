@@ -156,8 +156,8 @@ func Execute(ctx context.Context, ops model.Operations, root, name string, raw [
 		}
 		return ops.History(ctx, *r)
 	case *model.OpenRequest:
-		if r.ID == "" {
-			return nil, invalid("open requires id")
+		if err := r.Validate(); err != nil {
+			return nil, err
 		}
 		return ops.Open(ctx, *r)
 	}
@@ -179,6 +179,11 @@ func Schema(value any) map[string]any {
 		properties := result["properties"].(map[string]any)
 		properties["mode"] = map[string]any{"type": "string", "enum": []string{"", "merge", "replace"}, "description": "Ingestion only: empty defaults to merge; replacement must be explicit"}
 		properties["max_commits"] = map[string]any{"type": "integer", "minimum": 0, "description": "Ingestion only: 0 means unlimited collection, independent of page limit"}
+	}
+	if t == reflect.TypeOf(model.OpenRequest{}) {
+		result["properties"].(map[string]any)["id"].(map[string]any)["minLength"] = 1
+		result["oneOf"] = []any{map[string]any{"required": []string{"id"}, "not": map[string]any{"required": []string{"directory"}}}, map[string]any{"required": []string{"directory"}, "not": map[string]any{"required": []string{"id"}}}}
+		result["properties"].(map[string]any)["directory"].(map[string]any)["description"] = "Canonical root-relative directory; literal . explicitly selects the root"
 	}
 	return result
 }
