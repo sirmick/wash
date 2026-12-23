@@ -280,4 +280,7 @@ func TestResolutionRecomputedWhenDefinitionIntroducesAmbiguity(t *testing.T) {
 	if e != nil || len(got.Edges) != 1 || got.Edges[0].State != model.Candidate {
 		t.Fatal("candidate missing", e)
 	}
+	if len(got.Nodes) != 1 || got.Nodes[0].Path != af.File.Path || got.Nodes[0].ID != af.File.ID {
+		t.Fatalf("wrong indexed endpoint: %+v", got.Nodes)
+	}
 }

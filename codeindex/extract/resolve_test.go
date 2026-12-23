@@ -83,6 +83,7 @@ func TestCallBindings(t *testing.T) {
 		path, src string
 		want      int
 	}{
+		{"init.go", "package p\nfunc init(){}\nfunc helper(){}\nfunc use(){ x:=make([]int,0); x=append(x,1); println(len(x)); otherFile(); helper() }", 1},
 		{"a.go", "package p\nfunc target(){}\nfunc a(){target()}\nfunc b(target func()){target()}\nfunc c(){target:=func(){};target()}\nfunc d(){x:=struct{target func()}{};x.target()}", 1},
 		{"a.ts", `function target(){} function a(){target()} function b(target:()=>void){target()} function c(){const target=()=>{};target()} function d(){obj.target()}`, 1},
 		{"a.js", `function target(){} function a(){ function target(){} target(); } target();`, 2},

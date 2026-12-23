@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 )
 
-const Version = "tags-scopes-links-v6"
+const Version = "tags-scopes-links-v7"
 const GrammarVersion = "gotreesitter-da7c6cf2afe6"
 const ResolverVersion = "syntactic-links-v3"
 

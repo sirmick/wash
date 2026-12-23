@@ -267,7 +267,7 @@ export function parseInline(src: string): Span[] {
 // syntax palette: a fence in a transcript is a few lines of context, not
 // an editor, and re-skinning with the pack matters more here than
 // matching wash-edit's CodeMirror theme hue for hue.
-const ROLE_COLOR: Record<SyntaxRole, string> = {
+export const ROLE_COLOR: Record<SyntaxRole, string> = {
   keyword: tokens.accentMagenta,
   string: tokens.accentGreen,
   comment: tokens.fgDim,

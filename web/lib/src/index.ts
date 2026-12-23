@@ -68,6 +68,8 @@ export type { ClipboardAction, ClipboardBinding } from './clipboard-bindings';
 export { analyzePaste, joinWrapped } from './paste-analyze';
 export type { PasteAnalysis, PasteIssue, PasteOptions } from './paste-analyze';
 export { Markdown, parseBlocks, parseInline } from './markdown';
+export { highlightSpans, syntaxLang } from './syntax';
+export { ROLE_COLOR as syntaxColors } from './markdown';
 export type { MarkdownProps, Align } from './markdown';
 export { WebLink, pathResolver, LinkText, isWebURL, linkTokens, looksLikePath, pathTokens, trimURL, urlTokens } from './path-links';
 export { MenuPicker, filterOptions } from './menu-picker';

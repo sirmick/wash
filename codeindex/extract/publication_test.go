@@ -119,6 +119,17 @@ func TestCanonicalPublication(t *testing.T) {
 					if len(got.Edges) != len(want) {
 						t.Fatalf("persisted edges for %s: got %d want %d", id, len(got.Edges), len(want))
 					}
+					if f.File.Path == "main.go" && id != f.File.ID {
+						found := false
+						for _, node := range got.Nodes {
+							if node.Name == "Exported" && node.Package == "lib" && node.Path == "lib/lib.go" {
+								found = true
+							}
+						}
+						if !found {
+							t.Fatalf("missing qualified Go callee: %+v", got.Nodes)
+						}
+					}
 					for i := range want {
 						if !reflect.DeepEqual(got.Edges[i], want[i]) {
 							t.Fatal("persisted edge changed")

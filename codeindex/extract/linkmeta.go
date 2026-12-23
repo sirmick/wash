@@ -95,7 +95,11 @@ func goMetadata(f *model.FileFacts, src []byte) {
 		if d, ok := decl.(*ast.FuncDecl); ok && d.Recv == nil {
 			id := definitionAt(f, d.Name.Name, offset(d.Pos()), offset(d.End()))
 			if id != "" {
-				funcs[d.Name.Obj] = id
+				// init declarations have no lexical object. A nil key would
+				// match every unbound identifier, including built-ins.
+				if d.Name.Obj != nil {
+					funcs[d.Name.Obj] = id
+				}
 				if ast.IsExported(d.Name.Name) {
 					exports = append(exports, id)
 				}

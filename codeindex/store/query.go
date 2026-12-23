@@ -380,7 +380,8 @@ func (s *snapshot) Related(ctx context.Context, r model.RelatedRequest) (model.R
 	a, b := bounds(len(out.Edges), off, n)
 	out.Page = next(s.st.Revision, key, b, len(out.Edges))
 	out.Edges = out.Edges[a:b]
-	return out, nil
+	out.Nodes, e = s.relatedNodes(ctx, r.ID, out.Edges)
+	return out, e
 }
 func (s *snapshot) History(ctx context.Context, r model.HistoryRequest) (model.HistoryResult, error) {
 	out := model.HistoryResult{}

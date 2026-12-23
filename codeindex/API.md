@@ -147,6 +147,12 @@ Search includes source text and searchable path/name text while preserving raw
 path identity separately. CLI/MCP/UI must not implement different escaping or
 ranking rules. Every returned inspectable hit ID must work with Inspect in the
 same root/revision; source chunk IDs retain their exact range and file context.
+Related includes a compact `nodes` array for the requested ID and indexed
+endpoints on the current page. Labels, paths, kinds and optional Go package
+names come from the same snapshot as the edges. IDs remain authoritative.
+External and unresolved targets have no invented file IDs. Inspect each
+edge's provenance evidence ID to see the exact source range.
+
 Empty Related direction means outgoing, depth 0 means 1; the shared
 model.MaxRelatedDepth is 32. Core and adapters reject negative or greater depths
 and report truncation when budgets limit expansion.

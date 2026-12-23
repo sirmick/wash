@@ -149,7 +149,18 @@ type RelatedRequest struct {
 type RelatedResult struct {
 	Meta
 	Page
-	Edges []Edge `json:"edges"`
+	Edges []Edge        `json:"edges"`
+	Nodes []RelatedNode `json:"nodes,omitempty"`
+}
+
+// RelatedNode describes an endpoint in the same snapshot as the returned page.
+// Inspect remains the source of ranges, excerpts and evidence.
+type RelatedNode struct {
+	ID      ID     `json:"id"`
+	Path    Path   `json:"path"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name,omitempty"`
+	Package string `json:"package,omitempty"`
 }
 type HistoryRequest struct {
 	Query

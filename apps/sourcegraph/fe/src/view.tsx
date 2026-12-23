@@ -3,7 +3,9 @@ import { Button, FilePicker, SearchField, MenuBar, Menu, MenuItem, MenuSeparator
 import { FolderOpen } from 'lucide-solid';
 import type * as S from './generated/source';
 import { Log } from './Log';
-import { Client, Pages, initial, display, snippet, ancestors, terminal, integerLabel, rangeLabel, type Saved, type View } from './controller';
+import { Relationships } from './Relationships';
+import { Breadcrumbs, SourcePreview } from './SourcePreview';
+import { Client, Pages, initial, display, snippet, terminal, integerLabel, rangeLabel, type Saved, type View } from './controller';
 export function App(props: {
     instance: string;
     host: HTMLElement;
@@ -22,9 +24,10 @@ export function App(props: {
     const [logs, setLogs] = createSignal<string[]>([]);
     const [split, setSplit] = createSignal(65);
     let body!: HTMLDivElement;
+    let centerGraph: ((id:string)=>void) | undefined;
     const running = () => !!job() && !terminal(job()!);
     const hasQuery = () => !!saved().query.trim();
-    const canLoad = (view: View) => !!status()?.indexed && (view !== 'related' || !!saved().selection);
+    const canLoad = (view: View) => !!status()?.indexed && (view !== 'related' || !!saved().center || !!relatedID());
     const viewNames = {overview:'Overview',search:'Search',related:'Relationships',history:'History',log:'Log'};
     let lastJobLog = '';
     const log = (message: string) => {
@@ -33,9 +36,11 @@ export function App(props: {
         update({ log: logs().slice(-100) });
     };
     const showLog = () => { setActiveTab('log'); update({ tab: 'log' }); };
-    const relatedID = () => inspect()?.definition?.id ?? inspect()?.reference?.id ?? inspect()?.file?.id ?? saved().selection;
+    const relatedID = () => inspect()?.historical || inspect()?.component ? '' :
+        inspect()?.definition?.id ?? inspect()?.reference?.container ?? inspect()?.file?.id ?? '';
+    const [graphStart,setGraphStart] = createSignal<{id:string; revision?:string}>();
+    const [graphRevision,setGraphRevision] = createSignal<string>();
     const [busy, setBusy] = createSignal(false);
-    const [candidates, setCandidates] = createSignal(false);
     const [ref, setRef] = createSignal<S.RefName>('HEAD');
     const [maxCommits, setMaxCommits] = createSignal('100');
     let page: Pages<any> | undefined;
@@ -175,8 +180,12 @@ export function App(props: {
             if (!currentBinding(binding, epoch)) return;
             await check();
             if (!currentBinding(binding, epoch)) return;
+            if (previous.view === 'related' && !previous.center && previous.selection) {
+                await select(previous.selection);
+                if (!currentBinding(binding,epoch)) return;
+            }
             if (canLoad(previous.view)) await load(previous.view, false, false);
-            if (currentBinding(binding, epoch) && status()?.indexed && previous.selection) select(previous.selection);
+            if (currentBinding(binding, epoch) && status()?.indexed && previous.selection) select(previous.selection, previous.view === 'related' ? graphRevision() : result()?.revision);
         });
     };
     const bus = createAppBus<S.WireSDKResponse>(props, { onMsg: m => { if (m.kind === 'source_launch') {
@@ -200,7 +209,10 @@ export function App(props: {
         }, onReconnect: () => { void recover(); } });
     onMount(() => {
         bus.send({ kind: 'source_window_ready' });
-        const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();setPicking(true);}};
+        const key=(e:KeyboardEvent)=>{
+            if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();setPicking(true);}
+            if(e.key==='Escape' && !picking() && saved().view==='related') clearSelection();
+        };
         props.host.addEventListener('keydown',key);
         onCleanup(()=>props.host.removeEventListener('keydown',key));
     });
@@ -221,18 +233,29 @@ export function App(props: {
         resetPage();
         setError(undefined);
     };
-    const load = async (view: View = saved().view, more = false, activate = true) => {
+    const load = async (view: View = saved().view, more = false, activate = true, focus?:string) => {
         if (!saved().binding || !canLoad(view))
             return;
+        if (focus && centerGraph && saved().view==='related') {centerGraph(focus);return;}
         if(activate) { setActiveTab(view); update({tab:view}); setNotice(''); }
         setError(undefined);
         if (!more) {
+            const previousView=saved().view;
             resetPage();
             update({view});
+            if (view === 'related') {
+                const id = focus || (previousView==='related' ? saved().center : relatedID()) || saved().center;
+                if (!id) return;
+                const revision = status()?.revision;
+                setGraphRevision(revision);
+                update({center:id});
+                setGraphStart({id,revision});
+                return;
+            }
             // Opening, restoring or reloading a blank Search is navigation only.
             if (view === 'search' && !hasQuery()) return;
             const common = { root: saved().root, limit: 40 };
-            const args = view === 'search' ? { ...common, text: saved().query } : view === 'history' ? { ...common, ref: ref(), enrich: false } : view === 'related' ? { ...common, id: relatedID(), direction: 'both', depth: 1, include_candidates: candidates() } : common;
+            const args = view === 'search' ? { ...common, text: saved().query } : view === 'history' ? { ...common, ref: ref(), enrich: false } : common;
             page = new Pages(view, saved().binding, args as any);
         }
         setBusy(true);
@@ -242,7 +265,6 @@ export function App(props: {
                 setResult(current.result);
                 const value = current.result;
                 if (value && 'entry_points' in value) void hydrate(value.entry_points?.map((e: S.EntryPoint) => e.definition) ?? [], value.revision);
-                if (value && 'edges' in value) void hydrate(value.edges?.flatMap((e: S.Edge) => [e.from, ...(e.to ? [e.to] : [])]) ?? [], value.revision);
             }
         }
         catch (e) {
@@ -261,11 +283,13 @@ export function App(props: {
         selectionEpoch++;
         setNotice('');
         setInspect(undefined);
+        setGraphStart(undefined);
+        setGraphRevision(undefined);
         setEntities({});
         setStatus(undefined);
         setJob(undefined);
         setLogs([]); lastJobLog=''; setActiveTab('overview');
-        update({ ...initial, tab:'overview', log:[] });
+        update({ ...initial, tab:'overview', log:[], center:'' });
         await run(async () => {
         const r = await client.request({ kind: 'source_select_root', arguments: { root: folder() } });
         if (epoch !== bindingEpoch)
@@ -280,8 +304,19 @@ export function App(props: {
         if (currentBinding(r.binding.binding_id, epoch) && status()?.indexed) await load('overview', false, false);
         }, 'Opening folder');
     };
-    const select = (id: string) => { update({ selection: id }); const epoch = ++selectionEpoch; setInspect(undefined); void (async () => { try {
-        const r = await client.call(saved().binding, 'inspect', { root: saved().root, revision: result()?.revision, id, max_bytes: 8192, context_lines: 3 });
+    const clearSelection = () => {
+        selectionEpoch++;
+        setInspect(undefined);
+        update({selection:''});
+    };
+    const select = async (id: string, revision = result()?.revision) => {
+        if (saved().selection===id && inspect()?.revision===revision && inspect()) return;
+        update({ selection: id });
+        const epoch = ++selectionEpoch;
+        setInspect(undefined);
+        setError(undefined);
+        try {
+        const r = await client.call(saved().binding, 'inspect', { root: saved().root, revision, id, max_bytes: 8192, context_lines: 3 });
         if (epoch === selectionEpoch) {
             setInspect(r);
             remember(id, r);
@@ -291,14 +326,14 @@ export function App(props: {
     catch (e) {
         if (epoch === selectionEpoch)
             fail(e, 'Inspect');
-    } })(); };
+    } };
     const open = (selector: {
         id: string;
     } | {
         directory: S.Path;
-    }) => run(async () => {
+    }, revision = inspect()?.revision ?? result()?.revision) => run(async () => {
         const epoch = bindingEpoch;
-        const r = await client.call(saved().binding, 'open', { root: saved().root, revision: inspect()?.revision ?? result()?.revision, ...selector });
+        const r = await client.call(saved().binding, 'open', { root: saved().root, revision, ...selector });
         if (epoch === bindingEpoch) setNotice(`${r.state}: ${display(r.location.path)}`);
     }, 'Open');
     const scan = (verify: boolean) => run(async () => {
@@ -333,11 +368,14 @@ export function App(props: {
  .sg .folder{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;background:none;border:0;color:${tokens.fg};font:${tokens.type.monoSm};cursor:pointer}
  .sg .tabs{display:flex;overflow-x:auto;flex-shrink:0;background:${tokens.bgMenu};border-bottom:1px solid ${tokens.borderMenu}}
  .sg .body{display:grid;flex:1;min-height:0;overflow:hidden}.sg main,.sg aside{min-width:0;min-height:0;overflow:auto;padding:12px}.sg aside{border-left:1px solid ${tokens.borderMenu}}
+ .sg aside .inspector-title{display:flex;justify-content:space-between;align-items:center}
+ .sg aside .symbol{font:${tokens.type.monoMd};font-weight:bold;overflow-wrap:anywhere}
+ .sg aside .inspector-actions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
  .sg .controls{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.sg section{margin-bottom:16px}.sg article{padding:8px 0;border-bottom:1px solid ${tokens.borderMenu};overflow-wrap:anywhere}
  .sg pre{white-space:pre-wrap;overflow-wrap:anywhere}.sg small{color:${tokens.fgMuted};display:block}.sg .error{display:flex;gap:10px;align-items:center;color:${tokens.fgDanger};padding:6px 10px;font:${tokens.type.textSm};flex-shrink:0}
  .sg input{max-width:100%}.sg h2{font:${tokens.type.titleSm};margin:12px 0 8px}.sg details{margin:6px 0;color:${tokens.fgMuted}}.sg summary{cursor:pointer;font:${tokens.type.textSm}}
  .sg .empty-state{padding:48px 20px;text-align:center;color:${tokens.fgMuted}}.sg .search-snippet{margin:6px 0;color:${tokens.fg};font:${tokens.type.monoSm};max-height:5em;overflow:hidden}.sg .source-path{margin:4px 0}.sg .digest{font:${tokens.type.monoSm};overflow-wrap:anywhere}.sg .coverage-summary{padding:8px 0;font:${tokens.type.textSm}}
- .sg svg text{fill:${tokens.fg};font-size:11px}.sg svg line{stroke:${tokens.fgMuted}}.sg .source-log{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}.sg .source-log-accessible{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .sg .source-log{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}.sg .source-log-accessible{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  @container sourcegraph (max-width:640px){.sg .body{grid-template-columns:minmax(0,1fr)!important}.sg .divider{display:none}.sg aside{border-left:0;border-top:1px solid ${tokens.borderMenu}}}
  `}</style>
  <MenuBar testidPrefix="source-menu" menus={[
@@ -364,7 +402,13 @@ export function App(props: {
  <Show when={notice()&&activeTab()!=='log'}><div role="status" class="controls" style={{padding:'4px 10px'}}>{notice()}</div></Show>
  <Show when={activeTab()==='log'}><Log lines={logs().length ? logs() : ['No indexing activity yet. Open a folder, then choose Index folder.']}/></Show>
  <div ref={body} class="body" style={{display:activeTab()==='log'?'none':'grid','grid-template-columns':saved().selection||inspect()?`minmax(0, ${split()}fr) 5px minmax(240px, ${100-split()}fr)`:'minmax(0,1fr)'}}>
- <main>
+ <main classList={{'rel-main':saved().view==='related'}}>
+ <Show when={saved().view==='related' && graphStart()} keyed>{start=>
+    <Relationships initial={start.id} revision={start.revision} selected={saved().selection}
+        fetch={args=>client.call(saved().binding,'related',{root:saved().root,...args})}
+        focus={id=>update({center:id})} onReady={fn=>centerGraph=fn} select={select} open={open}
+        fail={e=>fail(e,'Relationships')}/>
+ }</Show>
  <Show when={saved().view === 'search' && status()?.indexed}>
     <form class="controls" onSubmit={e => { e.preventDefault(); if (hasQuery() && !busy()) void load('search'); }}>
         <SearchField aria-label="Search source" placeholder="Search code, symbols or paths" wrapperStyle={{flex:1}}
@@ -372,16 +416,44 @@ export function App(props: {
         <Button type="submit" disabled={!hasQuery() || busy()}>Search</Button>
     </form>
  </Show>
- <Show when={saved().view === 'related' && status()?.indexed}><label><input type="checkbox" checked={candidates()} onChange={e => { setCandidates(e.currentTarget.checked); void load('related'); }}/> Include candidates</label></Show>
  <Show when={saved().view === 'history' && status()?.indexed}><div class="controls"><label>Ref <input aria-label="History ref" value={typeof ref() === 'string' ? ref() as string : display(ref())} onInput={e => setRef(e.currentTarget.value)}/></label><label>Max commits <input aria-label="Max commits" type="number" min="1" max="10000" value={maxCommits()} onInput={e => setMaxCommits(e.currentTarget.value)}/></label><Button disabled={running()} onClick={historyLoad}>Load history</Button><small>Cached reads only until Load history. Merge, bounded to {maxCommits()} commits.</small></div></Show>
- <Show when={!saved().binding}><section class="empty-state"><FolderOpen size={32}/><h2>Explore a source folder</h2><p>Choose a folder to find its files, symbols and starting points.</p><Button onClick={()=>setPicking(true)}>Open folder…</Button></section></Show><Show when={saved().binding && status() && !status()!.indexed}><section class="empty-state"><h2>This folder has no index yet</h2><p>Use Index folder to search source and explore its structure.</p></section></Show><Show when={busy()}>Loading…</Show><Show when={result()}>{r => <><Meta result={r()}/>
+ <Show when={!saved().binding}><section class="empty-state"><FolderOpen size={32}/><h2>Explore a source folder</h2><p>Choose a folder to find its files, symbols and starting points.</p><Button onClick={()=>setPicking(true)}>Open folder…</Button></section></Show><Show when={saved().binding && status() && !status()!.indexed}><section class="empty-state"><h2>This folder has no index yet</h2><p>Use Index folder to search source and explore its structure.</p></section></Show><Show when={busy()}>Loading…</Show><Show when={result()}>{r => <><Show when={saved().view==='overview'}><Meta result={r()}/></Show>
  <Show when={'components' in r()}><h2>Entry points</h2><For each={(r() as S.OverviewResult).entry_points}>{e => <article>{pick(e.definition, label(e.definition, e.kind.replaceAll('-', ' ')))}<Show when={entity(e.definition)?.file}><small class="source-path">{display(entity(e.definition)!.file!.path)}</small></Show><details><summary>Build conditions &amp; evidence</summary><small>{e.kind} · {e.condition || 'No additional condition reported'}</small><small>{e.provenance.method} · {e.provenance.version}</small></details></article>}</For><h2>Components</h2><For each={(r() as S.OverviewResult).components}>{c => <article>{pick(c.id, c.name)}<small>{c.kind} · {c.files?.length ?? 0} files</small></article>}</For></Show>
  <Show when={'hits' in r()}><h2>Search results</h2><Show when={(r() as S.SearchResult).hits?.length} fallback={<p>No results.</p>}><For each={(r() as S.SearchResult).hits}>{h => <article>{pick(h.id, h.location ? display(h.location.path) : h.id)}<Show when={h.location}><Button variant="ghost" onClick={() => open({ id: h.id })}>Open file</Button></Show><Show when={h.excerpt}><pre class="search-snippet">{snippet(h.excerpt, (page?.args as S.SearchRequest | undefined)?.text ?? '')}</pre></Show><Show when={h.commit}><small>{h.commit}</small></Show></article>}</For></Show></Show>
- <Show when={'edges' in r()}><h2>Related neighborhood</h2><Graph edges={(r() as S.RelatedResult).edges ?? []} select={select} label={id => label(id, 'Inspect node')}/><Show when={(r() as S.RelatedResult).edges?.length} fallback={<p>No relationships returned.</p>}><For each={(r() as S.RelatedResult).edges}>{e => <article>{pick(e.from, label(e.from, 'Source node'))} → {e.to ? pick(e.to, label(e.to, 'Related node')) : e.external_target}<small>{e.kind} · {e.state} · {e.provenance.method} {e.provenance.version}</small><For each={e.provenance.evidence ?? []}>{id => pick(id, label(id, 'Inspect evidence'))}</For></article>}</For></Show></Show>
  <Show when={'commits' in r()}><h2>Cached history</h2><small>Complete: {String((r() as S.HistoryResult).history_coverage.complete)} · Shallow: {String((r() as S.HistoryResult).history_coverage.shallow)} · Bounded: {String((r() as S.HistoryResult).history_coverage.bounded)}</small><For each={(r() as S.HistoryResult).history_coverage.missing_objects ?? []}>{id => <small>Missing history object: {id}</small>}</For><For each={(r() as S.HistoryResult).history_coverage.refs ?? []}>{v => <Button variant="ghost" onClick={() => setRef(v.name)}>{display(v.name)} · {v.object_id}</Button>}</For><Show when={(r() as S.HistoryResult).commits?.length} fallback={<p>No cached commits.</p>}><For each={(r() as S.HistoryResult).commits}>{c => <article><strong>{c.object_id}</strong><p>{display(c.message)}</p><small>{display(c.author.name)}</small></article>}</For></Show><For each={(r() as S.HistoryResult).changes}>{c => <article>{display(c.path)} · {c.kind} · parent {integerLabel(c.parent_ordinal)}<For each={(['before', 'after'] as const).filter(side => side === 'before' ? c.before_blob : c.after_blob)}>{side => <Button onClick={() => run(async () => { const epoch = ++selectionEpoch; const x = await client.call(saved().binding, 'inspect', { root: saved().root, revision: r().revision, historical: { commit: c.commit, parent_ordinal: c.parent_ordinal, side, blob: (side === 'before' ? c.before_blob : c.after_blob)!, path: c.path }, max_bytes: 8192 }); if (epoch === selectionEpoch)
             setInspect(x); })}>Inspect {side}</Button>}</For></article>}</For></Show>
  <Show when={r().next_cursor}><Button disabled={busy() || page?.stale} onClick={() => load(saved().view, true)}>More results</Button></Show></>}</Show></main>
- <Show when={saved().selection||inspect()}><div class="divider"><Splitter container={body} thickness={5} min={40} max={80} onChange={setSplit}/></div><aside><h2>Inspect</h2><Show when={inspect()} fallback={<p>Select a component, file, symbol or graph node to inspect indexed evidence.</p>}>{i => <><strong>{i().definition?.name ?? i().component?.name ?? (i().file ? display(i().file!.path) : saved().selection)}</strong><Meta result={i()}/><Show when={i().component?.files?.length}><h2>Files</h2><For each={i().component?.files?.slice(0, 12)}>{id => <div>{pick(id, label(id, 'Inspect file'))}</div>}</For><Show when={(i().component?.files?.length ?? 0) > 12}><small>First 12 files shown.</small></Show></Show><Show when={i().location}>{l => <><p>{display(l().path)}</p><details><summary>Source location</summary><small>Bytes {rangeLabel(l().range)}</small><code class="digest">{l().content}</code></details><Show when={!i().historical}><Button onClick={() => open({ id: saved().selection })}>Open in Wash</Button><For each={ancestors(l().path)}>{dir => <Button variant="ghost" onClick={() => open({ directory: dir })}>{dir === '.' ? 'Open root in Files' : display(dir)}</Button>}</For></Show></>}</Show><Show when={i().historical}><small>Historical bytes · {i().historical!.commit} · {display(i().historical!.path)}</small></Show><small>Excerpt bytes {rangeLabel(i().excerpt_range)}</small><pre>{typeof i().excerpt === 'string' ? i().excerpt as string : display(i().excerpt)}</pre><Show when={!i().historical && saved().selection}><Button onClick={() => load('related')}>Related</Button></Show></>}</Show></aside></Show></div>
+ <Show when={saved().selection||inspect()}>
+    <div class="divider"><Splitter container={body} thickness={5} min={40} max={80} onChange={setSplit}/></div>
+    <aside>
+        <div class="inspector-title"><h2>Inspect</h2><Button variant="icon" aria-label="Close inspector" title="Close inspector" onClick={clearSelection}>×</Button></div>
+        <Show when={inspect()} fallback={<small>{error()?'Source unavailable':'Loading source…'}</small>}>{i => <>
+            <strong class="symbol">{i().definition?.name ?? i().reference?.written_target ?? i().component?.name ?? (i().file ? display(i().file!.path).split('/').pop() : 'Historical source')}</strong>
+            <Show when={i().component?.files?.length}>
+                <h2>Files</h2>
+                <For each={i().component?.files?.slice(0, 12)}>{id => <div>{pick(id, label(id, 'Inspect file'))}</div>}</For>
+                <Show when={(i().component?.files?.length ?? 0) > 12}><small>First 12 files shown.</small></Show>
+            </Show>
+            <Show when={i().location}>{l => <>
+                <Breadcrumbs path={l().path} open={i().historical ? undefined : directory=>open({directory})}/>
+                <Show when={i().historical}><small>Historical bytes · {i().historical!.commit}</small></Show>
+                <Show when={!i().historical}>
+                    <div class="inspector-actions">
+                        <Button size="sm" onClick={() => open({ id: saved().selection })}>Open in Wash</Button>
+                        <Show when={relatedID() && (saved().view!=='related'||saved().center!==relatedID())}>
+                            <Button size="sm" onClick={()=>load('related',false,true,relatedID())}>{saved().view==='related'?'Center here':'Related'}</Button>
+                        </Show>
+                    </div>
+                </Show>
+                <SourcePreview value={i()}/>
+                <details><summary>Source location</summary>
+                    <small>Bytes {rangeLabel(l().range)} · Excerpt {rangeLabel(i().excerpt_range)}</small>
+                    <code class="digest">{l().content}</code>
+                </details>
+            </>}</Show>
+        </>}</Show>
+    </aside>
+ </Show></div>
  <StatusBar data-testid="source-status"><span style={{flex:1,overflow:'hidden','text-overflow':'ellipsis'}}>{saved().root||'Open a folder to begin'}{status()?.indexed?' · Index ready':''}</span><Show when={job()}><button class="folder" style={{flex:'initial'}} onClick={showLog}>{running()?progressLabel(job()?.progress)||(job()?.operation==='history'?'Loading history…':'Indexing…'):job()?.state==='failed'?'Failed — view log':job()?.state==='canceled'?'Canceled':'Complete'}</button></Show></StatusBar></div>;
 }
 function Meta(p: {
@@ -397,15 +469,6 @@ function Meta(p: {
         </details>
     </section>;
 }
-export function Graph(p: {
-    edges: S.Edge[];
-    select: (id: string) => void;
-    label?: (id: string) => string;
-}) { return <><svg role="img" aria-label="Returned relationship edges" viewBox={`0 0 560 ${Math.max(40, Math.min(12, p.edges.length) * 48)}`}><For each={p.edges.slice(0, 12)}>{(e, i) => <g><line x1="130" y1={i() * 48 + 20} x2="420" y2={i() * 48 + 20}/><text role="button" tabindex="0" onClick={() => p.select(e.from)} onKeyDown={k => { if (k.key === 'Enter')
-    p.select(e.from); }} x="5" y={i() * 48 + 20}>{(p.label?.(e.from) ?? e.from.slice(0, 12)).slice(0, 20)}</text><text role={e.to ? 'button' : undefined} tabindex={e.to ? '0' : undefined} onClick={() => { if (e.to)
-    p.select(e.to); }} onKeyDown={k => { if (k.key === 'Enter' && e.to)
-    p.select(e.to); }} x="430" y={i() * 48 + 20}>{(e.to ? p.label?.(e.to) ?? e.to.slice(0, 12) : e.external_target ?? '').slice(0, 20)}</text><text x="180" y={i() * 48 + 14}>{e.kind} · {e.state}</text></g>}</For></svg><Show when={p.edges.length > 12}><small>Diagram shows first 12 returned edges; full page listed below.</small></Show></>; }
-
 function progressLabel(value: unknown): string {
     if (!value || typeof value !== 'object') return '';
     const p = value as Partial<S.Progress>;
