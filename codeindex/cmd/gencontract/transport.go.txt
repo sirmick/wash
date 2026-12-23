@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 	"unicode/utf8"
 )
@@ -56,14 +57,15 @@ type Frame struct {
 	State      string          `json:"state,omitempty"`
 }
 
-// Binding is authoritative service state. NativeContext is never browser authority.
+// Binding is authoritative service state. NativeContext is the router-attested
+// opaque per-lifetime string, never browser authority or index Root.Host.
 type Binding struct {
-	BindingID     string          `json:"binding_id"`
-	HostID        string          `json:"host_id"`
-	Root          string          `json:"root"`
-	Index         string          `json:"index"`
-	ReadOnly      bool            `json:"read_only"`
-	NativeContext json.RawMessage `json:"native_context,omitempty"`
+	BindingID     string `json:"binding_id"`
+	HostID        string `json:"host_id"`
+	Root          string `json:"root"`
+	Index         string `json:"index"`
+	ReadOnly      bool   `json:"read_only"`
+	NativeContext string `json:"native_context,omitempty"`
 }
 type Job struct {
 	ID                string          `json:"id"`
@@ -129,11 +131,18 @@ type SDKResponse struct {
 	SchemaHash  string       `json:"schema_hash,omitempty"`
 }
 
-// Provision requests are accepted only from authenticated backend owners.
-// Policy is derived from that principal, not a caller-asserted reviewer flag.
+// ProvisionRequest describes backend intent, not caller authority. ReadOnly is
+// accepted only from router-attested com.wash.agentd, which derives it from the
+// actual hosted capability. UI/browser/model arguments cannot grant policy;
+// Sourcegraph's own ordinary UI binding uses service-derived policy.
+// Agentd enforces its per-session policy through its revocable HTTP proxy token;
+// the service seals the read-only grant and the worker independently enforces it.
 type ProvisionRequest struct {
-	Root         string `json:"root"`
+	Root string `json:"root"`
+	// OwnerSession is a stable hosted key available before ACP session/new,
+	// not necessarily a provider session ID.
 	OwnerSession string `json:"owner_session"`
+	ReadOnly     bool   `json:"read_only"`
 }
 type Credentials struct {
 	Socket    string `json:"socket"`
