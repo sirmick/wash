@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 )
 
-func registerNative(b *sdk.Bus) {
+func registerNative(b *sdk.Bus, launchOpen *string) {
 	sdk.HandleNativeLocation(b, func(req wire.NativeLocation) error {
 		abs, err := ivFS.Confine(req.Path)
 		if err != nil {
@@ -16,6 +16,7 @@ func registerNative(b *sdk.Bus) {
 		if _, err = os.Stat(abs); err != nil {
 			return err
 		}
+		*launchOpen = abs
 		dir, images := scanImages(filepath.Dir(abs))
 		if err := b.Emit("scan_ok", map[string]any{"dir": dir, "images": images, "open": abs}); err != nil {
 			return err
