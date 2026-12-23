@@ -126,7 +126,11 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	sdk.EnableFilePicker(c)
 
 	bus := sdk.NewBus(c)
-	registerNative(bus)
+	// Native navigation can arrive before the frontend mounts. Its next
+	// stateless scan must recover the accepted image just like --open.
+	// Both handlers run on the SDK dispatch loop.
+	launchOpen := c.LaunchOpenPath()
+	registerNative(bus, &launchOpen)
 
 	// Persist {dir, path} so a reconnect reopens on the same folder/image.
 	sdk.HandlePersist(bus)
@@ -135,9 +139,8 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	thumbs.RegisterServer(bus, ivFS.Confine)
 
 	// A new frontend can mount before its predecessor's debounced state
-	// reaches the router. Keep --open as the default for every stateless
+	// reaches the router. Keep the latest native target (or --open) for every stateless
 	// mount. Explicit picker and saved-state scans always supply a path.
-	launchOpen := c.LaunchOpenPath()
 
 	// scan lists the image files in a directory (the open path's folder,
 	// or the default) and pushes them to the FE.
