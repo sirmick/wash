@@ -25,7 +25,7 @@ trap 'rm -rf "$work"' EXIT
 # the router's --apps-dir scan finds them). The multicall links only these
 # (WASH_ONLY_APPS): the rest of the roster is ~7 MB of a binary the browser
 # downloads and the VM never runs.
-vm_apps="session about fm bulk edit settings top priv journal syslogs term"
+vm_apps="session about fm bulk edit settings top priv journal syslogs term sourcegraph sourcegraphd"
 
 echo "==> cross-compiling wash multicall binary (linux/riscv64)"
 # WASH_VMLOGIN=1: this is the VM image, so compile in the wash-vmlogin dispatch
@@ -61,6 +61,7 @@ mkdir -p "$ctx" "$ctx/overlay/usr/bin" "$ctx/overlay/usr/lib/wash" \
 # argv[0] dispatch. One binary, N entry points — saves disk vs N
 # independent binaries (~9 MiB → 9 MiB instead of N × 9 MiB).
 install -m 0755 "$work/washrv64/wash" "$ctx/overlay/usr/bin/wash"
+install -m 0755 "$work/washrv64/codeindex" "$ctx/overlay/usr/bin/codeindex"
 
 # /usr/bin entry points (the multicall dispatch table). wash-launch
 # is a CLI client (dial /tmp/wash-${uid}.sock and send a launch /

@@ -13,6 +13,7 @@ RUN apk add --no-cache socat jq git curl python3 nodejs npm go \
     && adduser -D agent
 
 COPY wash /opt/wash/wash
+COPY codeindex /opt/wash/codeindex
 COPY codex-acp /usr/local/bin/codex-acp
 RUN /opt/wash/wash install-symlinks /opt/wash >/dev/null
 

@@ -30,14 +30,15 @@ override_dh_install:
 	# Core `wash` package: the multicall dispatcher (out/wash) holds the Go
 	# runtime + SDK + crypto/tls ONCE; every wash-<app> is a RELATIVE symlink to
 	# it (lintian wants relative symlinks within /usr/bin). packaging/wash.binaries
-	# is the canonical name list (CI drift-guard vs the Makefile's BINS). Two names
+	# is the canonical name list (CI drift-guard vs the Makefile's BINS). These names
 	# are NOT symlinks: wash-login ships in its own package (its file-caps must not
-	# be shared) and wash-sudo is a real standalone helper (not in the multicall).
+	# be shared), wash-sudo is a standalone helper, and codeindex has its own module.
 	install -D -m0755 out/wash       debian/wash/usr/bin/wash
 	install -D -m0755 out/wash-sudo  debian/wash/usr/bin/wash-sudo
+	install -D -m0755 out/codeindex  debian/wash/usr/bin/codeindex
 	while read -r b; do \
 	  [ -n "$$b" ] || continue; \
-	  case "$$b" in wash-login|wash-sudo|wash-display) continue ;; esac; \
+	  case "$$b" in wash-login|wash-sudo|wash-display|codeindex) continue ;; esac; \
 	  ln -sf wash debian/wash/usr/bin/$$b; \
 	done < packaging/wash.binaries
 	# `wash-login` package: a REAL standalone binary (cap_setuid/setgid/kill are
