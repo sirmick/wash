@@ -16,7 +16,7 @@ const APIVersion = "source-v1"
 
 // MaxFrameBytes bounds the encoded JSON frame, excluding its newline delimiter.
 const MaxFrameBytes = 16 << 20
-const SchemaHash = "c1b4956eb80fdb69afe9e0ba32a78e37b0ca8dffa0e932ed30700f0e82faebfe"
+const SchemaHash = "03fef0c8b805c6af515e42c931d0130390ee9494488bd17a971ae39b320dcd90"
 const CatalogJSON = "{\"history\":{\"additionalProperties\":false,\"properties\":{\"cursor\":{\"type\":\"string\"},\"enrich\":{\"type\":\"boolean\"},\"limit\":{\"type\":\"integer\"},\"max_commits\":{\"description\":\"Ingestion only: 0 means unlimited collection, independent of page limit\",\"minimum\":0,\"type\":\"integer\"},\"mode\":{\"description\":\"Ingestion only: empty defaults to merge; replacement must be explicit\",\"enum\":[\"\",\"merge\",\"replace\"],\"type\":\"string\"},\"path\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}]},\"ref\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}]},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"inspect\":{\"additionalProperties\":false,\"properties\":{\"context_lines\":{\"type\":\"integer\"},\"historical\":{\"additionalProperties\":false,\"properties\":{\"blob\":{\"type\":\"string\"},\"commit\":{\"type\":\"string\"},\"parent_ordinal\":{\"type\":\"integer\"},\"path\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}]},\"side\":{\"type\":\"string\"},\"start_byte\":{\"type\":\"integer\"}},\"type\":\"object\"},\"id\":{\"type\":\"string\"},\"max_bytes\":{\"type\":\"integer\"},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"open\":{\"additionalProperties\":false,\"oneOf\":[{\"not\":{\"required\":[\"directory\"]},\"required\":[\"id\"]},{\"not\":{\"required\":[\"id\"]},\"required\":[\"directory\"]}],\"properties\":{\"directory\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}],\"description\":\"Canonical root-relative directory; literal . explicitly selects the root\"},\"id\":{\"minLength\":1,\"type\":\"string\"},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"overview\":{\"additionalProperties\":false,\"properties\":{\"cursor\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\"},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"related\":{\"additionalProperties\":false,\"properties\":{\"cursor\":{\"type\":\"string\"},\"depth\":{\"description\":\"0 selects the default depth of 1\",\"maximum\":32,\"minimum\":0,\"type\":\"integer\"},\"direction\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"include_candidates\":{\"type\":\"boolean\"},\"kinds\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"limit\":{\"type\":\"integer\"},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"}},\"type\":\"object\"},\"scan\":{\"additionalProperties\":false,\"properties\":{\"exclusions\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"language_overrides\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"root\":{\"type\":\"string\"},\"verify\":{\"type\":\"boolean\"},\"workers\":{\"type\":\"integer\"}},\"type\":\"object\"},\"search\":{\"additionalProperties\":false,\"properties\":{\"corpus\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\"},\"path_prefix\":{\"anyOf\":[{\"type\":\"string\"},{\"additionalProperties\":false,\"properties\":{\"base64\":{\"type\":\"string\"}},\"required\":[\"base64\"],\"type\":\"object\"}]},\"revision\":{\"type\":\"string\"},\"root\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"type\":\"object\"},\"status\":{\"additionalProperties\":false,\"properties\":{\"root\":{\"type\":\"string\"}},\"type\":\"object\"}}"
 
 // APIError preserves the complete domain error. Transport failures are separate.
@@ -56,7 +56,8 @@ type Frame struct {
 	State      string          `json:"state,omitempty"`
 }
 
-// Binding is authoritative service state. NativeContext is never browser authority.
+// Binding is authoritative service state. NativeContext is raw JSON containing
+// the router-attested opaque string, never browser authority or index Root.Host.
 type Binding struct {
 	BindingID     string          `json:"binding_id"`
 	HostID        string          `json:"host_id"`
@@ -129,11 +130,18 @@ type SDKResponse struct {
 	SchemaHash  string       `json:"schema_hash,omitempty"`
 }
 
-// Provision requests are accepted only from authenticated backend owners.
-// Policy is derived from that principal, not a caller-asserted reviewer flag.
+// ProvisionRequest describes backend intent, not caller authority. ReadOnly is
+// accepted only from router-attested com.wash.agentd, which derives it from the
+// actual hosted capability. UI/browser/model arguments cannot grant policy;
+// Sourcegraph's own ordinary UI binding uses service-derived policy.
+// Agentd enforces its per-session policy through its revocable HTTP proxy token;
+// the service seals the read-only grant and the worker independently enforces it.
 type ProvisionRequest struct {
-	Root         string `json:"root"`
+	Root string `json:"root"`
+	// OwnerSession is a stable hosted key available before ACP session/new,
+	// not necessarily a provider session ID.
 	OwnerSession string `json:"owner_session"`
+	ReadOnly     bool   `json:"read_only"`
 }
 type Credentials struct {
 	Socket    string `json:"socket"`

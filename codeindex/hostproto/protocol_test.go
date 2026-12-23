@@ -43,3 +43,47 @@ func TestRejectFrames(t *testing.T) {
 		t.Fatal("accepted oversized frame")
 	}
 }
+
+func TestProvisionPolicyRoundTrip(t *testing.T) {
+	for _, readOnly := range []bool{false, true} {
+		in := SDKRequest{Kind: "source_binding_provision", ID: "request", Provision: &ProvisionRequest{Root: "/checkout", OwnerSession: "hosted-before-acp", ReadOnly: readOnly}}
+		b, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fields map[string]json.RawMessage
+		if err = json.Unmarshal(b, &fields); err != nil {
+			t.Fatal(err)
+		}
+		var provision map[string]json.RawMessage
+		if err = json.Unmarshal(fields["provision"], &provision); err != nil {
+			t.Fatal(err)
+		}
+		want := []byte("false")
+		if readOnly {
+			want = []byte("true")
+		}
+		if !bytes.Equal(provision["read_only"], want) {
+			t.Fatalf("policy omitted or changed: %s", b)
+		}
+		var out SDKRequest
+		if err = json.Unmarshal(b, &out); err != nil {
+			t.Fatal(err)
+		}
+		if out.Provision == nil || *out.Provision != *in.Provision {
+			t.Fatalf("provision changed: %+v", out.Provision)
+		}
+	}
+	binding := Binding{NativeContext: json.RawMessage(`"router-lifetime-context"`)}
+	b, err := json.Marshal(binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out Binding
+	if err = json.Unmarshal(b, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(out.NativeContext, binding.NativeContext) {
+		t.Fatalf("native context changed: %s", b)
+	}
+}
