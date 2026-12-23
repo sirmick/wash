@@ -16,6 +16,8 @@ import (
 // final frame is checked against wire.MaxPayload as well.
 const RawMessageLimit = wire.MaxPayload - 1024
 const rawRequestPrefix = "raw-"
+const rawRoutingFieldLimit = 256
+const rawRequestKindLimit = rawRoutingFieldLimit - len("_err")
 
 type rawEnvelopeInfo struct {
 	kind, id, reqID string
@@ -72,7 +74,7 @@ func parseRawEnvelope(raw json.RawMessage) (rawEnvelopeInfo, error) {
 		}
 		var s string
 		stringErr := json.Unmarshal(value, &s)
-		if duplicate || bytes.Equal(value, []byte("null")) || stringErr != nil || len(s) > 256 {
+		if duplicate || bytes.Equal(value, []byte("null")) || stringErr != nil || len(s) > rawRoutingFieldLimit {
 			routingErr = Errf(ErrBadRequest, "invalid or duplicate routing field %s", key)
 		}
 		switch key {
@@ -109,7 +111,7 @@ func parseRawEnvelope(raw json.RawMessage) (rawEnvelopeInfo, error) {
 // caller may supply matching kind/id; req_id belongs exclusively to the SDK.
 // Duplicate top-level output fields are rejected rather than normalized.
 func composeRaw(kind, id, reqID string, payload json.RawMessage) (json.RawMessage, error) {
-	if kind == "" || len(kind) > 256 || !utf8.ValidString(kind) || len(id) > 256 || !utf8.ValidString(id) {
+	if kind == "" || len(kind) > rawRoutingFieldLimit || !utf8.ValidString(kind) || len(id) > rawRoutingFieldLimit || !utf8.ValidString(id) {
 		return nil, Errf(ErrBadRequest, "invalid routing fields")
 	}
 	if len(payload) == 0 {
@@ -188,7 +190,10 @@ func HandleFromRawVoid(b *Bus, kind string, fn func(*Conn, string, json.RawMessa
 }
 
 func (b *Bus) registerRaw(kind string, h rawHandler) {
-	if kind == "" || len(kind) > 256 || !utf8.ValidString(kind) {
+	if !h.void && len(kind) > rawRequestKindLimit {
+		panic("sdk.Bus: raw request kind leaves no room for reply suffix")
+	}
+	if kind == "" || len(kind) > rawRoutingFieldLimit || !utf8.ValidString(kind) {
 		panic("sdk.Bus: invalid raw handler kind")
 	}
 	b.mu.Lock()
@@ -224,6 +229,13 @@ func (b *Bus) EmitRawTo(to wire.Recipient, kind string, payload json.RawMessage)
 	return b.shipRaw(raw, &to, classifyKind(kind))
 }
 func (b *Bus) shipRaw(raw json.RawMessage, to *wire.Recipient, class wire.Class) error {
+	return b.shipRawContext(context.Background(), raw, to, class)
+}
+func (b *Bus) shipRawContext(ctx context.Context, raw json.RawMessage, to *wire.Recipient, class wire.Class) error {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(trimmed) || !utf8.Valid(trimmed) {
+		return Errf(ErrBadRequest, "raw frame requires an object")
+	}
 	msg := wire.EvtAppMsg{T: wire.TEvtAppMsg, Win: b.conn.windowID, Data: raw, To: to}
 	frame, err := wire.EncodeEvt(msg)
 	if err != nil {
@@ -232,7 +244,7 @@ func (b *Bus) shipRaw(raw json.RawMessage, to *wire.Recipient, class wire.Class)
 	if len(frame) > wire.MaxPayload {
 		return Errf(ErrBadRequest, "raw frame exceeds size limit")
 	}
-	return b.conn.transport.WriteFrame(wire.Frame{Channel: channelEvent, Flags: wire.FlagEnd, Payload: frame}.WithClass(class))
+	return b.conn.writeFrameContext(ctx, wire.Frame{Channel: channelEvent, Flags: wire.FlagEnd, Payload: frame}.WithClass(class))
 }
 func rawRecipientValid(to wire.Recipient) error {
 	if (to.AppID == "") == (to.InstanceID == "") || !utf8.ValidString(to.AppID) || !utf8.ValidString(to.InstanceID) {
@@ -254,9 +266,15 @@ func rawSenderMatches(to wire.Recipient, from *wire.Sender) bool {
 // *_ok envelope, including structured domain errors inside it. Only SDK *_err
 // replies become Go errors. Replies require the expected attested recipient,
 // kind and req_id. Invoke outside SDK callbacks, with a bounded context.
+// Cancellation while waiting for write admission leaves the connection intact.
+// During an in-flight write it may close the shared connection, joining that
+// write before returning; the remote operation outcome may be unknown.
 func RawCall(ctx context.Context, b *Bus, to wire.Recipient, kind string, payload json.RawMessage) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if len(kind) > rawRequestKindLimit {
+		return nil, Errf(ErrBadRequest, "raw request kind leaves no room for reply suffix")
 	}
 	if err := rawRecipientValid(to); err != nil {
 		return nil, err
@@ -280,7 +298,7 @@ func RawCall(ctx context.Context, b *Bus, to wire.Recipient, kind string, payloa
 	b.mu.Unlock()
 	ch := b.rawPending.register(id)
 	defer func() { b.rawPending.cancel(id); b.mu.Lock(); delete(b.rawExpected, id); b.mu.Unlock() }()
-	if err = b.shipRaw(raw, &to, wire.ClassInteractive); err != nil {
+	if err = b.shipRawContext(ctx, raw, &to, wire.ClassInteractive); err != nil {
 		return nil, err
 	}
 	select {
@@ -374,7 +392,11 @@ func (b *Bus) dispatchRaw(c *Conn, win uint32, raw json.RawMessage, from *wire.S
 		}
 	}
 	if encodeErr != nil {
-		out, _ = composeRaw(e.kind+"_err", e.id, e.reqID, json.RawMessage(`{"code":"internal","msg":"invalid raw handler response"}`))
+		out, encodeErr = composeRaw(e.kind+"_err", e.id, e.reqID, json.RawMessage(`{"code":"internal","msg":"invalid raw handler response"}`))
+		if encodeErr != nil {
+			log.Printf("sdk: raw fallback reply composition failed: %v", encodeErr)
+			return true
+		}
 	}
 	var to *wire.Recipient
 	if from != nil {
