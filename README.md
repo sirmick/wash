@@ -22,7 +22,7 @@ windows, a workspace pager, a system sidebar — where the window
 manager runs *in the browser* and each application is an independent,
 one-file program that a transport-only **router** supervises.
 
-License: **AGPL-3.0**. Current version: **0.26.0**.
+License: **AGPL-3.0**. Current version: **0.27.0**.
 
 ---
 
@@ -226,7 +226,7 @@ wash-connect     # https://<this-host>:10000/?token=…  — paste it into any b
 if they are missing, builds, links `wash-install` and `wash-connect` into
 `~/bin`, and runs `out/wash-router` as a `systemd --user` service
 (log: `~/.local/state/wash/router.log`). Re-running it is the update:
-`wash-install` (main), `wash-install v0.26.0`, `wash-install release`,
+`wash-install` (main), `wash-install v0.27.0`, `wash-install release`,
 `wash-install my-branch`, `wash-install origin/their-branch` — all built
 from source. A local branch ahead of origin builds your commits and says
 so. `--repo`, `--bindir` and `--listen` (or `WASH_REPO`, `WASH_BINDIR`,
@@ -356,6 +356,7 @@ Windowed apps (open from the launcher):
 | **ai** — Agent | `com.wash.ai` | window (hidden) | One window per live agent session, opened by Agents — talks [ACP](https://agentclientprotocol.com) to a local adapter (Claude Code, Codex, OpenCode, Gemini CLI), so the agent is a *desktop app*, not a tab in a browser. Streamed transcript with markdown / tables / images / tool calls and file links into the window's own editor, inline permission prompts (or per-session yolo), the agent's questions as a form, the agent's own modes, settings and slash commands rendered as real controls, and — when the agent sets one up over MCP — a workspace sidebar with its team of member agents and the plan graph. Files run, read and written go through wash — see the `agentd` service below. |
 | **fm** — Files | `com.wash.fm` | window | File manager — tree + preview, plus a thumbnail **folder-grid** for image folders. List, read, write, rename, delete, chmod/chown, symlink, live `fswatch`. Per-extension icons and display hints (executable / read-only / broken-link colours, setuid badge, mount-point & device icons). Double-click opens a file in its registered app (images → Image Viewer, text/code → Editor) or falls back to the preview pane. Upload from the OS (picker + external drag-drop, recursive dirs). Cut/copy/paste + drag-drop move synced across windows via the router clipboard (cross-host moves are rejected for now). Sandboxable with `--fs-root`. |
 | **term** — Terminal | `com.wash.term` | window | Terminal emulator — tabbed xterm.js over local PTYs (`internal/pty`). `--exec ARGS` runs a one-shot command; `--login` starts a login shell (used by the Root Terminal). |
+| **sourcegraph** — Source graph | `com.wash.sourcegraph` | window | Open a repository and choose **Index folder** to build a local index. Search text and symbols, explore relationships and open definitions in Edit. |
 | **edit** — Editor | `com.wash.edit` | window | Text editor — CodeMirror 6 with a sidebar tree, tabs, an embedded terminal pane, and a file picker. Reloads on external change. "Open in fm" spawns the file manager (uses `spawn`). Registered to open text/code files (`--open`). |
 | **imageview** — Image Viewer | `com.wash.imageview` | window | Image viewer — a thumbnail list + zoom/pan view (wheel-zoom, drag-pan, fit, arrow-key prev/next). An Open dialog picks a folder or a single image. Bytes + thumbnails stream over the wire's raw channels (no HTTP), so it works in the in-browser VM too. Registered to open image files (`--open`); thumbnails come from `internal/thumbs` (zero-dep decode + cached downscale). |
 | **top** — System Monitor | `com.wash.top` | window | System monitor — reads `/proc` directly, no daemon. Live CPU / memory / network / disk, per-process detail, and signal/kill. Pauses its stream while minimized. |
@@ -378,6 +379,7 @@ Background services (no window — they feed sidebar widgets and back the apps a
 
 | App | ID | Surface | What it does |
 |---|---|---|---|
+| **sourcegraphd** | `com.wash.sourcegraphd` | background | Runs the bundled `codeindex` worker for Source graph and [hosted agents](docs/AGENT_APP.md). Opening an agent session does not start a scan. |
 | **agentd** — Agents | `com.wash.agentd` | background | The agent host. Owns every ACP adapter process (so a session outlives the window that started it and shows on the roster + sidebar widget), enforces the approval policy, and serves ACP's own capabilities from wash rather than the agent's own hands: `fs/read_text_file` + `fs/write_text_file` confined to the session folder, and `terminal/*` on wash PTYs — so a command the agent runs appears as a live terminal in the transcript, and its output survives the process. It also hosts multi-agent workspaces (the `wash_workspace` MCP server it injects into every session) and keeps transcripts on disk. Agent sessions run through the Agent app over ACP; a `claude` typed into a wash terminal is an ordinary shell command, not a roster row. |
 | **bulk** — Bulk Ops | `com.wash.bulk` | background | Singleton job queue + worker for recursive delete / move / copy. fm enqueues jobs; conflicts block until the user resolves them in the sidebar widget. |
 | **notify** — Notifications | `com.wash.notify` | background | Notification service — any app posts notifications; notify keeps capped history and feeds the sidebar widget; the router also fans them out as transient toasts. |
@@ -533,7 +535,7 @@ sudo apk add --allow-untrusted ./wash-alpine-3.21-amd64.apk
 These are **stable filenames** (no version) that always resolve to the
 newest release — the page at
 <https://github.com/sirmick/wash/releases/latest> has the same files (plus
-the native versioned names, e.g. `wash_0.26.0-1_amd64.deb`) if you'd rather
+the native versioned names, e.g. `wash_0.27.0-1_amd64.deb`) if you'd rather
 click. CI builds **amd64** for all four, plus **Debian 13 arm64**
 (`wash-debian-13-arm64.deb`); other arm64/riscv64 rows and OpenWRT build
 from source (below). Once installed, start a single-user session with

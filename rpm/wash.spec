@@ -1,5 +1,5 @@
 Name:           wash
-Version:        0.26.0
+Version:        0.27.0
 Release:        1%{?dist}
 Summary:        Lightweight remote-admin desktop environment
 
@@ -207,6 +207,11 @@ fi
 exit 0
 
 %changelog
+* Wed Dec 23 2026 sirmick <sirmick@gmail.com> - 0.27.0-1
+- Add Source graph, the local codeindex worker and hosted agent tools.
+- Show terminal input, remote commit coverage and review outcomes.
+- Recover missing QA directories and preview static HTML in Edit.
+
 * Sun Dec 20 2026 sirmick <sirmick@gmail.com> - 0.26.0-1
 - Add managed Agent worktrees, project history and live Git status.
 - Schedule sessions, share reset and restore provider launch options.
