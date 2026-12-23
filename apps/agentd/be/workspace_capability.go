@@ -238,16 +238,100 @@ func reviewerWorkspaceTool(name string) bool {
 	return false
 }
 func (h *hosted) reviewerPermission(tc acp.ToolCall) bool {
-	meta, ok := claudeToolMeta(tc)
-	if !ok {
+	metadata, valid := permissionMetadata(tc.Meta)
+	if !valid {
 		return false
 	}
-	// A foreign MCP tool cannot gain approval by claiming a read/search kind.
-	if meta.Server.Name == "" && !strings.HasPrefix(meta.Tool, "mcp__") {
-		return tc.Kind == acp.ToolKindRead || tc.Kind == acp.ToolKindSearch
+	if tool, ok := washWorkspaceTool(tc); ok {
+		return !permissionMCPMetadataExcept(metadata, "claudeCode") && reviewerWorkspaceTool(tool)
 	}
-	tool, ok := washWorkspaceTool(tc)
-	return ok && reviewerWorkspaceTool(tool)
+	// Failure to recognize a trusted MCP server is not evidence of a builtin.
+	// Check explicit MCP markers across providers before using the read/search
+	// kind. Unknown MCP metadata can deny trust but cannot grant it.
+	if permissionMCPMetadata(metadata) || permissionMCPInput(tc.RawInput) {
+		return false
+	}
+	return tc.Kind == acp.ToolKindRead || tc.Kind == acp.ToolKindSearch
+}
+
+func permissionMetadata(raw json.RawMessage) (map[string]any, bool) {
+	if len(raw) == 0 {
+		return nil, true
+	}
+	if sourceUniqueJSON(raw) != nil {
+		return nil, false
+	}
+	var metadata map[string]any
+	if json.Unmarshal(raw, &metadata) != nil || metadata == nil {
+		return nil, false
+	}
+	if claude, present := metadata["claudeCode"]; present {
+		fields, ok := claude.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		if name, present := fields["toolName"]; present {
+			if _, ok := name.(string); !ok {
+				return nil, false
+			}
+		}
+		if _, valid := claudeToolMeta(acp.ToolCall{Meta: raw}); !valid {
+			return nil, false
+		}
+	}
+	return metadata, true
+}
+
+func permissionMCPMetadataExcept(metadata map[string]any, except string) bool {
+	for key, value := range metadata {
+		if key != except && permissionMCPMetadata(map[string]any{key: value}) {
+			return true
+		}
+	}
+	return false
+}
+
+// Look only for evidence of MCP dispatch. Ordinary non-MCP extension metadata
+// does not remove the existing builtin read/search permission.
+func permissionMCPMetadata(value any) bool {
+	switch v := value.(type) {
+	case map[string]any:
+		if _, server := v["server"]; server {
+			if _, tool := v["tool"]; tool {
+				return true
+			}
+		}
+		for key, child := range v {
+			if key == "is_mcp_tool_call" && child == false {
+				continue
+			}
+			if strings.Contains(strings.ToLower(key), "mcp") || permissionMCPMetadata(child) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if permissionMCPMetadata(child) {
+				return true
+			}
+		}
+	case string:
+		return strings.HasPrefix(v, "mcp__")
+	}
+	return false
+}
+
+func permissionMCPInput(raw json.RawMessage) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	var server, tool bool
+	for key := range fields {
+		server = server || strings.EqualFold(key, "server")
+		tool = tool || strings.EqualFold(key, "tool")
+	}
+	return server && tool
 }
 
 // claudeMeta is what claude-agent-acp says about a tool call beyond its

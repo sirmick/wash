@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 163
+revision = 165
 
 [[node]]
   id = "M1"
@@ -137,8 +137,8 @@ revision = 163
   parent = "M2"
   needs = ["m2-wire"]
   body = "Shared8 operation surface, actual session worktree root, narrowly scoped read-only tools for reviewers, no general external-MCP relaxation. No implicit refresh/history writes. Native Open uses same host bridge; no UI-only operations."
-  state = "active"
-  revision = 161
+  state = "done"
+  revision = 165
   overrides = ["2026-12-23: started by Orchestrator before m2-wire (reported): Final generated wire is immutable under review; agent lifecycle/policy plumbing can implement independently against sealed binding SDK API. Acceptance remains gated on reviewed wire and real service."]
 
 [[node]]
