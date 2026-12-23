@@ -12,6 +12,42 @@ import (
 	"github.com/sirmick/wash/codeindex/model"
 )
 
+// MCP clients can carry these instructions on every turn. Keep the workflow
+// here, separate from the workspace guide and the user's first message.
+const instructions = `Source graph maps this checkout. To navigate code, check source_status. If unindexed, read files directly. Otherwise use source_search (mode "symbols") and pass IDs to source_related or source_inspect. Verify inferred links in code.`
+
+func guidance(readOnly bool) string {
+	if readOnly {
+		return instructions + " Read-only."
+	}
+	return instructions + " Scan only on request."
+}
+
+func describe(name string, readOnly bool) string {
+	switch name {
+	case "status":
+		return "Check indexed, revision and freshness for this checkout. Omit root."
+	case "overview":
+		return "Summarize languages, line counts, README, entry points and components."
+	case "search":
+		return "Find IDs with mode all, symbols, files or text. Filter by language, path_prefix or symbol_kind (symbols only)."
+	case "inspect":
+		return "Read source by ID. Set navigation=true for declaration and call targets."
+	case "related":
+		return "Trace calls, imports and containment by ID. Use direction=both and include_candidates=true for inferred links."
+	case "history":
+		if readOnly {
+			return "Read cached commits and changes. Keep enrich=false."
+		}
+		return "Read cached commits and changes. Setting enrich=true updates the index from Git."
+	case "scan":
+		return "Build or refresh the index for this checkout."
+	case "open":
+		return "Open an indexed location by ID or a relative directory in the attached Wash desktop."
+	}
+	return ""
+}
+
 // New requires an explicit root and injected operations. The caller owns their lifetime.
 func New(root string, readOnly bool, ops model.Operations) (*mcp.Server, error) {
 	if root == "" || ops == nil {
@@ -21,7 +57,9 @@ func New(root string, readOnly bool, ops model.Operations) (*mcp.Server, error) 
 	if err != nil {
 		return nil, err
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "codeindex", Version: "0.1.0"}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "codeindex", Version: "0.1.0"}, &mcp.ServerOptions{
+		Instructions: guidance(readOnly),
+	})
 	for _, name := range cli.Names {
 		if readOnly && (name == "scan" || name == "open") {
 			continue
@@ -30,7 +68,7 @@ func New(root string, readOnly bool, ops model.Operations) (*mcp.Server, error) 
 		if readOnly && name == "history" {
 			input["properties"].(map[string]any)["enrich"] = map[string]any{"type": "boolean", "const": false}
 		}
-		s.AddTool(&mcp.Tool{Name: "source_" + name, Description: "Code index " + name + " for the configured checkout", InputSchema: input}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		s.AddTool(&mcp.Tool{Name: "source_" + name, Description: describe(name, readOnly), InputSchema: input}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			result, err := cli.Execute(ctx, ops, root, name, req.Params.Arguments, readOnly)
 			failed := err != nil
 			if failed {

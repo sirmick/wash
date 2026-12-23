@@ -1,5 +1,11 @@
 # Hosted Source bridge
 
+New and resumed sessions get Source graph by default when provisioning succeeds.
+Both Wash workspace roles recommend `wash_source` for code exploration. The
+Source MCP server delivers the workflow in `initialize.instructions` and
+describes each operation in `tools/list`. This leaves the user's editable
+default prompt alone. Hosts control how MCP instructions reach the model.
+
 Agentd reserves `wash_source` before configured MCP servers reach a provider,
 then adds its own `codeindex serve --mcp --host wash` entry after the reviewer
 external-MCP removal. The child receives only the private agentd socket, an

@@ -37,6 +37,39 @@ func connect(t *testing.T, ro bool, f model.Operations) *mcp.ClientSession {
 	t.Cleanup(func() { cs.Close() })
 	return cs
 }
+func TestSourceGuidance(t *testing.T) {
+	for _, readOnly := range []bool{false, true} {
+		cs := connect(t, readOnly, &clitest.Fake{})
+		prompt := cs.InitializeResult().Instructions
+		t.Logf("readOnly=%t (%d bytes) %s", readOnly, len(prompt), prompt)
+		if len(prompt) > 256 || !strings.Contains(prompt, "Source graph") || !strings.Contains(prompt, `mode "symbols"`) {
+			t.Errorf("expected concise Source guidance, got %q", prompt)
+		}
+		if strings.Contains(prompt, "Read-only") != readOnly || strings.Contains(prompt, "Scan only") == readOnly {
+			t.Errorf("guidance disagrees with readOnly=%t", readOnly)
+		}
+		list, err := cs.ListTools(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tools := map[string]string{}
+		for _, tool := range list.Tools {
+			if tool.Description == "" {
+				t.Errorf("missing description for %s", tool.Name)
+			}
+			tools[tool.Name] = tool.Description
+		}
+		for _, name := range []string{"source_status", "source_search", "source_related", "source_inspect"} {
+			if !strings.Contains(prompt, name) || tools[name] == "" {
+				t.Errorf("missing %s in guidance or advertised tools", name)
+			}
+		}
+		if strings.Contains(tools["source_history"], "enrich=true") == readOnly {
+			t.Errorf("wrong history guidance for readOnly=%t", readOnly)
+		}
+	}
+}
+
 func TestProtocolParity(t *testing.T) {
 	cases := []struct {
 		name, raw string

@@ -100,6 +100,9 @@ func TestInitializationAndAboutShareOperatingInstructions(t *testing.T) {
 // its own: a member never sees the orchestrator's guide or tools.
 func TestInstructionsAreShortAndByRole(t *testing.T) {
 	for _, member := range []bool{false, true} {
+		if !strings.Contains(Instructions(member), "wash_source") {
+			t.Errorf("member=%t: Source graph hint missing", member)
+		}
 		if n := len(Instructions(member)); n > 600 {
 			t.Errorf("member=%t: instructions are %d bytes", member, n)
 		}

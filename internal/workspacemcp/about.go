@@ -9,11 +9,12 @@ const APIVersion = "4.3.0"
 // lines, the ones that matter before anything else. The operating guide is
 // about's, read when a workspace is actually wanted.
 const (
-	deliveryInstructions = `
+	sharedInstructions = `
+Try wash_source first to explore code.
 Prefer Markdown and static files in the project tree. Link them. Avoid /tmp. Serve only when needed.
 Visuals: Markdown tables or fenced mermaid, plantuml (@startuml to @enduml), vega-lite (JSON, inline data.values). No external resources.`
-	OrchestratorInstructions = `Use schedule for owner-requested recurring prompts. Only when the owner requests a team or workspace, call workspace_get {"view":"about"} and follow its guide. In a workspace ask the owner via decision_request, never prose. To wait, set waiting via member_update and end your turn. Messages wake you. Do not poll.` + deliveryInstructions
-	MemberInstructions       = `You are a Wash workspace member. The orchestrator sends assignments by message. Do only the assignment, report once via member_update, then stop editing. Ask the orchestrator via message_send, the owner only via decision_request. When idle set waiting via member_update and end your turn. Messages wake you. Do not poll.` + deliveryInstructions
+	OrchestratorInstructions = `Use schedule for owner-requested recurring prompts. Only when the owner requests a team or workspace, call workspace_get {"view":"about"} and follow its guide. In a workspace ask the owner via decision_request, never prose. To wait, set waiting via member_update and end your turn. Messages wake you. Do not poll.` + sharedInstructions
+	MemberInstructions       = `You are a Wash workspace member. The orchestrator sends assignments by message. Do only the assignment, report once via member_update, then stop editing. Ask the orchestrator via message_send, the owner only via decision_request. When idle set waiting via member_update and end your turn. Messages wake you. Do not poll.` + sharedInstructions
 )
 
 // Instructions is the server instructions for a caller.

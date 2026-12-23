@@ -142,6 +142,9 @@ func startSourceMCP(t *testing.T, h *hosted) *sourceMCPFixture {
 	var args, env []string
 	for _, m := range h.mcp {
 		if m.Name == sourceServerName {
+			if serverCommand != "" {
+				t.Fatal("duplicate Source injection")
+			}
 			serverCommand = m.Command
 			args = m.Args
 			for _, e := range m.Env {
@@ -174,7 +177,13 @@ func startSourceMCP(t *testing.T, h *hosted) *sourceMCPFixture {
 	scanner := bufio.NewScanner(out)
 	scanner.Buffer(make([]byte, 4096), p.MaxFrameBytes)
 	f := &sourceMCPFixture{cmd: cmd, in: in, out: scanner}
-	f.call(t, "initialize", map[string]any{"protocolVersion": "2024-11-05", "capabilities": map[string]any{}, "clientInfo": map[string]string{"name": "agentd-fixture", "version": "1"}})
+	init := f.call(t, "initialize", map[string]any{"protocolVersion": "2024-11-05", "capabilities": map[string]any{}, "clientInfo": map[string]string{"name": "agentd-fixture", "version": "1"}})
+	var hello struct {
+		Instructions string `json:"instructions"`
+	}
+	if json.Unmarshal(init, &hello) != nil || !strings.Contains(hello.Instructions, "Source graph") || !strings.Contains(hello.Instructions, "source_search") {
+		t.Fatal("injected MCP server omitted Source graph guidance")
+	}
 	fmt.Fprintln(in, `{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 	return f
 }
@@ -385,18 +394,19 @@ func TestSourceRealEngineWorktreeMCP(t *testing.T) {
 		}
 		before := snapshot()
 		reader.tool(t, "overview", map[string]any{})
-		search := reader.tool(t, "search", map[string]any{"text": "Meaning"})
+		search := reader.tool(t, "search", map[string]any{"text": "Meaning", "mode": "symbols"})
 		var hits struct {
 			Hits []struct {
-				ID string `json:"id"`
+				ID   string `json:"id"`
+				Kind string `json:"kind"`
 			} `json:"hits"`
 		}
 		json.Unmarshal(search, &hits)
-		if len(hits.Hits) == 0 {
+		if len(hits.Hits) == 0 || hits.Hits[0].Kind != "symbol" {
 			t.Fatal("no real search evidence", string(search))
 		}
-		reader.tool(t, "inspect", map[string]any{"id": hits.Hits[0].ID})
-		reader.tool(t, "related", map[string]any{"id": hits.Hits[0].ID})
+		reader.tool(t, "inspect", map[string]any{"id": hits.Hits[0].ID, "navigation": true})
+		reader.tool(t, "related", map[string]any{"id": hits.Hits[0].ID, "direction": "both", "include_candidates": true})
 		reader.tool(t, "history", map[string]any{})
 		for _, op := range []string{"scan", "open", "history"} {
 			body, _ := json.Marshal(p.CallRequest{BindingID: grant.binding.BindingID, Operation: op, Arguments: json.RawMessage(`{"enrich":true}`)})

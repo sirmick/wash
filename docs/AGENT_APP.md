@@ -187,6 +187,15 @@ One tab for the machine's agent configuration
 - **Default prompt** — `$XDG_CONFIG_HOME/wash/agent-default-prompt.txt`,
   sent as the first prompt of every new session (visible in the
   transcript; not repeated on resume).
+- **Source graph** — Wash automatically attaches the `wash_source` MCP server
+  to new and resumed hosted sessions when the checkout can be bound. Both
+  workspace roles get a short navigation hint. The Source server supplies
+  its own instructions and tool descriptions during MCP initialization.
+  Use `source_status` to check for an index. Search with `source_search`
+  and `{"mode":"symbols","text":"Generate"}`, then use the returned ID with
+  `source_related` or `source_inspect`. Starting a session never starts a scan.
+  Reviewers have six read-only tools. Other sessions can also request a scan,
+  open a location in Wash or update cached history under the approval policy.
 - **Catalogs** — every catalog editable, built-ins resettable, overrides
   written to `agents.json`; and the default catalog.
 

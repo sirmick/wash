@@ -406,7 +406,7 @@ func dialAdapterCapability(agentID, cwd string, svcConn *sdk.Conn, launch sessio
 
 	h := &hosted{memberEnv: launch.memberEnv, capability: capability, workspaceMember: launch.member, key: key, agent: a.ID, connection: launch.connection, catalog: launch.catalog, model: launch.model, selection: launch.selection, cwd: cwd, conn: svcConn, mcp: acpMCPServers(run.MCPServers), stderrDone: make(chan struct{}), pid: cmd.Process.Pid}
 
-	// Only the injected coordination server is available to restricted reviewers.
+	// Reviewers get only Wash's injected coordination and read-only Source servers.
 	if capability == "reviewer" {
 		h.mcp = nil
 	}
