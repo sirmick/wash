@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 92
+revision = 98
 
 [[node]]
   id = "M1"
@@ -16,9 +16,9 @@ revision = 92
   title = "Thin Wash Source graph app and native Open integration"
   template = "milestone"
   needs = ["M1"]
-  body = "Follow the accepted simple mock. App uses shared operations; directories open Files, files use registered apps, symbols open source. Root/host scope and CLI/MCP equivalent for every meaningful action. No duplicate editor, snapshot browser or watcher. Build after the ingestion milestone is demonstrated."
-  state = "todo"
-  revision = 2
+  body = "Owner authorized M2 after accepted M1. Build simple Source graph app, native Files/Edit/image navigation and agent integration using the same8 operations. Keep standalone parser/DB module separate. No snapshots/watchers/LLM explanations. Isolated source-graph branch; no pushes or installed service restart. Independent package review and real isolated-browser/agent QA required."
+  state = "active"
+  revision = 93
 
 [[node]]
   id = "acceptance"
@@ -129,3 +129,63 @@ revision = 92
   body = "Implement thin testable transports over model.Operations using fake operations first. Same root scope, defaults, validation, readable wire and errors; stdio MCP, bounded output/cancellation and read-only mode. No engine/storage duplication or invented success. Real engine wiring remains interfaces node."
   state = "done"
   revision = 79
+
+[[node]]
+  id = "m2-agent"
+  title = "Agent and reviewer Source graph access"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-contracts"]
+  body = "Shared8 operation surface, actual session worktree root, narrowly scoped read-only tools for reviewers, no general external-MCP relaxation. No implicit refresh/history writes. Native Open uses same host bridge; no UI-only operations."
+  state = "todo"
+  revision = 93
+
+[[node]]
+  id = "m2-app"
+  title = "Simple Source graph Wash app"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-contracts"]
+  body = "Accepted minimal mock: folder/index selection, explicit build/refresh/verify, status/coverage, overview/search/related/history/Inspect, native path links. Thin Solid app; shared API semantics, uncertainty and revision/truncation visible, no duplicate editor or library-heavy graph engine."
+  state = "todo"
+  revision = 93
+
+[[node]]
+  id = "m2-backend"
+  title = "Source graph service bridge and native host operations"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-contracts"]
+  body = "Thin external-executable bridge, explicit scan jobs/cancellation/status, checkout-specific index storage, native root/host-aware Open and directory navigation. No duplicate query/ranking implementation; validate actual filesystem state and preserve typed errors."
+  state = "todo"
+  revision = 93
+
+[[node]]
+  id = "m2-build"
+  title = "Build, registration and distribution wiring"
+  template = "package"
+  parent = "M2"
+  needs = ["m2-contracts"]
+  body = "Register new app and package standalone codeindex alongside Wash using separate module/toolchain. Preserve existing main module deps/toolchain. Isolated builds only; no system install/restart/push."
+  state = "todo"
+  revision = 93
+
+[[node]]
+  id = "m2-contracts"
+  title = "Wash integration contracts and ownership"
+  template = "package"
+  parent = "M2"
+  needs = ["M1"]
+  body = "Inspect existing app bus/native open/agent MCP seams and choose minimal shared adapter/job/root-bound design. Specify8 operation transport, host context, job cancellation/reconnect, read-only reviewer bridge, build/install and UI types before parallel implementation."
+  state = "done"
+  revision = 98
+
+[[node]]
+  id = "m2-qa"
+  title = "Integrated Source graph app and agent functional QA"
+  template = "step"
+  parent = "M2"
+  needs = ["m2-backend", "m2-agent", "m2-app", "m2-build"]
+  body = "Resident QA: isolated Wash/browser real build+search/graph/history, Files/Edit/image Open including line/col/stale/missing/host, CLI/MCP parity/root confinement/reviewer policy, cancel/reconnect job lifecycle. Preserve M1 corpus/indexes; use copies or dedicated fixtures. Report exactcommit/screenshots/tests/limits."
+  state = "todo"
+  revision = 93
