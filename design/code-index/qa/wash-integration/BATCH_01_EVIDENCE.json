@@ -1,0 +1,267 @@
+{
+  "product": "35c853ab27989f2c1892e67b4ef2264e7590ceb7",
+  "runtime": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/final-35c853ab",
+  "provenance": {
+    "commit": "35c853ab27989f2c1892e67b4ef2264e7590ceb7",
+    "tree": "ae705b65d1fde70174fcee44d14c54567df7aec1",
+    "artifacts": {
+      "out/wash": {
+        "sha256": "a11e8239a867d6e2336c9d87828f22a70170d39781df6ed4df6e11c6ce9a26c4",
+        "bytes": 44495032,
+        "symlink": false,
+        "buildinfo": "/home/mcloonan/wash/.wash/local/trees/5167266c1d34edbe196bfe4439c48187/out/wash: go1.25.10\n\tpath\tgithub.com/sirmick/wash/cmd/wash\n\tmod\tgithub.com/sirmick/wash\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/coder/websocket\tv1.8.14\th1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=\n\tdep\tgithub.com/creack/pty\tv1.1.24\th1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=\n\tdep\tgithub.com/fsnotify/fsnotify\tv1.10.1\th1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=\n\tdep\tgithub.com/godbus/dbus/v5\tv5.2.2\th1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ=\n\tdep\tgithub.com/hanwen/go-fuse/v2\tv2.10.1\th1:QAqZuc9+aBtTou+OPruU/hkYQYCkgPtQd2QaepHkTTs=\n\tdep\tgithub.com/kr/fs\tv0.1.0\th1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=\n\tdep\tgithub.com/pkg/sftp\tv1.13.10\th1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=\n\tdep\tgithub.com/robfig/cron/v3\tv3.0.1\th1:WdRxkvbJztn8LMz/QEvLN5sBU+xKpSqwwUO1Pjr4qDs=\n\tdep\tgolang.org/x/crypto\tv0.52.0\th1:RMs7fP2rXdep0CftQlK8Uf+kibLm7qkCcradZWYz988=\n\tdep\tgolang.org/x/net\tv0.54.0\th1:2zJIZAxAHV/OHCDTCOHAYehQzLfSXuf/5SoL/Dv6w/w=\n\tdep\tgolang.org/x/sys\tv0.45.0\th1:dO4czNzziLiiXplLQgBCEpCvXQ3dnkn0SdaZSYdQ+FY=\n\tdep\tgopkg.in/yaml.v3\tv3.0.1\th1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=multicall,netgo,osusergo,wash_test_app\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tGOOS=linux\n\tbuild\tGOAMD64=v1\n"
+      },
+      "out/codeindex": {
+        "sha256": "28e03d40d812df71f149d99058bad61b0c2f7a5007a41076cd42fad9816463d6",
+        "bytes": 26820770,
+        "symlink": false,
+        "buildinfo": "/home/mcloonan/wash/.wash/local/trees/5167266c1d34edbe196bfe4439c48187/out/codeindex: go1.26.8\n\tpath\tgithub.com/sirmick/wash/codeindex/cmd/codeindex\n\tmod\tgithub.com/sirmick/wash/codeindex\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/dustin/go-humanize\tv1.0.1\th1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY=\n\tdep\tgithub.com/google/jsonschema-go\tv0.3.0\th1:6AH2TxVNtk3IlvkkhjrtbUc4S8AvO0Xii0DxIygDg+Q=\n\tdep\tgithub.com/google/uuid\tv1.6.0\th1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=\n\tdep\tgithub.com/modelcontextprotocol/go-sdk\tv1.2.0\th1:Y23co09300CEk8iZ/tMxIX1dVmKZkzoSBZOpJwUnc/s=\n\tdep\tgithub.com/odvcencio/gotreesitter\tv1.0.0-rc.4.0.20261222111326-da7c6cf2afe6\th1:z9dLQKwu2Gprg+tHpBvp+6sdMcw+nbLrw/N/tv+qU2I=\n\tdep\tgithub.com/remyoudompheng/bigfft\tv0.0.0-20230129092748-24d4a6f8daec\th1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=\n\tdep\tgithub.com/yosida95/uritemplate/v3\tv3.0.2\th1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=\n\tdep\tgolang.org/x/exp\tv0.0.0-20251023183803-a4bb9ffd2546\th1:mgKeJMpvi0yx/sU5GsxQ7p6s2wtOnGAHZWCHUM4KGzY=\n\tdep\tgolang.org/x/sys\tv0.37.0\th1:fdNQudmxPjkdUTPnLn5mdQv7Zwvbvpaxqs831goi9kQ=\n\tdep\tmodernc.org/libc\tv1.67.6\th1:eVOQvpModVLKOdT+LvBPjdQqfrZq+pC39BygcT+E7OI=\n\tdep\tmodernc.org/mathutil\tv1.7.1\th1:GCZVGXdaN8gTqB1Mf/usp1Y/hSqgI2vAGGP4jZMCxOU=\n\tdep\tmodernc.org/memory\tv1.11.0\th1:o4QC8aMQzmcwCK3t3Ux/ZHmwFPzE6hf2Y5LbkRs+hbI=\n\tdep\tmodernc.org/sqlite\tv1.46.1\th1:eFJ2ShBLIEnUWlLy12raN0Z1plqmFX9Qe3rjQTKt6sU=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tGOOS=linux\n\tbuild\tGOAMD64=v1\n"
+      },
+      "out/e2e/codex-acp": {
+        "sha256": "fba60114699d6196552ed41a0b3aa1d6f0421ee8111d74ecb5b102fc2d4f26b0",
+        "bytes": 2404536,
+        "symlink": false,
+        "buildinfo": "/home/mcloonan/wash/.wash/local/trees/5167266c1d34edbe196bfe4439c48187/out/e2e/codex-acp: go1.25.10\n\tpath\tgithub.com/sirmick/wash/e2e/fixtures/acp-fake\n\tmod\tgithub.com/sirmick/wash\t(devel)\t\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=netgo,osusergo\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tGOOS=linux\n\tbuild\tGOAMD64=v1\n"
+      }
+    }
+  },
+  "files": {
+    "provenance.json": {
+      "sha256": "4bbafd3570343414bd2ac6af435da04b9676eaa12cea4c76f2dbffcd9bcace90",
+      "bytes": 4357
+    },
+    "fe-tests.stdout": {
+      "sha256": "43659765175b0d94709a7dbc7cf04b4a737ff93e48dec8111acdb7776ab15ce2",
+      "bytes": 398
+    },
+    "baseline-4.stdout": {
+      "sha256": "78421d4b54fa95caab8ca3d3b8deef41b830f15f2b1e6e01adaae8270378c7be",
+      "bytes": 188
+    },
+    "native-1.stdout": {
+      "sha256": "12db8f35a8d8eb3b843275aae25a0805bf06ef013929d4f3c86f49b8a2dee471",
+      "bytes": 2303
+    },
+    "schema.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "provided-root-tests.stdout": {
+      "sha256": "06cd33eae4e3fe13230e05dc3575865306a9f10d4df2d4a56887c49152b30cbb",
+      "bytes": 80717
+    },
+    "baseline-3.stdout": {
+      "sha256": "e54ef5d2cc2be202b4428ea3ccf8b5c0b8ad3d6ad99757e67236a6df75285c64",
+      "bytes": 4578
+    },
+    "provided-agent-source.stdout": {
+      "sha256": "a61bb8e25a4d84b24734ba50de09d3d615bd02b5886260d6810aa53675a0147c",
+      "bytes": 54634
+    },
+    "batch1-final.stdout": {
+      "sha256": "ae73e726a6b76a300d3ffcf1df38ee4e9be9584aff552d0b2906a301f8469ce9",
+      "bytes": 2888
+    },
+    "attached-2.stdout": {
+      "sha256": "8c935e5fbfdc31dbd19c3468d67d5970c9a2b8d10b2a1fa3c05508c2b94a7890",
+      "bytes": 2712
+    },
+    "baseline.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "baseline-2.stdout": {
+      "sha256": "606b42fe1c42d449b8d51349843d547d05fbb7da117a20e69ed81d07c9d0806c",
+      "bytes": 2391
+    },
+    "provided-root-tests-2.stdout": {
+      "sha256": "d2fcdd5d3789e62beed624e5a8317b4f36db15b1f0e2bbc9a581552acb5fbb4d",
+      "bytes": 66284
+    },
+    "native-3.stdout": {
+      "sha256": "ef61d4c95fea7134190f2c7e935473a79ff708d4968e38f276579dcd310350be",
+      "bytes": 2643
+    },
+    "native-2.stdout": {
+      "sha256": "31b7f3d0a99d7bd59829e4209d7e7454d8a355c88165f244c1f002ecdc7362ea",
+      "bytes": 2351
+    },
+    "native-4.stdout": {
+      "sha256": "0e82bf4e26cc42a4cc464a9318015d0fbb2026a6ebbdef3698424ed9335906bc",
+      "bytes": 2756
+    },
+    "provided-core.stdout": {
+      "sha256": "68c35c6d669be40fbaeb40cac5d083d7852e184002d5426981671a2b0bfe1d0f",
+      "bytes": 3620
+    },
+    "attached.stdout": {
+      "sha256": "fe5a5da66083b6ee01592c91cb127308aa1bf5529b22bb2b5c1e5e194c8fc541",
+      "bytes": 2679
+    },
+    "attached-3.stdout": {
+      "sha256": "89c6538c7ff8570dd775834ccaca2c23f8dd8b834042d2913ce7f7699f4051b0",
+      "bytes": 2712
+    },
+    "native-2.stderr": {
+      "sha256": "3ce9052383a203c911274c5362a633848a94aa5c15558140c2e7b8872fcc7694",
+      "bytes": 492
+    },
+    "native-1.stderr": {
+      "sha256": "a71222b2c8ee18dbb6c5e4fe201287050b0c640311074202c8c9d2bc8e208185",
+      "bytes": 492
+    },
+    "attached-3.stderr": {
+      "sha256": "3ca1fc042eb0b56fe16812144655e225587267701db8c3ba4ccd0f34ad867720",
+      "bytes": 348
+    },
+    "attached-2.stderr": {
+      "sha256": "2218fffa93f4233b4045bdcfcc067925f1dcf7ebc8118e7d58620ea52e6269b4",
+      "bytes": 348
+    },
+    "attached.stderr": {
+      "sha256": "dada3c0c3cd06138fcd510162419a633c0d0c3ac258597405970b46b10979a76",
+      "bytes": 348
+    },
+    "provided-root-tests-2.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "baseline.stderr": {
+      "sha256": "3e275f598c6c1a5c7b45cabb6244af5ab8fcf5feb1a92814d919905efee7151c",
+      "bytes": 1485
+    },
+    "baseline-4.stderr": {
+      "sha256": "7fbd0bd665c78295de3a32ca91f40e2bde7f9d9467b7b6971e47be00f839c8a9",
+      "bytes": 348
+    },
+    "fe-tests.stderr": {
+      "sha256": "c01e360d2dac8d586ae3521dae038e6ddf541e0894f00ca24dd959c46801182e",
+      "bytes": 149
+    },
+    "batch1-final.stderr": {
+      "sha256": "d9381e716b4bdea387ae63cb00abfcd330f255ea9c78120ba4d4be1df9b188d1",
+      "bytes": 696
+    },
+    "native-3.stderr": {
+      "sha256": "5538d7a65a34e4bae8d22692974eaa0cb5c4defe24ebec5f9d655853a4997ea9",
+      "bytes": 492
+    },
+    "baseline-2.stderr": {
+      "sha256": "fdd6a856a923da695a3de36c1c32d438078b25e62bbc5e04f143f7e9a0e0c57a",
+      "bytes": 348
+    },
+    "provided-core.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "provided-root-tests.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "schema.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "provided-agent-source.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "baseline-3.stderr": {
+      "sha256": "75a9c55e4a8f391fde56a427b22748fc85dde4b000c6db4c23dfd360beace876",
+      "bytes": 348
+    },
+    "native-4.stderr": {
+      "sha256": "058983994b5e1c367399f287ed41ffd07601e6bf6a85ff5b298ed0b6b394798a",
+      "bytes": 492
+    },
+    "browser-native-4/.last-run.json": {
+      "sha256": "db97f9f4b64bb60c19acf8a1542c8ad990424ca05e904d956b6708db613730d2",
+      "bytes": 96
+    },
+    "browser-native-4/native-real-native-targets-paging-and-standalone-read-parity/image-first.png": {
+      "sha256": "82619651bda7356b68d8030704d6994ab90a08603dfe765ca7d96d82cfcf02e3",
+      "bytes": 81365
+    },
+    "browser-native-4/native-real-native-targets-paging-and-standalone-read-parity/unicode-caret.png": {
+      "sha256": "878b390f21d33a66aa61078990dbe68ad5e655fbb4459a9590f8b491fbc739d2",
+      "bytes": 110118
+    },
+    "browser-native-4/native-real-native-targets-paging-and-standalone-read-parity/trace.zip": {
+      "sha256": "3ed05a48c18fad220521413336eacea227c9b58538f230f94b8e1d4c13a2659a",
+      "bytes": 2192914
+    },
+    "browser-native-4/native-real-native-targets-paging-and-standalone-read-parity/requests.json": {
+      "sha256": "41c627803ec49f58b0af7a1a4cca5bb0bcc697ac75c8b6a97c467b05dd348853",
+      "bytes": 340823
+    },
+    "browser-native-4/native-real-native-targets-paging-and-standalone-read-parity/native-last.png": {
+      "sha256": "446d602c9a11d512b6c688fa5e85cd6de5b423e391d0a1d82f1f141de590f6fa",
+      "bytes": 116981
+    },
+    "browser-native-4/native-real-native-targets-paging-and-standalone-read-parity/error-context.md": {
+      "sha256": "b91620cd6d43944c117093fad0c2cbb703dc9f03f37b9dd3ab1cf96218008777",
+      "bytes": 16552
+    },
+    "browser-native-4/native-real-native-targets-paging-and-standalone-read-parity/router.log": {
+      "sha256": "69967a73f9759d02d61f14e1915397f4edf0e1d6518f383b61b53a54a644dcd6",
+      "bytes": 15440
+    },
+    "browser-attached-3/.last-run.json": {
+      "sha256": "5913454053f605fd859ff07e14fd3a80a492b689df5b1092f45959d7dc89f420",
+      "bytes": 96
+    },
+    "browser-attached-3/attached-no-Source-UI-actu-eb17f-apability-runs-attached-CLI/trace.zip": {
+      "sha256": "88632b3162e659dfb07a1b6a5ccf55b5d6148d056ea97fc274507d1f0c8d56bd",
+      "bytes": 737918
+    },
+    "browser-attached-3/attached-no-Source-UI-actu-eb17f-apability-runs-attached-CLI/error-context.md": {
+      "sha256": "c31f4b617dcc64fdf2de4a69d48d5d93e545cd89fd840405701c90e5fc3a9d7c",
+      "bytes": 7765
+    },
+    "browser-attached-3/attached-no-Source-UI-actu-eb17f-apability-runs-attached-CLI/router.log": {
+      "sha256": "2ca599677f6bf6b8fcab619be858939ac1b1d555ea2e2087e032d13a81e83446",
+      "bytes": 6019
+    },
+    "browser-batch1-final/.last-run.json": {
+      "sha256": "5913454053f605fd859ff07e14fd3a80a492b689df5b1092f45959d7dc89f420",
+      "bytes": 96
+    },
+    "browser-batch1-final/baseline-independent-exact-candidate-browser-baseline/search-inspect.png": {
+      "sha256": "f5a923938c84b765450a0bb1ee7c505c86a16c987e018b336a0741ae2badadfc",
+      "bytes": 124385
+    },
+    "browser-batch1-final/baseline-independent-exact-candidate-browser-baseline/overview.png": {
+      "sha256": "3fd1503e293bede054776aa638b41b8c09d8716566d211e052000e3e011de0ec",
+      "bytes": 100649
+    },
+    "browser-batch1-final/baseline-independent-exact-candidate-browser-baseline/page-errors.json": {
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "bytes": 2
+    },
+    "browser-batch1-final/baseline-independent-exact-candidate-browser-baseline/last.png": {
+      "sha256": "252e2138e04c4dab140c6af65ad05793b4d8795f225693eaa2feffa3e1cf4232",
+      "bytes": 95611
+    },
+    "browser-batch1-final/baseline-independent-exact-candidate-browser-baseline/router.log": {
+      "sha256": "58bc1f6b9dde409e247f1bd2980d30b6eb61f02988b8b996cbf1a17d8440d659",
+      "bytes": 11412
+    },
+    "browser-batch1-final/baseline-independent-exact-candidate-browser-baseline/native-editor.png": {
+      "sha256": "06c2d006c299c005d1600d4e483237322733ddc7855425f13d575b9c7e174df6",
+      "bytes": 95503
+    },
+    "browser-batch1-final/attached-no-Source-UI-actu-eb17f-apability-runs-attached-CLI/trace.zip": {
+      "sha256": "253d7a0725df42b7ab0064019c4191d012b58a4852eca31c5440ff6230bf24fe",
+      "bytes": 2685261
+    },
+    "browser-batch1-final/attached-no-Source-UI-actu-eb17f-apability-runs-attached-CLI/error-context.md": {
+      "sha256": "1335fc9b911bdb208e0fc4c951e41335f048a52028aa67645c9ca9b056bbb811",
+      "bytes": 8658
+    },
+    "browser-batch1-final/attached-no-Source-UI-actu-eb17f-apability-runs-attached-CLI/router.log": {
+      "sha256": "37f6661cb87ff8b19c1144c3c3a5f196c7071c0a0e705fc4845127411c37c90b",
+      "bytes": 6749
+    }
+  },
+  "status": "IN_PROGRESS with two blocking QA threads; not full acceptance"
+}
