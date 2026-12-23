@@ -45,6 +45,8 @@ func OpenLocation(ctx context.Context, b *Bus, req wire.OpenLocationRequest) (wi
 		return out, err
 	}
 	select {
+	case <-b.conn.Done():
+		return out, Err{Code: "host_unavailable", Msg: "native connection disconnected; navigation outcome unknown"}
 	case <-ctx.Done():
 		_ = b.EmitTo(wire.Recipient{AppID: "com.wash.router"}, "open.location_cancel", map[string]string{"req_id": reqID})
 		return out, ctx.Err()

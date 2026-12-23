@@ -240,25 +240,37 @@ func prepareNative(req wire.OpenLocationRequest) (wire.NativeLocation, wire.Open
 	}
 	ri, err := os.Lstat(req.Root)
 	if err != nil {
-		return fail("missing_target", err.Error())
+		if os.IsNotExist(err) {
+			return fail("missing_target", err.Error())
+		}
+		return fail("io_failure", err.Error())
 	}
 	if ri.Mode()&os.ModeSymlink != 0 || !ri.IsDir() {
 		return fail("unsupported", "invalid root")
 	}
 	root, err := filepath.EvalSymlinks(req.Root)
 	if err != nil {
-		return fail("missing_target", err.Error())
+		if os.IsNotExist(err) {
+			return fail("missing_target", err.Error())
+		}
+		return fail("io_failure", err.Error())
 	}
 	path, err := filepath.EvalSymlinks(req.Path)
 	if err != nil {
-		return fail("missing_target", err.Error())
+		if os.IsNotExist(err) {
+			return fail("missing_target", err.Error())
+		}
+		return fail("io_failure", err.Error())
 	}
 	if !contained(root, path) {
 		return fail("unsupported", "symlink escapes root")
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return fail("missing_target", err.Error())
+		if os.IsNotExist(err) {
+			return fail("missing_target", err.Error())
+		}
+		return fail("io_failure", err.Error())
 	}
 	if req.TargetKind == "directory" {
 		if !info.IsDir() {
