@@ -48,11 +48,14 @@ type Meta struct {
 	Diagnostics []Diagnostic `json:"diagnostics"`
 }
 type Location struct {
-	Root      Root   `json:"root"`
-	Path      Path   `json:"path"`
-	Range     *Range `json:"range,omitempty"`
-	Content   Digest `json:"content,omitempty"`
-	GitObject string `json:"git_object,omitempty"`
+	Kind FileKind `json:"kind,omitempty"`
+	// IndexedText is set by the engine inventory, never by the Open caller.
+	IndexedText bool   `json:"indexed_text,omitempty"`
+	Root        Root   `json:"root"`
+	Path        Path   `json:"path"`
+	Range       *Range `json:"range,omitempty"`
+	Content     Digest `json:"content,omitempty"`
+	GitObject   string `json:"git_object,omitempty"`
 }
 type OverviewRequest struct {
 	Query
@@ -247,7 +250,8 @@ type ScanResult struct {
 }
 type OpenRequest struct {
 	Query
-	ID ID `json:"id"`
+	ID        ID    `json:"id,omitempty"`
+	Directory *Path `json:"directory,omitempty"`
 }
 type OpenState string
 
