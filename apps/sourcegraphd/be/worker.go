@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/sirmick/wash/internal/sourceclient"
 	p "github.com/sirmick/wash/internal/sourceproto"
 	"io"
 	"os"
@@ -38,31 +39,8 @@ type child struct {
 	open    func(context.Context, p.Binding, p.Location) (string, *p.APIError)
 }
 
-// ResolveWorker chooses one executable. A chosen binary failing startup is final.
-func ResolveWorker(override string) (string, error) {
-	if override != "" {
-		if !filepath.IsAbs(override) {
-			return "", fmt.Errorf("worker override must be absolute")
-		}
-		return override, nil
-	}
-	self, e := os.Executable()
-	if e != nil {
-		return "", e
-	}
-	self, e = filepath.EvalSymlinks(self)
-	if e != nil {
-		return "", e
-	}
-	dir := filepath.Dir(self)
-	for _, path := range []string{filepath.Join(dir, "codeindex"), filepath.Join(filepath.Dir(dir), "codeindex")} {
-		st, e := os.Stat(path)
-		if e == nil && !st.IsDir() && st.Mode()&0111 != 0 {
-			return path, nil
-		}
-	}
-	return exec.LookPath("codeindex")
-}
+// ResolveWorker shares the executable-layout contract with hosted Source bridges.
+func ResolveWorker(override string) (string, error) { return sourceclient.ResolveExecutable(override) }
 func (m *Manager) childFor(b p.Binding, w *workerSlot) (*child, error) {
 	w.init.Lock()
 	defer w.init.Unlock()
