@@ -1,6 +1,6 @@
 # Standalone source and history index
 
-Status: M1 is implemented and accepted: all eight pinned repositories have independently validated indexes. See [M1 acceptance](qa/integration/M1_ACCEPTANCE.md). The owner has authorized M2, the Wash Source graph app, native navigation and agent integration. MIPS remains out of scope. Targets are Linux amd64, ARM64 and RISC-V64; native execution has been verified only on amd64.
+Status: M1 and M2 are implemented and accepted. All eight pinned repositories have independently validated indexes ([M1 acceptance](qa/integration/M1_ACCEPTANCE.md)); the Wash Source graph app, native navigation and agent integration pass final integrated QA ([M2 acceptance](qa/wash-integration/M2_ACCEPTANCE.md)). MIPS remains out of scope. Targets are Linux amd64, ARM64 and RISC-V64; native execution has been verified only on amd64.
 
 **Adopted design:** a standalone Go executable with a reusable core, SQLite/FTS5, gotreesitter and versioned extraction packs. Wash supplies a manager frontend and connects agents through MCP. The core owns graph publication, invalidation and garbage collection. The experiment descriptions and early command sketches below retain their historical context; [the implemented API](../../codeindex/API.md) and package documentation describe current request fields and behavior.
 

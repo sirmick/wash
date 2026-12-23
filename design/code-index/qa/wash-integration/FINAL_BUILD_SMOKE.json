@@ -1,0 +1,51 @@
+{
+  "sourcegraph": {
+    "manifest": {
+      "manifest": {
+        "id": "com.wash.sourcegraph",
+        "name": "Source graph",
+        "version": "0.26.0",
+        "protocol_version": 1,
+        "element": "wash-app-sourcegraph",
+        "surface": "window",
+        "icon": "network",
+        "instancing": "multi",
+        "capabilities": null,
+        "window": {
+          "default_width": 1120,
+          "default_height": 740
+        }
+      },
+      "bundles": [
+        {
+          "kind": "main",
+          "len": 43446
+        }
+      ]
+    },
+    "bundle_sha256": "19f2af5476d27afe80a20da710c4899c16e17b13f67db878adc62ea4ae55ca99",
+    "bundle_bytes": 43446
+  },
+  "sourcegraphd": {
+    "manifest": {
+      "manifest": {
+        "id": "com.wash.sourcegraphd",
+        "name": "Source service",
+        "version": "0.26.0",
+        "protocol_version": 1,
+        "element": "",
+        "surface": "background",
+        "icon": "",
+        "instancing": "singleton",
+        "capabilities": [
+          "open",
+          "idle_inhibit"
+        ]
+      }
+    }
+  },
+  "source_commit": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+  "build_checkout_commit": "d8bb8f5cc296d28f72b2220c9afa76debc70e200",
+  "tree": "305e97145223aea53609d3a2c4b1d6ec1973bade",
+  "only_executed_arch": "amd64"
+}

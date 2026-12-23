@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 193
+revision = 194
 
 [[node]]
   id = "M1"
@@ -17,8 +17,8 @@ revision = 193
   template = "milestone"
   needs = ["M1"]
   body = "Owner authorized M2 after accepted M1. Build simple Source graph app, native Files/Edit/image navigation and agent integration using the same8 operations. Keep standalone parser/DB module separate. No snapshots/watchers/LLM explanations. Isolated source-graph branch; no pushes or installed service restart. Independent package review and real isolated-browser/agent QA required."
-  state = "active"
-  revision = 93
+  state = "done"
+  revision = 194
 
 [[node]]
   id = "acceptance"
