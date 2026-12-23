@@ -18,7 +18,21 @@ Malformed tags/base64 and null are rejected. It rejects absolute paths, NUL,
 empty segments, `.` and `..`. Backslash is
 a literal filename byte. Validate programmatically constructed paths at ingress.
 Root itself is represented by `Root`, never an empty Path. Optional Path fields
-omit their zero value. No case folding, Unicode normalization or symlink following.
+omit their zero value. No case folding or Unicode normalization. Request root
+binding uses the cleaned lexical absolute path without symlink resolution. The
+opaque local Root.ID and default cache directory retain the accepted M1 physical
+root derivation (`local-root-v1`); stored roots are reused unchanged, and lexical
+aliases cannot rebind an existing database. A symlink root itself is rejected.
+
+M2 transport foundation adds `OpenRequest.directory *Path`, exclusively with ID.
+Only this selector and `Location.path` with `kind="directory"` permit literal `.`
+as the explicit root directory. Ordinary fact/history Path rules are unchanged.
+CLI `open --directory .` preserves this sentinel; tagged bytes use `--request`.
+`Location.kind` is optional (`regular` by default, or `directory`).
+`Location.indexed_text` is engine inventory evidence for native Edit fallback,
+never caller-supplied authority. Engine directory resolution and inventory
+population follow in the worker integration package; these declarations alone
+do not enable directory opening.
 
 `HashContent` is SHA-256 over exact bytes, lowercase hex. `FactID` hashes the
 length-prefixed fields `codeindex.fact.v1`, domain, then supplied fields. Each
