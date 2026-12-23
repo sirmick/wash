@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 )
 
-const Version = "tags-scopes-links-v5"
+const Version = "tags-scopes-links-v6"
 const GrammarVersion = "gotreesitter-da7c6cf2afe6"
 const ResolverVersion = "syntactic-links-v3"
 
@@ -119,6 +119,27 @@ func (e *Extractor) Extract(ctx context.Context, in model.FileInput) (model.File
 	defer tree.Release()
 	if err := ctx.Err(); err != nil {
 		return f, err
+	}
+	if tree.RootNode() == nil {
+		return f, fmt.Errorf("nil parse root: %s", f.File.Path)
+	}
+	if tree.ParseStoppedEarly() && tree.ParseStopReason() == gts.ParseStopAcceptedPrefix {
+		// This is a deterministic C-parity completion, not an operational abort.
+		// Discard all syntax facts: a prefix cannot establish whole-file coverage.
+		end := int64(tree.RootNode().EndByte())
+		r, rangeErr := lines.span(end, int64(len(in.Content)))
+		if rangeErr != nil {
+			return f, rangeErr
+		}
+		reason := fmt.Sprintf("accepted_prefix: parser covered bytes [0,%d) of %d; syntax facts omitted", end, len(in.Content))
+		f.File.Disposition = model.DispositionTextOnly
+		f.File.Reason = reason
+		no := model.Capability{Support: model.Unsupported, Reason: reason, Version: Version}
+		f.Capabilities.Parse = model.Capability{Support: model.Unsupported, Reason: reason, Version: GrammarVersion}
+		f.Capabilities.Definitions, f.Capabilities.Calls, f.Capabilities.Imports = no, no, no
+		f.Capabilities.Resolution = model.Capability{Support: model.Unsupported, Reason: reason, Version: ResolverVersion}
+		f.Diagnostics = append(f.Diagnostics, model.Diagnostic{Code: "parse_accepted_prefix", Severity: model.Warning, Message: reason, Path: f.File.Path, Range: &r})
+		return f, ctx.Err()
 	}
 	if tree.ParseStoppedEarly() {
 		return f, fmt.Errorf("parse stopped early for %s: %v", f.File.Path, tree.ParseStopReason())
