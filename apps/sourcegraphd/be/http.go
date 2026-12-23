@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -21,7 +22,7 @@ func (m *Manager) HTTPHandler() http.Handler {
 		m.mu.Lock()
 		cred, ok := m.tokens[token]
 		g := m.bindings[cred.binding]
-		ok = ok && g != nil && m.now().Before(cred.expires)
+		ok = ok && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") && g != nil && m.now().Before(cred.expires)
 		var who Principal
 		if ok {
 			for instance := range g.instances {
@@ -38,6 +39,15 @@ func (m *Manager) HTTPHandler() http.Handler {
 		}
 		switch {
 		case r.Method == "GET" && r.URL.Path == "/source/binding":
+			selectors, err := url.ParseQuery(r.URL.RawQuery)
+			if err != nil || len(selectors["binding_id"]) > 1 {
+				respond(p.BindingResponse{APIVersion: p.APIVersion, SchemaHash: p.SchemaHash, Error: api("invalid_argument", "invalid binding selector")})
+				return
+			}
+			if selected, provided := selectors["binding_id"]; provided && (len(selected) != 1 || selected[0] != cred.binding) {
+				respond(p.BindingResponse{APIVersion: p.APIVersion, SchemaHash: p.SchemaHash, Error: api("unsupported", "binding not authorized")})
+				return
+			}
 			b := g.binding
 			respond(p.BindingResponse{Binding: &b, APIVersion: p.APIVersion, SchemaHash: p.SchemaHash})
 		case r.Method == "POST" && r.URL.Path == "/source/call":

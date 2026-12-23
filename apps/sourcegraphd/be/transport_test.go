@@ -141,6 +141,20 @@ func TestUnixHTTPRoundTripAndRevocation(t *testing.T) {
 		}
 		return resp.StatusCode, raw
 	}
+	for _, selector := range []string{"?binding_id=" + binding.BindingID, ""} {
+		status, raw := request("GET", "/source/binding"+selector, "")
+		var desc p.BindingResponse
+		if json.Unmarshal(raw, &desc) != nil || status != 200 || desc.Binding == nil || desc.Binding.BindingID != binding.BindingID || desc.Error != nil {
+			t.Fatal("binding description", string(raw))
+		}
+	}
+	for _, selector := range []string{"?binding_id=forged", "?binding_id=", "?binding_id=" + binding.BindingID + "&binding_id=forged"} {
+		_, raw := request("GET", "/source/binding"+selector, "")
+		var desc p.BindingResponse
+		if json.Unmarshal(raw, &desc) != nil || desc.Error == nil || desc.Binding != nil {
+			t.Fatal("forged binding selector", string(raw))
+		}
+	}
 	_, raw := request("POST", "/source/call", `{"binding_id":"`+binding.BindingID+`","operation":"status","arguments":{}}`)
 	var accepted p.CallResponse
 	if err = json.Unmarshal(raw, &accepted); err != nil || accepted.Error != nil || accepted.Job == nil {
