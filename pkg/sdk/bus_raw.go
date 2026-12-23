@@ -24,6 +24,7 @@ type rawEnvelopeInfo struct {
 	duplicate       bool
 }
 type rawHandler struct {
+	void bool
 	from bool
 	fn   func(*Conn, string, json.RawMessage, *wire.Sender) (json.RawMessage, error)
 }
@@ -166,6 +167,26 @@ func HandleFromRaw(b *Bus, kind string, fn func(*Conn, string, json.RawMessage, 
 		return fn(c, id, raw, *from)
 	}})
 }
+
+// HandleRawVoid handles an own-FE raw event without an automatic reply. For
+// asynchronous requests, return promptly and explicitly EmitRaw the eventual
+// correlated result. Spawn a goroutine before calling RawCall from a callback.
+// Handler errors are logged, matching HandleVoid.
+func HandleRawVoid(b *Bus, kind string, fn func(*Conn, string, json.RawMessage) error) {
+	b.registerRaw(kind, rawHandler{void: true, fn: func(c *Conn, id string, raw json.RawMessage, _ *wire.Sender) (json.RawMessage, error) {
+		return nil, fn(c, id, raw)
+	}})
+}
+
+// HandleFromRawVoid handles a router-attested cross-app raw event without an
+// automatic acknowledgement. Original data and sender remain separate. Spawn
+// a goroutine before RawCall; blocking the SDK read loop prevents its reply.
+func HandleFromRawVoid(b *Bus, kind string, fn func(*Conn, string, json.RawMessage, wire.Sender) error) {
+	b.registerRaw(kind, rawHandler{from: true, void: true, fn: func(c *Conn, id string, raw json.RawMessage, from *wire.Sender) (json.RawMessage, error) {
+		return nil, fn(c, id, raw, *from)
+	}})
+}
+
 func (b *Bus) registerRaw(kind string, h rawHandler) {
 	if kind == "" || len(kind) > 256 || !utf8.ValidString(kind) {
 		panic("sdk.Bus: invalid raw handler kind")
@@ -334,6 +355,12 @@ func (b *Bus) dispatchRaw(c *Conn, win uint32, raw json.RawMessage, from *wire.S
 		return true
 	}
 	response, callErr := h.fn(c, e.id, append(json.RawMessage(nil), raw...), from)
+	if h.void {
+		if callErr != nil {
+			log.Printf("sdk: raw void handler %s failed: %v", e.kind, callErr)
+		}
+		return true
+	}
 	replyKind := e.kind + "_ok"
 	if callErr != nil {
 		replyKind = e.kind + "_err"
