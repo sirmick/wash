@@ -293,3 +293,32 @@ func TestNativeContextRouterLifetime(t *testing.T) {
 		t.Fatal(reply)
 	}
 }
+
+func TestNativeDisconnectedDisplay(t *testing.T) {
+	root := t.TempDir()
+	reg := NewRegistry()
+	m := aboutManifest()
+	m.ID = "com.wash.fm"
+	reg.RegisterEntry(&Entry{Manifest: m, Path: "/unused/fm"})
+	r := NewRouter(Config{}, reg, nil)
+	pp := wiretest.NewPipePair()
+	defer pp.Close()
+	source := aboutManifest()
+	source.ID = "com.wash.sourcegraphd"
+	source.Capabilities = []string{CapOpen}
+	caller := &AppInstance{AppID: source.ID, Manifest: source, Transport: pp.EndA(), router: r}
+	spawned := false
+	r.native.spawn = func(context.Context, *Entry) (*AppInstance, error) {
+		spawned = true
+		return nil, fmt.Errorf("unexpected spawn")
+	}
+	raw, _ := json.Marshal(wire.OpenLocationRequest{Root: root, Path: root, NativeContext: r.nativeContext, TargetKind: "directory"})
+	r.nativeOpen(caller, raw, "id", "req")
+	frame, _ := pp.EndB().ReadFrame()
+	evt, _ := wire.DecodeEvt(frame.Payload)
+	var reply map[string]any
+	json.Unmarshal(evt.(wire.EvtAppMsg).Data, &reply)
+	if reply["code"] != "host_unavailable" || spawned {
+		t.Fatal(reply, spawned)
+	}
+}
