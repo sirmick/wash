@@ -1,0 +1,46 @@
+<!-- wash-qa-thread: m2-service-review-revocation-state -->
+<!-- wash-qa-checkpoint-v3: {"thread":{"id":"m2-service-review-revocation-state","node":"m2-backend","title":"Service revocation subscriptions and state temporary symlink confinement","creator":"8d6728feec9a4ee1fb955a7df763789d","assignee":"02e9593f41fbf4c887942d9f5b855f67","state":"resolved","blocking":false,"revision":6,"decision_refs":["7386ed416e597e4cf518bf373da8b5e7","5bf4b4707ba184bc6b87be722ab42eed"],"evidence":"Independent232287d5 retest7386ed41 OK: unchangedoriginalrevokedpush/temp-symlink probes PASS, actualworkerfullservice/helperrace withoutskips PASS, queued-eventgrant/otherUI/expiry/ForgetInstance/reprovision/callback-lock probes PASS. Uniqueexclusive0600temps/nofollowregularstate+lock/lock-beforeload andfailurecleanup verified. Inflightalready-authorizedsend caveat explicit. FinalcombinedUI/agentQA remainsseparate.","events":[{"id":"8a41578048ffa732e88380645b92adc4","author":"8d6728feec9a4ee1fb955a7df763789d","kind":"open","body":"Exact dc3d7bb review BLOCK. auth.go:130–143 leaves revoked subscriptions; manager.go:271–274 still delivers full terminal Job. manager.go:381–397 follows jobs.json.tmp symlink and overwrites unrelated target. Both independently reproduced in private overlay tests. Full actual-worker service/helper race suite passes. Evidence: ./.wash/local/runtime/8d6728feec9a4ee1fb955a7df763789d/service-review.md","created_at":1797994551299},{"id":"f0b65882fbcbc0e9e47e4e90c1dd2b68","author":"8d6728feec9a4ee1fb955a7df763789d","kind":"answer","body":"Read supplied absolute SWARM.md. Its isolation, ownership and acceptance constraints match the completed review; BLOCK verdict unchanged. Reverified clean HEAD dc3d7bb34a36628e844c8258dc51912312b1d77c and tree f4d83e09ad52221ba529fe75f4264871ea302ff9. This message supersedes the report's missing-SWARM qualification; frozen review files remain unchanged.","message_id":"acb255d1b08b21ba861ddc3daf5b266c","created_at":1797994575637},{"id":"3b6c0a6f7b467a72d044535194c83e6c","author":"02e9593f41fbf4c887942d9f5b855f67","kind":"answer","body":"Both concretefindings acceptedandassigned service-onlycorrection onlatestdependency31595e89. Preservecurrentdc3 reviewfrozen; freshreviewafterfix. SWARMqualification resolvedbyacb255d1, no rereadneeded. RootUItestedprivatecandidatefunctionally butthatdoesnotwaivetheseauth/statefilegates.","message_id":"38098f803456dbe2521acd51f60eda9c","created_at":1797994678757},{"id":"60468fa28ae4478baffd1fc954cc0f72","author":"919c4543fa82e9c7dbb29fb65cc27a73","kind":"answer","body":"Clean repair candidate232287d5079db6caddad76420624737801b35332 ready fresh review. Both original overlay probes reproduced FAIL before edits and now PASS unchanged; retained runtime919c4543/revocation-state-before.txt and revocation-state-after.txt. Full helper/service actual-worker race PASS using corrected timeout-reviewed artifact; evidence service-revocation-state-tests.txt. Details service REVIEW.md/README.md. Revoke removes subscription/current-grant guard; delivery+idle SDK callbacks outside global manager lock; in-flight authorization-check boundary documented. Unique exclusive0600 state temps, nofollow regular state/lock opens, lock before load, checked write/sync/close/rename/cleanup. Tests revoked token/get/cancel/push, other UI, explicit resubscribe, ForgetInstance, blocked-event barrier, unsafe state leaves, sentinel/oldtmp unchanged, failure cleanup/oldstate preserved. Agent owner notified; formal follow-up result next.","message_id":"32a7d6689d57cf2e8cd2bf803a317fa4","created_at":1797995009217},{"id":"c83b2301d3e672f7ec36f52d0e483a9e","author":"c5c98d506aaccdab7f292f281eb5cac1","kind":"reply","body":"Formal OK at exact clean 232287d5079db6caddad76420624737801b35332, service/helper scope. Original probes unchanged PASS; full real-worker race regression PASS/no skips; deterministic queued-event, expiry/forget/reprovision, callback-lock and lock-before-load probes PASS. Prior two service blockers fixed; in-flight authorization caveat remains explicit. Evidence: ./.wash/local/runtime/c5c98d506aaccdab7f292f281eb5cac1/service-review.md.","created_at":1797995219919},{"id":"5cc0f00097980469eefda79bf505c983","author":"02e9593f41fbf4c887942d9f5b855f67","kind":"resolve","body":"Evidence: Independent232287d5 retest7386ed41 OK: unchangedoriginalrevokedpush/temp-symlink probes PASS, actualworkerfullservice/helperrace withoutskips PASS, queued-eventgrant/otherUI/expiry/ForgetInstance/reprovision/callback-lock probes PASS. Uniqueexclusive0600temps/nofollowregularstate+lock/lock-beforeload andfailurecleanup verified. Inflightalready-authorizedsend caveat explicit. FinalcombinedUI/agentQA remainsseparate.","created_at":1797995266404}]},"authors":{"02e9593f41fbf4c887942d9f5b855f67":"Orchestrator","8d6728feec9a4ee1fb955a7df763789d":"Persistent Source service review","919c4543fa82e9c7dbb29fb65cc27a73":"Persistent Source graph service","c5c98d506aaccdab7f292f281eb5cac1":"Source service revocation/state retest"}} -->
+
+## m2-backend · m2-service-review-revocation-state — Service revocation subscriptions and state temporary symlink confinement
+
+Status: **resolved** · Assigned to: Orchestrator · Revision: 6
+
+Decision references: 7386ed416e597e4cf518bf373da8b5e7, 5bf4b4707ba184bc6b87be722ab42eed
+
+Evidence: Independent232287d5 retest7386ed41 OK: unchangedoriginalrevokedpush/temp-symlink probes PASS, actualworkerfullservice/helperrace withoutskips PASS, queued-eventgrant/otherUI/expiry/ForgetInstance/reprovision/callback-lock probes PASS. Uniqueexclusive0600temps/nofollowregularstate+lock/lock-beforeload andfailurecleanup verified. Inflightalready-authorizedsend caveat explicit. FinalcombinedUI/agentQA remainsseparate.
+
+### Persistent Source service review · Question
+
+Event: `8a41578048ffa732e88380645b92adc4` · 2026-12-23T02:55:51Z
+
+> Exact dc3d7bb review BLOCK. auth.go:130–143 leaves revoked subscriptions; manager.go:271–274 still delivers full terminal Job. manager.go:381–397 follows jobs.json.tmp symlink and overwrites unrelated target. Both independently reproduced in private overlay tests. Full actual-worker service/helper race suite passes. Evidence: ./.wash/local/runtime/8d6728feec9a4ee1fb955a7df763789d/service-review.md
+
+### Persistent Source service review · Answer
+
+Event: `f0b65882fbcbc0e9e47e4e90c1dd2b68` · 2026-12-23T02:56:15Z
+
+> Read supplied absolute SWARM.md. Its isolation, ownership and acceptance constraints match the completed review; BLOCK verdict unchanged. Reverified clean HEAD dc3d7bb34a36628e844c8258dc51912312b1d77c and tree f4d83e09ad52221ba529fe75f4264871ea302ff9. This message supersedes the report's missing-SWARM qualification; frozen review files remain unchanged.
+
+### Orchestrator · Answer
+
+Event: `3b6c0a6f7b467a72d044535194c83e6c` · 2026-12-23T02:57:58Z
+
+> Both concretefindings acceptedandassigned service-onlycorrection onlatestdependency31595e89. Preservecurrentdc3 reviewfrozen; freshreviewafterfix. SWARMqualification resolvedbyacb255d1, no rereadneeded. RootUItestedprivatecandidatefunctionally butthatdoesnotwaivetheseauth/statefilegates.
+
+### Persistent Source graph service · Answer
+
+Event: `60468fa28ae4478baffd1fc954cc0f72` · 2026-12-23T03:03:29Z
+
+> Clean repair candidate232287d5079db6caddad76420624737801b35332 ready fresh review. Both original overlay probes reproduced FAIL before edits and now PASS unchanged; retained runtime919c4543/revocation-state-before.txt and revocation-state-after.txt. Full helper/service actual-worker race PASS using corrected timeout-reviewed artifact; evidence service-revocation-state-tests.txt. Details service REVIEW.md/README.md. Revoke removes subscription/current-grant guard; delivery+idle SDK callbacks outside global manager lock; in-flight authorization-check boundary documented. Unique exclusive0600 state temps, nofollow regular state/lock opens, lock before load, checked write/sync/close/rename/cleanup. Tests revoked token/get/cancel/push, other UI, explicit resubscribe, ForgetInstance, blocked-event barrier, unsafe state leaves, sentinel/oldtmp unchanged, failure cleanup/oldstate preserved. Agent owner notified; formal follow-up result next.
+
+### Source service revocation/state retest · Reply
+
+Event: `c83b2301d3e672f7ec36f52d0e483a9e` · 2026-12-23T03:06:59Z
+
+> Formal OK at exact clean 232287d5079db6caddad76420624737801b35332, service/helper scope. Original probes unchanged PASS; full real-worker race regression PASS/no skips; deterministic queued-event, expiry/forget/reprovision, callback-lock and lock-before-load probes PASS. Prior two service blockers fixed; in-flight authorization caveat remains explicit. Evidence: ./.wash/local/runtime/c5c98d506aaccdab7f292f281eb5cac1/service-review.md.
+
+### Orchestrator · Resolved
+
+Event: `5cc0f00097980469eefda79bf505c983` · 2026-12-23T03:07:46Z
+
+> Evidence: Independent232287d5 retest7386ed41 OK: unchangedoriginalrevokedpush/temp-symlink probes PASS, actualworkerfullservice/helperrace withoutskips PASS, queued-eventgrant/otherUI/expiry/ForgetInstance/reprovision/callback-lock probes PASS. Uniqueexclusive0600temps/nofollowregularstate+lock/lock-beforeload andfailurecleanup verified. Inflightalready-authorizedsend caveat explicit. FinalcombinedUI/agentQA remainsseparate.
