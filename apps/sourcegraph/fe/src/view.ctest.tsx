@@ -1,7 +1,19 @@
-import { render, fireEvent, cleanup, waitFor } from '@solidjs/testing-library';
-import { afterEach, describe, it, expect } from 'vitest';
+import { render, fireEvent, cleanup, waitFor, screen } from '@solidjs/testing-library';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { App } from './view';
 import type { WireSDKRequest, WireSDKResponse, WireJob } from './generated/source';
+vi.mock('@wash/ui', async (original) => {
+    const actual = await original<typeof import('@wash/ui')>();
+    return {...actual,
+        Terminal: () => <div data-testid="terminal-widget"/>,
+        FilePicker: (props: any) => { let path=''; return <div><input aria-label="Folder path" onInput={e=>path=e.currentTarget.value}/><button onClick={()=>props.onConfirm(path)}>Choose folder</button></div>; }
+    };
+});
+function chooseFolder(r: ReturnType<typeof render>, root: string) {
+    fireEvent.click(r.container.querySelector('.context .folder')!);
+    fireEvent.input(r.getByLabelText('Folder path'), {target:{value:root}});
+    fireEvent.click(r.getByText('Choose folder'));
+}
 afterEach(cleanup);
 
 function rejoinFixture(respond: (m: WireSDKRequest) => Partial<WireSDKResponse> | null | undefined) {
@@ -20,7 +32,7 @@ function rejoinFixture(respond: (m: WireSDKRequest) => Partial<WireSDKResponse> 
         queueMicrotask(() => deliver(m, reply!));
     } };
     const r = render(() => <App instance="window" host={host}/>);
-    const choose = (root: string) => { fireEvent.input(r.getByLabelText('Absolute source folder'), {target:{value:root}}); fireEvent.click(r.getByText('Select folder')); };
+    const choose = (root: string) => chooseFolder(r, root);
     return {sent,host,r,choose,deliver};
 }
 
@@ -33,12 +45,12 @@ it('joins busy owned jobs without resubmitting and retains newer terminal events
     });
     f.choose('/repo');
     await waitFor(() => expect(f.r.getByText('This folder has no index yet')).toBeTruthy());
-    fireEvent.click(f.r.getByText('Build index'));
+    fireEvent.click(f.r.getByText('Index folder'));
     await waitFor(() => expect(pendingGet).toBeDefined());
     f.host.dispatchEvent(new CustomEvent('wash:msg', {detail:{kind:'source_job',job:{...running,state:'succeeded',sequence:2}}}));
     f.deliver(pendingGet!, {job:running});
-    await waitFor(() => expect(f.r.container.textContent).toContain('succeeded'));
-    expect(f.r.getByText('Cancel job').hasAttribute('disabled')).toBe(true);
+    await waitFor(() => expect(f.r.getByText('Complete')).toBeTruthy());
+    expect(f.r.queryByText('Cancel job')).toBeNull();
     expect(f.sent.filter(m => m.operation === 'scan')).toHaveLength(1);
     expect(f.sent.some(m => m.kind === 'source_job_cancel')).toBe(false);
 });
@@ -61,9 +73,9 @@ it('ignores old job and reconnect responses after changing folders', async () =>
     f.deliver(oldGet!, {job:{id:'old-job',binding_id:'/old',operation:'scan',state:'running',sequence:1,started_at:'now'}});
     f.deliver(oldRecover!, {binding:{binding_id:'/old',root:'/old'} as any});
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(f.r.getByText('Cancel job').hasAttribute('disabled')).toBe(true);
-    expect(f.r.container.querySelector('footer')?.textContent).toContain('/new');
-    expect(f.r.container.querySelector('footer')?.textContent).not.toContain('old-job');
+    expect(f.r.queryByText('Cancel job')).toBeNull();
+    expect(f.r.container.querySelector('[data-testid=source-status]')?.textContent).toContain('/new');
+    expect(f.r.container.querySelector('[data-testid=source-status]')?.textContent).not.toContain('old-job');
     expect(f.sent.filter(m => m.operation === 'status').every(m => m.binding_id === '/new')).toBe(true);
 });
 
@@ -73,8 +85,8 @@ it('refuses discovery responses for a different binding', async () => {
         if (m.kind === 'source_job_get') return {job:{id:'foreign',binding_id:'/other',operation:'scan',state:'running',sequence:1,started_at:'now'}};
     });
     f.choose('/repo');
-    await waitFor(() => expect(f.r.getByRole('alert').textContent).toContain('Job does not belong'));
-    expect(f.r.getByText('Cancel job').hasAttribute('disabled')).toBe(true);
+    await waitFor(() => expect(f.r.getByRole('alert')).toBeTruthy()); fireEvent.click(f.r.getByText('View log')); expect(f.r.getByRole('log').textContent).toContain('Job does not belong');
+    expect(f.r.queryByText('Cancel job')).toBeNull();
     expect(f.sent.some(m => m.kind === 'source_job_cancel' || m.operation === 'scan')).toBe(false);
 });
 
@@ -94,14 +106,13 @@ it('discovers an owned running job after a new window selects the same root with
         queueMicrotask(() => host.dispatchEvent(new CustomEvent('wash:msg', { detail: reply })));
     } };
     const r = render(() => <App instance="new-window" host={host}/>);
-    fireEvent.input(r.getByLabelText('Absolute source folder'), { target: { value: '/repo' } });
-    fireEvent.click(r.getByText('Select folder'));
+    chooseFolder(r, '/repo');
     await waitFor(() => expect(r.getByText('Cancel job').hasAttribute('disabled')).toBe(false));
     expect(sent.find(m => m.kind === 'source_job_get')?.job_id).toBe('owned-scan');
     expect(sent.some(m => m.operation === 'scan' || (m.arguments as any)?.enrich)).toBe(false);
     fireEvent.click(r.getByText('Cancel job'));
     await waitFor(() => expect(sent.find(m => m.kind === 'source_job_cancel')?.job_id).toBe('owned-scan'));
-    await waitFor(() => expect(r.getByText('Cancel job').hasAttribute('disabled')).toBe(true));
+    await waitFor(() => expect(r.queryByText('Cancel job')).toBeNull());
 });
 
 describe('Source window actions', () => {
@@ -111,13 +122,12 @@ describe('Source window actions', () => {
         (window as any).wash = { sendAppMsg: (_i: string, m: WireSDKRequest) => sent.push(m) };
         const r = render(() => <App instance="i" host={host}/>);
         expect(sent).toEqual([{ kind: 'source_window_ready' }]);
-        fireEvent.input(r.getByLabelText('Absolute source folder'), { target: { value: '/repo' } });
-        fireEvent.click(r.getByText('Select folder'));
+        chooseFolder(r, '/repo');
         const request = sent.find(x => x.kind === 'source_select_root')!;
         expect(request.arguments).toEqual({ root: '/repo' });
         expect(request.provision).toBeUndefined();
         host.dispatchEvent(new CustomEvent('wash:msg', { detail: { kind: 'source_select_root_ok', id: request.id, error: { code: 'unsupported', message: 'Native path has invalid UTF-8', retryable: false } } }));
-        await waitFor(() => expect(r.getByRole('alert').textContent).toContain('unsupported: Native path has invalid UTF-8'));
+        await waitFor(() => expect(r.getByRole('alert')).toBeTruthy()); fireEvent.click(r.getByText('View log')); expect(r.getByRole('log').textContent).toContain('unsupported: Native path has invalid UTF-8');
         expect(sent.some(x => x.operation === 'scan' || (x.arguments as any)?.enrich === true)).toBe(false);
     });
     it('restores job and issues explicit cancel without replaying scan', async () => {
@@ -158,13 +168,13 @@ it('renders evidence and maps explicit native links and history controls',async(
   queueMicrotask(()=>host.dispatchEvent(new CustomEvent('wash:msg',{detail:reply})));
  }};
  const r=render(()=><App instance="i" host={host}/>);
- fireEvent.input(r.getByLabelText('Absolute source folder'),{target:{value:'/repo'}});fireEvent.click(r.getByText('Select folder'));
+ chooseFolder(r, '/repo');
  await waitFor(()=>expect(r.getByText('Core')).toBeTruthy());fireEvent.click(r.getByText('Core'));
  await waitFor(()=>expect(r.getByText('base64:/w==')).toBeTruthy());
  expect(sent.find(x=>x.operation==='inspect')?.arguments).toEqual({root:'/repo',revision:'r1',id:'component',max_bytes:8192,context_lines:3});
  expect(sent.some(x=>x.operation==='open')).toBe(false);
  fireEvent.click(r.getByText('Open in Wash'));await waitFor(()=>expect(sent.find(x=>x.operation==='open')?.arguments).toEqual({root:'/repo',revision:'r1',id:'component'}));
- fireEvent.click(r.getByText('Open root in Files'));expect(sent.filter(x=>x.operation==='open')[1].arguments).toEqual({root:'/repo',revision:'r1',directory:'.'});
+ fireEvent.click(r.getByTestId('source-menu-file')); await waitFor(()=>expect(document.body.textContent).toContain('Open folder in Files')); fireEvent.click(screen.getByText('Open folder in Files')); expect(sent.filter(x=>x.operation==='open')[1].arguments).toEqual({root:'/repo',revision:'r1',directory:'.'});
  fireEvent.click(r.getByText('History'));await waitFor(()=>expect(r.getByText('No cached commits.')).toBeTruthy());
  expect(sent.filter(x=>x.operation==='history')[0].arguments).toEqual({root:'/repo',limit:40,ref:'HEAD',enrich:false});
  fireEvent.click(r.getByText('Load history'));expect(sent.filter(x=>x.operation==='history')[1].arguments).toEqual({root:'/repo',ref:'HEAD',enrich:true,max_commits:100,mode:'merge',limit:40});
@@ -188,7 +198,7 @@ it('ignores unsafe stat metadata, refuses unsafe visible ranges, and sends only 
   queueMicrotask(()=>host.dispatchEvent(new CustomEvent('wash:msg',{detail:reply})));
  }};
  const r=render(()=><App instance="i" host={host}/>);
- fireEvent.input(r.getByLabelText('Absolute source folder'),{target:{value:'/repo'}});fireEvent.click(r.getByText('Select folder'));
+ chooseFolder(r, '/repo');
  await waitFor(()=>expect(r.getByText('Core')).toBeTruthy());fireEvent.click(r.getByText('Core'));
  await waitFor(()=>expect(r.getByText('indexed source')).toBeTruthy());
  expect(r.container.textContent).toContain('unsupported: byte range exceeds exact browser integer range');
@@ -215,10 +225,10 @@ it('treats an unindexed folder as an empty state and resolves entry names throug
   queueMicrotask(()=>host.dispatchEvent(new CustomEvent('wash:msg',{detail:reply})));
  }};
  const r=render(()=><App instance="i" host={host}/>);
- fireEvent.input(r.getByLabelText('Absolute source folder'),{target:{value:'/repo'}});fireEvent.click(r.getByText('Select folder'));
+ chooseFolder(r, '/repo');
  await waitFor(()=>expect(r.getByText('This folder has no index yet')).toBeTruthy());
  expect(sent.some(x=>x.operation==='overview'||x.operation==='scan')).toBe(false);
- fireEvent.click(r.getByText('Build index'));
+ fireEvent.click(r.getByText('Index folder'));
  await waitFor(()=>expect(r.getByRole('button',{name:'main'})).toBeTruthy());
  expect(r.getByText('cmd/server/main.go')).toBeTruthy();
  expect(r.queryByRole('button',{name:'opaque-definition-id'})).toBeNull();

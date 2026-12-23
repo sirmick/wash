@@ -145,6 +145,13 @@ func serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, o Options,
 			go func() {
 				defer s.wg.Done()
 				defer stop()
+				callctx = model.WithProgress(callctx, func(p model.Progress) {
+					if b, e := json.Marshal(p); e == nil {
+						if s.send(hostproto.Frame{V: 1, Type: "progress", ID: f.ID, Result: b}) != nil {
+							s.cancel()
+						}
+					}
+				})
 				result, err := cli.Execute(callctx, e, o.Root, f.Operation, f.Arguments, o.ReadOnly)
 				reply := hostproto.Frame{V: 1, Type: "result", ID: f.ID}
 				if err == nil {

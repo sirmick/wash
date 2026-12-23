@@ -46,6 +46,10 @@ func fixtureWorker() {
 		}
 		switch f.Type {
 		case "call":
+			if mode == "progress" {
+				send(p.Frame{V: p.Version, Type: "progress", ID: f.ID, Result: json.RawMessage(`{"phase":"Indexing source files","files_done":25}`)})
+				continue
+			}
 			if mode == "echo" {
 				send(p.Frame{V: p.Version, Type: "result", ID: f.ID, Result: f.Arguments})
 				continue

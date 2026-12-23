@@ -27,6 +27,8 @@ export interface Saved {
     query: string;
     selection: string;
     jobID: string;
+    tab?: View | 'log';
+    log?: string[];
 }
 export const initial: Saved = { root: '', binding: '', view: 'overview', query: '', selection: '', jobID: '' };
 export function display(v: S.Text | undefined): string { return v === undefined ? '' : typeof v === 'string' ? JSON.stringify(v).slice(1, -1) : `base64:${v.base64}`; }

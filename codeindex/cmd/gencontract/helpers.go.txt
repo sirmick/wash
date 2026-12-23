@@ -37,6 +37,9 @@ func (f Frame) Validate() error {
 		if (len(f.Result) == 0) == (f.Error == nil) {
 			return fmt.Errorf("result requires exactly one result or error")
 		}
+	case "progress":
+		fields = "id result"
+		required = append(required, "id", "result")
 	case "cancel":
 		fields = "id"
 		required = append(required, "id")

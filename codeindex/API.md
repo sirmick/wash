@@ -214,14 +214,22 @@ unsupported; partial for mixed/partial/unknown support, with a reason. No search
 files means unsupported with an explicit reason, not vacuous support. Numeric
 Parsed/ParseErrors describe observed execution separately from capability support.
 
-Exclusions are explicit configurable root-relative slash glob patterns, applied to
+Scans honor Git's standard ignore rules by default: nested `.gitignore`,
+repository-local excludes and the user's Git excludes. Tracked files remain
+eligible even when a matching ignore rule exists. Non-repository folders apply
+`.gitignore` using temporary Git metadata outside the source. Separate nested
+repositories/worktrees are boundaries and should be selected as their own roots.
+Ignored paths are outside the inventory denominator and ignored subtrees are not
+read or counted as scanned files. Ignore-rule changes take effect on every scan.
+
+Additional exclusions are explicit configurable root-relative slash glob patterns, applied to
 whole relative paths. `*`, `?`, and bracket classes stay within one component; `**`
 may span complete components; a trailing slash targets a directory and descendants.
 Absolute patterns and `..` components are invalid. No basename pruning is implicit:
 `node_modules/` targets only that root directory, while `**/node_modules/**` is an
 explicit broader exclusion. Tracked fixture trees remain eligible unless selected
 configuration excludes them. The index's own storage is always excluded explicitly
-and recorded in effective configuration. Excluded subtrees still require per-file
+and recorded in effective configuration. Explicitly excluded eligible subtrees require per-file
 inventory accounting; do not skip enumeration and invent an exact file denominator.
 
 ## Atomic history ingestion

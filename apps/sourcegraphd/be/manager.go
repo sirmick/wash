@@ -238,7 +238,19 @@ func (m *Manager) execute(ctx context.Context, b p.Binding, r p.CallRequest, j *
 	var result json.RawMessage
 	var domain *p.APIError
 	if e == nil {
-		result, domain, e = c.Call(ctx, j.Job.ID, r.Operation, r.Arguments)
+		result, domain, e = c.Call(ctx, j.Job.ID, r.Operation, r.Arguments, func(raw json.RawMessage) {
+			// Coalesce progress in the existing job snapshot. Polling clients
+			// receive updates without blocking the worker on a slow SDK viewer.
+			if len(raw) > 4096 {
+				return
+			}
+			m.mu.Lock()
+			defer m.mu.Unlock()
+			if j.Job.State == "running" {
+				j.Job.Progress = append(json.RawMessage(nil), raw...)
+				j.Job.Sequence++
+			}
+		})
 	}
 	m.mu.Lock()
 	j.cancel()

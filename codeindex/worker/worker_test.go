@@ -81,6 +81,21 @@ func (c *child) call(t *testing.T, id, op, raw string) hostproto.Frame {
 	t.Helper()
 	c.send(t, hostproto.Frame{V: 1, Type: "call", ID: id, Operation: op, Arguments: json.RawMessage(raw)})
 	f := c.read(t)
+	progress := 0
+	for f.Type == "progress" {
+		if f.ID != id || op != "scan" {
+			t.Fatal("misrouted progress", f)
+		}
+		var p model.Progress
+		if err := json.Unmarshal(f.Result, &p); err != nil || p.Phase == "" {
+			t.Fatal("invalid progress", f)
+		}
+		progress++
+		f = c.read(t)
+	}
+	if op == "scan" && f.Error == nil && progress == 0 {
+		t.Fatal("scan omitted progress")
+	}
 	if f.Type == "host_open" {
 		if f.ID != id {
 			t.Fatal(f)

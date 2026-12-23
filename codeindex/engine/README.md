@@ -38,7 +38,10 @@ Scans support Workers=0 (default one) or 1; larger/negative values are explicitl
 rejected. Enumeration/extraction is sequential and stages each file immediately;
 resolution and overview currently load complete facts into memory. This is not a
 constant-memory corpus engine. The scanner registry callback detects filenames
-and shebangs. Exclusions are copied, sorted and deduplicated before scanning;
+and shebangs. Git's standard ignore rules apply before traversal; tracked files
+remain eligible, and separate nested checkouts are not recursively indexed.
+Ignored paths are outside coverage counts. Additional explicit exclusions are
+copied, sorted and deduplicated before scanning;
 language overrides must use valid root-relative paths. The versioned config hash
 contains exclusions, overrides, grammar/extractor/resolver/ranking/ignore and
 overview versions. Worker count, timestamps and host paths never enter logical

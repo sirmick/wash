@@ -25,6 +25,7 @@ type pendingCall struct {
 	operation string
 	result    chan p.Frame
 	callbacks map[string]bool
+	progress  func(json.RawMessage)
 }
 type child struct {
 	cmd     *exec.Cmd
@@ -183,6 +184,12 @@ func (c *child) read(r *bufio.Reader) {
 			return
 		}
 		switch f.Type {
+		case "progress":
+			observe := pending.progress
+			c.mu.Unlock()
+			if observe != nil {
+				observe(f.Result)
+			}
 		case "result":
 			delete(c.pending, f.ID)
 			pending.cancel()
@@ -218,10 +225,13 @@ func (c *child) callback(parent context.Context, f p.Frame) {
 		c.fail()
 	}
 }
-func (c *child) Call(ctx context.Context, id, op string, args json.RawMessage) (json.RawMessage, *p.APIError, error) {
+func (c *child) Call(ctx context.Context, id, op string, args json.RawMessage, progress ...func(json.RawMessage)) (json.RawMessage, *p.APIError, error) {
 	callbackCtx, callbackCancel := context.WithCancel(ctx)
 	defer callbackCancel()
 	pending := &pendingCall{ctx: callbackCtx, cancel: callbackCancel, operation: op, result: make(chan p.Frame, 1), callbacks: map[string]bool{}}
+	if len(progress) > 0 {
+		pending.progress = progress[0]
+	}
 	c.mu.Lock()
 	c.pending[id] = pending
 	c.mu.Unlock()

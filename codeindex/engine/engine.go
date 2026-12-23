@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -303,7 +304,7 @@ func (e *Engine) History(ctx context.Context, r model.HistoryRequest) (out model
 	return s.History(ctx, r)
 }
 func versions() model.Versions {
-	return model.Versions{Grammar: extract.GrammarVersion, Extractor: extract.Version, Resolver: extract.ResolverVersion, Ranking: "fts5-bm25-v1", Ignore: "explicit-globs-v1"}
+	return model.Versions{Grammar: extract.GrammarVersion, Extractor: extract.Version, Resolver: extract.ResolverVersion, Ranking: "fts5-bm25-v1", Ignore: "git-standard-and-explicit-globs-v2"}
 }
 func configuration(r model.ScanRequest) model.Digest {
 	exclusions := append([]string{}, r.Exclusions...)
@@ -335,6 +336,7 @@ func eligible(f model.FileRecord) bool {
 	return f.Kind == model.Regular && (f.Disposition == model.DispositionIndexed || f.Disposition == model.DispositionUnsupported || f.Disposition == model.DispositionTextOnly)
 }
 func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanResult, err error) {
+	model.ReportProgress(ctx, model.Progress{Phase: "Discovering source files (Git ignore rules enabled)"})
 	committed := false
 	var published model.Revision
 	defer func() {
@@ -395,6 +397,9 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 	extractor := extract.New()
 	inv, err := scan.New(scan.Options{Previous: previous, Versions: m.Versions, DetectLanguage: detectLanguage}).Scan(ctx, r, func(in model.FileInput) error {
 		out.Discovered++
+		if out.Discovered == 1 || out.Discovered%25 == 0 {
+			model.ReportProgress(ctx, model.Progress{Phase: "Indexing source files", FilesDone: out.Discovered})
+		}
 		if in.Content != nil {
 			out.Read++
 		}
@@ -412,7 +417,7 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 				out.Reused++
 			}
 			if er := pub.Reuse(ctx, f.File); er != nil {
-				return er
+				return fileError(in.File.Path, er)
 			}
 		} else {
 			if eligible(in.File) {
@@ -422,11 +427,11 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 				var er error
 				f, er = extractor.Extract(ctx, in)
 				if er != nil {
-					return er
+					return fileError(in.File.Path, er)
 				}
 			}
 			if er := pub.Put(ctx, in, f); er != nil {
-				return er
+				return fileError(in.File.Path, er)
 			}
 		}
 		all = append(all, f)
@@ -457,6 +462,7 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 			}
 		}
 	}
+	model.ReportProgress(ctx, model.Progress{Phase: "Resolving relationships", FilesDone: out.Discovered, FilesTotal: out.Discovered})
 	resolution, err := extract.NewResolver().Resolve(ctx, all)
 	if err != nil {
 		return model.ScanResult{}, err
@@ -466,6 +472,7 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 			return model.ScanResult{}, err
 		}
 	}
+	model.ReportProgress(ctx, model.Progress{Phase: "Publishing index", FilesDone: out.Discovered, FilesTotal: out.Discovered})
 	rev, err := pub.Commit(ctx, m, resolution)
 	if err != nil {
 		return model.ScanResult{}, err
@@ -489,6 +496,16 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 		out.Meta = status.Meta
 	}
 	return out, err
+}
+
+func fileError(path model.Path, err error) error {
+	var api *model.APIError
+	if errors.As(err, &api) {
+		copy := *api
+		copy.Message = fmt.Sprintf("%q: %s", path, api.Message)
+		return &copy
+	}
+	return fmt.Errorf("%q: %w", path, err)
 }
 
 // Facts and Manifest are maintenance/QA helpers, not extra CLI or MCP query operations.

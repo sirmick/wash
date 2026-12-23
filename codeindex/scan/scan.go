@@ -89,6 +89,13 @@ func (s *Scanner) Scan(ctx context.Context, r model.ScanRequest, emit func(model
 			return inv, fail(model.InvalidArgument, "invalid exclusion pattern")
 		}
 	}
+	gitFiles, e := ignoredInventory(ctx, r.Root)
+	if e != nil {
+		if ctx.Err() != nil {
+			return inv, fail(model.Canceled, "scan canceled")
+		}
+		return inv, fail(model.IOFailure, e.Error())
+	}
 	prior := map[model.Path]model.FileRecord{}
 	for _, f := range s.options.Previous {
 		prior[f.Path] = f
@@ -116,6 +123,12 @@ func (s *Scanner) Scan(ctx context.Context, r model.ScanRequest, emit func(model
 			return nil
 		}
 		if d.IsDir() {
+			if !gitFiles.dirs[string(p)] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !gitFiles.files[string(p)] {
 			return nil
 		}
 		info, e := d.Info()
