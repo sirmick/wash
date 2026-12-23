@@ -1,0 +1,1179 @@
+{
+  "verdict": "PASS within FINAL_REPORT.md scope; milestone acceptance belongs to orchestrator",
+  "product": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+  "product_tree": "305e97145223aea53609d3a2c4b1d6ec1973bade",
+  "driver": "371299cd81dcbc6860eab7c9b81f58780a8cb96d",
+  "module_tree": "3714ac7a8a1b7391ef4cacb5b89ae699292efd96",
+  "runtime": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/final-4367db9e",
+  "provenance": {
+    "product": "4367db9e2480d5f79bd1cad2ca4350dca749994f",
+    "product_tree": "305e97145223aea53609d3a2c4b1d6ec1973bade",
+    "qa_merge": "cb335678540e57eb924e47c48eddd06752c9252a",
+    "artifacts": {
+      "out/wash": {
+        "sha256": "da877d12f35e2230117f2c9cba26cc9f390f11f651b5969518afda68718987b4",
+        "bytes": 44499128,
+        "symlink": false
+      },
+      "out/codeindex": {
+        "sha256": "28e03d40d812df71f149d99058bad61b0c2f7a5007a41076cd42fad9816463d6",
+        "bytes": 26820770,
+        "symlink": false
+      },
+      "apps/sourcegraph/be/assets/index.js": {
+        "sha256": "19f2af5476d27afe80a20da710c4899c16e17b13f67db878adc62ea4ae55ca99",
+        "bytes": 43446
+      },
+      "apps/sourcegraph/be/assets/.stamp": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "buildinfo": {
+      "out/wash": "/home/mcloonan/wash/.wash/local/trees/5167266c1d34edbe196bfe4439c48187/out/wash: go1.25.10\n\tpath\tgithub.com/sirmick/wash/cmd/wash\n\tmod\tgithub.com/sirmick/wash\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/coder/websocket\tv1.8.14\th1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=\n\tdep\tgithub.com/creack/pty\tv1.1.24\th1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=\n\tdep\tgithub.com/fsnotify/fsnotify\tv1.10.1\th1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=\n\tdep\tgithub.com/godbus/dbus/v5\tv5.2.2\th1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ=\n\tdep\tgithub.com/hanwen/go-fuse/v2\tv2.10.1\th1:QAqZuc9+aBtTou+OPruU/hkYQYCkgPtQd2QaepHkTTs=\n\tdep\tgithub.com/kr/fs\tv0.1.0\th1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=\n\tdep\tgithub.com/pkg/sftp\tv1.13.10\th1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=\n\tdep\tgithub.com/robfig/cron/v3\tv3.0.1\th1:WdRxkvbJztn8LMz/QEvLN5sBU+xKpSqwwUO1Pjr4qDs=\n\tdep\tgolang.org/x/crypto\tv0.52.0\th1:RMs7fP2rXdep0CftQlK8Uf+kibLm7qkCcradZWYz988=\n\tdep\tgolang.org/x/net\tv0.54.0\th1:2zJIZAxAHV/OHCDTCOHAYehQzLfSXuf/5SoL/Dv6w/w=\n\tdep\tgolang.org/x/sys\tv0.45.0\th1:dO4czNzziLiiXplLQgBCEpCvXQ3dnkn0SdaZSYdQ+FY=\n\tdep\tgopkg.in/yaml.v3\tv3.0.1\th1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-tags=multicall,netgo,osusergo,wash_test_app\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tGOOS=linux\n\tbuild\tGOAMD64=v1\n",
+      "out/codeindex": "/home/mcloonan/wash/.wash/local/trees/5167266c1d34edbe196bfe4439c48187/out/codeindex: go1.26.8\n\tpath\tgithub.com/sirmick/wash/codeindex/cmd/codeindex\n\tmod\tgithub.com/sirmick/wash/codeindex\t(devel)\t\n\tdep\tgithub.com/BurntSushi/toml\tv1.6.0\th1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=\n\tdep\tgithub.com/dustin/go-humanize\tv1.0.1\th1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY=\n\tdep\tgithub.com/google/jsonschema-go\tv0.3.0\th1:6AH2TxVNtk3IlvkkhjrtbUc4S8AvO0Xii0DxIygDg+Q=\n\tdep\tgithub.com/google/uuid\tv1.6.0\th1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=\n\tdep\tgithub.com/modelcontextprotocol/go-sdk\tv1.2.0\th1:Y23co09300CEk8iZ/tMxIX1dVmKZkzoSBZOpJwUnc/s=\n\tdep\tgithub.com/odvcencio/gotreesitter\tv1.0.0-rc.4.0.20261222111326-da7c6cf2afe6\th1:z9dLQKwu2Gprg+tHpBvp+6sdMcw+nbLrw/N/tv+qU2I=\n\tdep\tgithub.com/remyoudompheng/bigfft\tv0.0.0-20230129092748-24d4a6f8daec\th1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=\n\tdep\tgithub.com/yosida95/uritemplate/v3\tv3.0.2\th1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=\n\tdep\tgolang.org/x/exp\tv0.0.0-20251023183803-a4bb9ffd2546\th1:mgKeJMpvi0yx/sU5GsxQ7p6s2wtOnGAHZWCHUM4KGzY=\n\tdep\tgolang.org/x/sys\tv0.37.0\th1:fdNQudmxPjkdUTPnLn5mdQv7Zwvbvpaxqs831goi9kQ=\n\tdep\tmodernc.org/libc\tv1.67.6\th1:eVOQvpModVLKOdT+LvBPjdQqfrZq+pC39BygcT+E7OI=\n\tdep\tmodernc.org/mathutil\tv1.7.1\th1:GCZVGXdaN8gTqB1Mf/usp1Y/hSqgI2vAGGP4jZMCxOU=\n\tdep\tmodernc.org/memory\tv1.11.0\th1:o4QC8aMQzmcwCK3t3Ux/ZHmwFPzE6hf2Y5LbkRs+hbI=\n\tdep\tmodernc.org/sqlite\tv1.46.1\th1:eFJ2ShBLIEnUWlLy12raN0Z1plqmFX9Qe3rjQTKt6sU=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-trimpath=true\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tGOOS=linux\n\tbuild\tGOAMD64=v1\n"
+    }
+  },
+  "commands": [
+    {
+      "name": "fresh build",
+      "exit": 0,
+      "command": "env GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/wash-m2-go-build GOWORK=off GOTOOLCHAIN=go1.25.10 npm_config_store_dir=/tmp/wash-m2-pnpm-store make -j4 TEST_APP=1 out/wash out/codeindex out/e2e/codex-acp",
+      "stdout": "build/make.stdout",
+      "stderr": "build/make.stderr"
+    },
+    {
+      "name": "blockers",
+      "exit": 0,
+      "command": "env M2_RUN=blockers M2_EVIDENCE_ROOT=\"$WASH_RUNTIME_DIR/final-4367db9e\" WASH_E2E_MULTICALL=1 TMPDIR=/tmp/m2qa516 pnpm --dir e2e exec playwright test -c ../design/code-index/qa/wash-integration/playwright.config.ts attached.spec.ts native.spec.ts jobs.spec.ts",
+      "stdout": "blockers.stdout",
+      "stderr": "blockers.stderr"
+    },
+    {
+      "name": "affected",
+      "exit": 0,
+      "command": "env M2_RUN=affected M2_EVIDENCE_ROOT=\"$WASH_RUNTIME_DIR/final-4367db9e\" WASH_E2E_MULTICALL=1 TMPDIR=/tmp/m2qa516 pnpm --dir e2e exec playwright test -c ../design/code-index/qa/wash-integration/playwright.config.ts baseline.spec.ts native-extra.spec.ts reconnect.spec.ts root-state.spec.ts crash.spec.ts",
+      "stdout": "affected.stdout",
+      "stderr": "affected.stderr"
+    },
+    {
+      "name": "live-agent-final",
+      "exit": 0,
+      "command": "env M2_RUN=live-agent-final M2_EVIDENCE_ROOT=\"$WASH_RUNTIME_DIR/final-4367db9e\" WASH_E2E_MULTICALL=1 TMPDIR=/tmp/m2qa516-tests pnpm --dir e2e exec playwright test -c ../design/code-index/qa/wash-integration/playwright.config.ts live-agent.spec.ts",
+      "stdout": "live-agent-final.stdout",
+      "stderr": "live-agent-final.stderr"
+    },
+    {
+      "name": "raw-path-final",
+      "exit": 0,
+      "command": "env M2_RUN=raw-path-final M2_EVIDENCE_ROOT=\"$WASH_RUNTIME_DIR/final-4367db9e\" WASH_E2E_MULTICALL=1 TMPDIR=/tmp/m2qa516 pnpm --dir e2e exec playwright test -c ../design/code-index/qa/wash-integration/playwright.config.ts native.spec.ts",
+      "stdout": "raw-path-final.stdout",
+      "stderr": "raw-path-final.stderr"
+    },
+    {
+      "name": "provided-root",
+      "exit": 0,
+      "command": "env TMPDIR=/tmp/m2qa516-tests GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/wash-m2-go-build GOWORK=off GOTOOLCHAIN=go1.25.10 CODEINDEX_TEST_WORKER=\"$WASH_WORKTREE_CODE/out/codeindex\" go test -v -count=1 -timeout=120s ./apps/sourcegraph/be ./apps/sourcegraphd/be ./apps/imageview/be ./pkg/sdk ./internal/router",
+      "stdout": "provided-root.stdout",
+      "stderr": "provided-root.stderr"
+    },
+    {
+      "name": "provided-agent",
+      "exit": 0,
+      "command": "env TMPDIR=/tmp/m2qa516-tests GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/wash-m2-go-build GOWORK=off GOTOOLCHAIN=go1.25.10 CODEINDEX_TEST_WORKER=\"$WASH_WORKTREE_CODE/out/codeindex\" go test -v -count=1 -timeout=120s ./apps/agentd/be -run \"Test(Source|Reviewer|OpenCodeReviewer|ACPMCP|Launch)\"",
+      "stdout": "provided-agent.stdout",
+      "stderr": "provided-agent.stderr"
+    },
+    {
+      "name": "provided-core",
+      "exit": 0,
+      "cwd": "codeindex",
+      "command": "env TMPDIR=/tmp/m2qa516-tests GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/wash-m2-go-build GOWORK=off GOTOOLCHAIN=auto go test -v -count=1 -timeout=120s ./hostclient ./worker ./hostproto ./engine -run \"Test(InternalExchange|ShortPolling|PollingTimeout|DirectoryAndText|ScanPostpublication|HistoryPublication|Worker|Cancel|ReadOnly|Protocol|Frame|Hello|Host|Concurrent|Admission)\"",
+      "stdout": "provided-core.stdout",
+      "stderr": "provided-core.stderr"
+    },
+    {
+      "name": "frontend-tests",
+      "exit": 0,
+      "command": "pnpm exec vitest run apps/sourcegraph/fe/src/controller.ctest.ts apps/sourcegraph/fe/src/view.ctest.tsx",
+      "tests": 18,
+      "stdout": "frontend-tests.stdout",
+      "stderr": "frontend-tests.stderr"
+    },
+    {
+      "name": "frontend-typecheck",
+      "exit": 0,
+      "command": "pnpm --filter @wash/app-sourcegraph run typecheck",
+      "stdout": "frontend-typecheck.stdout",
+      "stderr": "frontend-typecheck.stderr"
+    },
+    {
+      "name": "schema",
+      "exit": 0,
+      "cwd": "codeindex",
+      "command": "env GOMODCACHE=/tmp/codeindex-contract-modcache GOCACHE=/tmp/wash-m2-go-build GOWORK=off GOTOOLCHAIN=auto go run ./cmd/gencontract -check",
+      "stdout": "schema.stdout",
+      "stderr": "schema.stderr"
+    }
+  ],
+  "exact_comparisons": [
+    {
+      "request": {
+        "action": "compare",
+        "session": 0,
+        "operation": "status",
+        "arguments": {}
+      },
+      "response": {
+        "equal": true,
+        "error_result": null,
+        "differences": null,
+        "cli_exit": 0,
+        "mcp_is_error": false,
+        "cli_canonical_sha256": "02334f6be48b1e74ba45d0968d7478d0d03f4cf96deb7a6c2e2c5dbd2bc4ad62",
+        "mcp_canonical_sha256": "02334f6be48b1e74ba45d0968d7478d0d03f4cf96deb7a6c2e2c5dbd2bc4ad62"
+      }
+    },
+    {
+      "request": {
+        "action": "compare",
+        "session": 0,
+        "operation": "overview",
+        "arguments": {}
+      },
+      "response": {
+        "equal": true,
+        "error_result": null,
+        "differences": null,
+        "cli_exit": 0,
+        "mcp_is_error": false,
+        "cli_canonical_sha256": "d3bb9b5f03369da67f3318a562d9b7eb0c6dbf0d5e1b0e5628bfb099e5fca40c",
+        "mcp_canonical_sha256": "d3bb9b5f03369da67f3318a562d9b7eb0c6dbf0d5e1b0e5628bfb099e5fca40c"
+      }
+    },
+    {
+      "request": {
+        "action": "compare",
+        "session": 0,
+        "operation": "search",
+        "arguments": {
+          "text": "PrimaryMarker"
+        }
+      },
+      "response": {
+        "equal": true,
+        "error_result": null,
+        "differences": null,
+        "cli_exit": 0,
+        "mcp_is_error": false,
+        "cli_canonical_sha256": "b011b5897937531973f52d159ab82a09db1f72cc679e3097172bf940cd6bacaa",
+        "mcp_canonical_sha256": "b011b5897937531973f52d159ab82a09db1f72cc679e3097172bf940cd6bacaa"
+      }
+    },
+    {
+      "request": {
+        "action": "compare",
+        "session": 0,
+        "operation": "inspect",
+        "arguments": {
+          "id": "7be39b4c6976f9b39e9af218285367e1ce8568ac1c6062790a3d85b9535c0c41"
+        }
+      },
+      "response": {
+        "equal": true,
+        "error_result": null,
+        "differences": null,
+        "cli_exit": 0,
+        "mcp_is_error": false,
+        "cli_canonical_sha256": "0d6c274f64181c37e6da76dbecf3bec6d58f67ee05cfd47e1496b6351c324d85",
+        "mcp_canonical_sha256": "0d6c274f64181c37e6da76dbecf3bec6d58f67ee05cfd47e1496b6351c324d85"
+      }
+    },
+    {
+      "request": {
+        "action": "compare",
+        "session": 0,
+        "operation": "related",
+        "arguments": {
+          "id": "7be39b4c6976f9b39e9af218285367e1ce8568ac1c6062790a3d85b9535c0c41"
+        }
+      },
+      "response": {
+        "equal": true,
+        "error_result": null,
+        "differences": null,
+        "cli_exit": 0,
+        "mcp_is_error": false,
+        "cli_canonical_sha256": "f2ff31d5a2e0e15a487fc3b0043c2b84be618a2b66593f66b2e6cfdfda1bd5dd",
+        "mcp_canonical_sha256": "f2ff31d5a2e0e15a487fc3b0043c2b84be618a2b66593f66b2e6cfdfda1bd5dd"
+      }
+    },
+    {
+      "request": {
+        "action": "compare",
+        "session": 0,
+        "operation": "history",
+        "arguments": {}
+      },
+      "response": {
+        "equal": true,
+        "error_result": null,
+        "differences": null,
+        "cli_exit": 0,
+        "mcp_is_error": false,
+        "cli_canonical_sha256": "4f5b4b8923abaf27c7693e62d4fb109ecbbeb27bad7f3ba2bb7f5165e31d26a2",
+        "mcp_canonical_sha256": "4f5b4b8923abaf27c7693e62d4fb109ecbbeb27bad7f3ba2bb7f5165e31d26a2"
+      }
+    },
+    {
+      "request": {
+        "action": "compare",
+        "session": 0,
+        "operation": "scan",
+        "arguments": {
+          "verify": true
+        }
+      },
+      "response": {
+        "equal": true,
+        "error_result": null,
+        "differences": null,
+        "cli_exit": 0,
+        "mcp_is_error": false,
+        "cli_canonical_sha256": "f8a42c4e6e5c25bca759e7cf2cd478b81c5deb104d8c01e2dc905b5732032de6",
+        "mcp_canonical_sha256": "f8a42c4e6e5c25bca759e7cf2cd478b81c5deb104d8c01e2dc905b5732032de6"
+      }
+    },
+    {
+      "request": {
+        "action": "compare",
+        "session": 0,
+        "operation": "open",
+        "arguments": {
+          "id": "7be39b4c6976f9b39e9af218285367e1ce8568ac1c6062790a3d85b9535c0c41"
+        }
+      },
+      "response": {
+        "equal": true,
+        "error_result": null,
+        "differences": null,
+        "cli_exit": 0,
+        "mcp_is_error": false,
+        "cli_canonical_sha256": "d172eb5ca15c305f3fa367d659fcc4f6b0d937dc2f9f2aee44b3cc5e1296b002",
+        "mcp_canonical_sha256": "d172eb5ca15c305f3fa367d659fcc4f6b0d937dc2f9f2aee44b3cc5e1296b002"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "status",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37"
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 0,
+        "differences": null,
+        "cli_canonical_sha256": "6bc98b63b79e2d7c7de9578e5c58bc8f420201a40ba3111a2358098e8438d588",
+        "ui_canonical_sha256": "6bc98b63b79e2d7c7de9578e5c58bc8f420201a40ba3111a2358098e8438d588"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "overview",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37"
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 0,
+        "differences": null,
+        "cli_canonical_sha256": "d3bb9b5f03369da67f3318a562d9b7eb0c6dbf0d5e1b0e5628bfb099e5fca40c",
+        "ui_canonical_sha256": "d3bb9b5f03369da67f3318a562d9b7eb0c6dbf0d5e1b0e5628bfb099e5fca40c"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "search",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37",
+          "text": "PrimaryMarker"
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 0,
+        "differences": null,
+        "cli_canonical_sha256": "b011b5897937531973f52d159ab82a09db1f72cc679e3097172bf940cd6bacaa",
+        "ui_canonical_sha256": "b011b5897937531973f52d159ab82a09db1f72cc679e3097172bf940cd6bacaa"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "inspect",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37",
+          "id": "7be39b4c6976f9b39e9af218285367e1ce8568ac1c6062790a3d85b9535c0c41"
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 0,
+        "differences": null,
+        "cli_canonical_sha256": "c69c5b4ba1718c6293cae47f2f0e8ca6b376662413fbf2d7cb52ac1b21667984",
+        "ui_canonical_sha256": "c69c5b4ba1718c6293cae47f2f0e8ca6b376662413fbf2d7cb52ac1b21667984"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "related",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37",
+          "id": "7be39b4c6976f9b39e9af218285367e1ce8568ac1c6062790a3d85b9535c0c41"
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 0,
+        "differences": null,
+        "cli_canonical_sha256": "f2ff31d5a2e0e15a487fc3b0043c2b84be618a2b66593f66b2e6cfdfda1bd5dd",
+        "ui_canonical_sha256": "f2ff31d5a2e0e15a487fc3b0043c2b84be618a2b66593f66b2e6cfdfda1bd5dd"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "history",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37"
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 0,
+        "differences": null,
+        "cli_canonical_sha256": "4f5b4b8923abaf27c7693e62d4fb109ecbbeb27bad7f3ba2bb7f5165e31d26a2",
+        "ui_canonical_sha256": "4f5b4b8923abaf27c7693e62d4fb109ecbbeb27bad7f3ba2bb7f5165e31d26a2"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "scan",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37",
+          "verify": true
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 0,
+        "differences": null,
+        "cli_canonical_sha256": "f8a42c4e6e5c25bca759e7cf2cd478b81c5deb104d8c01e2dc905b5732032de6",
+        "ui_canonical_sha256": "f8a42c4e6e5c25bca759e7cf2cd478b81c5deb104d8c01e2dc905b5732032de6"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "open",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37",
+          "id": "7be39b4c6976f9b39e9af218285367e1ce8568ac1c6062790a3d85b9535c0c41"
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 0,
+        "differences": null,
+        "cli_canonical_sha256": "d172eb5ca15c305f3fa367d659fcc4f6b0d937dc2f9f2aee44b3cc5e1296b002",
+        "ui_canonical_sha256": "d172eb5ca15c305f3fa367d659fcc4f6b0d937dc2f9f2aee44b3cc5e1296b002"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "search",
+        "arguments": {
+          "root": "/tmp/m2qa516-tests/wash-e2e-fm-Kijx37",
+          "text": "PrimaryMarker",
+          "limit": -1
+        }
+      },
+      "response": {
+        "equal": true,
+        "cli_exit": 2,
+        "differences": null,
+        "cli_canonical_sha256": "6acb1a6f85d2379f3f1ec3dca32209de4b738cac31ee2b2f8ab8b602f91efaae",
+        "ui_canonical_sha256": "6acb1a6f85d2379f3f1ec3dca32209de4b738cac31ee2b2f8ab8b602f91efaae"
+      }
+    },
+    {
+      "request": {
+        "action": "compare_ui",
+        "session": 0,
+        "operation": "status",
+        "arguments": {
+          "root": "/wrong"
+        }
+      },
+      "response": {
+        "equal": false,
+        "cli_exit": 2,
+        "differences": {
+          "cli": {
+            "error": {
+              "code": "invalid_argument",
+              "message": "supplied root/index differs from attached binding",
+              "retryable": false
+            }
+          },
+          "ui": {
+            "error": {
+              "code": "invalid_argument",
+              "message": "root differs from binding",
+              "retryable": false
+            }
+          }
+        },
+        "cli_canonical_sha256": "667427eedb2413d304fa7bba733920157cc81f9ecb07476874cda527927169c9",
+        "ui_canonical_sha256": "0eab33d9a9c1291b57847efb638d0f730aee3c6dc7bb1b1cb392dad87656d10d"
+      }
+    }
+  ],
+  "files": {
+    "affected.stderr": {
+      "sha256": "6c55d37ec133195be3b5b39e0af560aa737ca363617f621e9b523403d2910751",
+      "bytes": 515
+    },
+    "affected.stdout": {
+      "sha256": "8d3e0cd5c3a35ea33f073f1e610f5a4f054789c67019689c09de3edad5b56f74",
+      "bytes": 803
+    },
+    "artifacts/codeindex": {
+      "sha256": "28e03d40d812df71f149d99058bad61b0c2f7a5007a41076cd42fad9816463d6",
+      "bytes": 26820770
+    },
+    "artifacts/sourcegraph-index.js": {
+      "sha256": "19f2af5476d27afe80a20da710c4899c16e17b13f67db878adc62ea4ae55ca99",
+      "bytes": 43446
+    },
+    "artifacts/wash": {
+      "sha256": "da877d12f35e2230117f2c9cba26cc9f390f11f651b5969518afda68718987b4",
+      "bytes": 44499128
+    },
+    "attached-live-blockers/status-3873427-1797997471761515531.json": {
+      "sha256": "2433664847f7358cc34e694f3977446aecf51f6ef5e4a2bcd12f4d8a6f2f0baf",
+      "bytes": 746
+    },
+    "blockers.stderr": {
+      "sha256": "b68b0db9645a872fe4ed3035efec3ed69b14db253121ee704d186ca798857f00",
+      "bytes": 492
+    },
+    "blockers.stdout": {
+      "sha256": "8bec6237c70456035dc1b2bed60e5454e5459c313f35e97632d9858b13176168",
+      "bytes": 509
+    },
+    "browser-affected/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-affected/baseline-independent-exact-candidate-browser-baseline/last.png": {
+      "sha256": "90e86b615ccf79ef8b557fd590fce650511d7acc66c88e9c2ae780cd38e78c63",
+      "bytes": 96321
+    },
+    "browser-affected/baseline-independent-exact-candidate-browser-baseline/native-editor.png": {
+      "sha256": "ee7b677e00d37d34b26adbacc48c57f4ecca41556c8fe25e33c9eb6660fb6e81",
+      "bytes": 96207
+    },
+    "browser-affected/baseline-independent-exact-candidate-browser-baseline/overview.png": {
+      "sha256": "ad93707f28705082af3d95c200172f1f301b6c50933e67fbd582fb27ef8f0eab",
+      "bytes": 101379
+    },
+    "browser-affected/baseline-independent-exact-candidate-browser-baseline/page-errors.json": {
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "bytes": 2
+    },
+    "browser-affected/baseline-independent-exact-candidate-browser-baseline/router.log": {
+      "sha256": "7df941dc56e229b4f45a7b97bbd3135dd9a18a8f3bdfc3663e61443a761bb24c",
+      "bytes": 11623
+    },
+    "browser-affected/baseline-independent-exact-candidate-browser-baseline/search-inspect.png": {
+      "sha256": "b69266d9ee7f859ddd87b99171351b4e4b10f1c749990b79f8dd505a722b6a08",
+      "bytes": 125153
+    },
+    "browser-affected/crash-private-worker-and-s-fe78a--and-report-unknown-outcome/after-private-restart.png": {
+      "sha256": "a31ce5e1a85c0e8d0f3aa502991a086f558bf477c2616614a306deb00bdfc9cb",
+      "bytes": 91559
+    },
+    "browser-affected/crash-private-worker-and-s-fe78a--and-report-unknown-outcome/jobs.json": {
+      "sha256": "de43aea441c8f69aae27069d6f60152c5d64c1bb18b34c17e2b49023d2e65495",
+      "bytes": 8310
+    },
+    "browser-affected/crash-private-worker-and-s-fe78a--and-report-unknown-outcome/router.log": {
+      "sha256": "d86b7f7218d3e8cd4774317f979dae6811ced8f0ac4407bb44ccf5951e19e8e6",
+      "bytes": 7853
+    },
+    "browser-affected/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/native-history-stale.png": {
+      "sha256": "1866880da91430ea12dd0b3d05484d1a238ed61b3c5ed2b76c1ba814e04f67f4",
+      "bytes": 133060
+    },
+    "browser-affected/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/requests.json": {
+      "sha256": "2e4c5feb771bb03dca5a342079976dfc17505a20a3d187fe7e9020fbd58b82fc",
+      "bytes": 112537
+    },
+    "browser-affected/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/router.log": {
+      "sha256": "f9c0fbc2fc846a5685e438035b4b88507be2e6f00a5520d22488a1ce50be01d2",
+      "bytes": 13038
+    },
+    "browser-affected/reconnect-actual-websocket-7c575-g-Source-job-without-replay/jobs.json": {
+      "sha256": "ae1b119409f932892bbf44d8e9179bbb3a2380cc2eb17d40441dd39a8c88c557",
+      "bytes": 5531
+    },
+    "browser-affected/reconnect-actual-websocket-7c575-g-Source-job-without-replay/router.log": {
+      "sha256": "d2c7c4c8f12297c931e44cf0ec6657a41ba5bb5e1681eb1f9451c7a7921d2a82",
+      "bytes": 9593
+    },
+    "browser-affected/reconnect-actual-websocket-7c575-g-Source-job-without-replay/websocket-rejoined.png": {
+      "sha256": "ebccaab87e0591b904e934fe212ddb6eabf67a7827e84b34fcdafc8216923737",
+      "bytes": 90917
+    },
+    "browser-affected/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/restored-beta.png": {
+      "sha256": "d97ac763de2d1ead6a5a17230d03c7b7fb9103ab3822c5361453822b2a425421",
+      "bytes": 106193
+    },
+    "browser-affected/root-state-UI-paging-stale-23eb7--switch-and-browser-restore/router.log": {
+      "sha256": "e6d543b673d3fd15df402b5b73c63e9e4de796d8b7b92f1fbe82cf947b5db02a",
+      "bytes": 16651
+    },
+    "browser-blockers/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-blockers/attached-no-Source-UI-actu-eb17f-apability-runs-attached-CLI/context.json": {
+      "sha256": "ba9852c58444a406babfdda970b7d02481fb36027f9fdc5eaee12b949f930282",
+      "bytes": 149
+    },
+    "browser-blockers/attached-no-Source-UI-actu-eb17f-apability-runs-attached-CLI/router.log": {
+      "sha256": "4dd5804ba00e48be6894911c18bf302f6016956369657837500a5fe8696610a8",
+      "bytes": 6774
+    },
+    "browser-blockers/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/jobs.json": {
+      "sha256": "7fc50cae562cc74692dd596b2aed2edcfb4f73ae6d401d424f62a9894b14544c",
+      "bytes": 11602
+    },
+    "browser-blockers/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/reopened-running.png": {
+      "sha256": "ab777797c99fc21088a8085a4932ce431d4f343e16a3dbbfee67b9916cab5184",
+      "bytes": 85981
+    },
+    "browser-blockers/jobs-live-scan-job-survive-aa5ac-ancel-preserves-publication/router.log": {
+      "sha256": "aff5a0eb41c3c24706a598dd48447f1e95ec0ba511ac38a4c434dd1a655d68f2",
+      "bytes": 10742
+    },
+    "browser-blockers/native-real-native-targets-paging-and-standalone-read-parity/image-first.png": {
+      "sha256": "5481dc42fdfbe58463355fd8fb8bb6fbd2ea6044d37c96822b992d7fd8c13abc",
+      "bytes": 81245
+    },
+    "browser-blockers/native-real-native-targets-paging-and-standalone-read-parity/native-last.png": {
+      "sha256": "5a80e9ff9aa52b408d112cbf5e89e8fcbd4a04e834ed847735abe782178c6bb2",
+      "bytes": 116887
+    },
+    "browser-blockers/native-real-native-targets-paging-and-standalone-read-parity/requests.json": {
+      "sha256": "52acf215856c2a00f5b3f5720de3b997747fe14396e9420d18dcf8276778bc2b",
+      "bytes": 340824
+    },
+    "browser-blockers/native-real-native-targets-paging-and-standalone-read-parity/router.log": {
+      "sha256": "1fa9595018f899b008cc5c623fedcf758d137ac4810135d3ebd5123bc8b44b1b",
+      "bytes": 15440
+    },
+    "browser-blockers/native-real-native-targets-paging-and-standalone-read-parity/unicode-caret.png": {
+      "sha256": "de113503f4fe38e71562f4d159a9d50795abdf936735871fbf333f7ab4467dfe",
+      "bytes": 110048
+    },
+    "browser-live-agent-1/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-1/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-1/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "ea2e435d8c0c94cec728adb6b5a221ac76f7cfcfa84974a19b91ecbd5af0f790",
+      "bytes": 16080
+    },
+    "browser-live-agent-1/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "9f65755dbc2d83d4a69fc1f51184a9626768bff4073c45a24cd2b261aba54356",
+      "bytes": 82363
+    },
+    "browser-live-agent-1/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "a7a0c11175e99f9228df2c624f0bf26c59ba3001e216820dea96635485f6012d",
+      "bytes": 9759
+    },
+    "browser-live-agent-1/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "cc6271da7aa4a410fa15ddaf78357ee716b3709e96987377ce01650207a53cc0",
+      "bytes": 900274
+    },
+    "browser-live-agent-10/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-10/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-10/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "d98a7e630707f43d1ac149137206a9c2279ac7b0a120c1f2988fe0b28bdf8dea",
+      "bytes": 26102
+    },
+    "browser-live-agent-10/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "1a1de88eb722b9d5ecd95ed384398552d5f767946fb905a1486727d727de9b0d",
+      "bytes": 199403
+    },
+    "browser-live-agent-10/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "ae529dee50bab3662287c5614e3024b3c4c9a2fc21b4b99a8daaa0e5275f7dab",
+      "bytes": 19738
+    },
+    "browser-live-agent-10/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "0d918ab6469d11bc7b90d8d6fab8a62b8943e462f672e94bc7edd980e8ddf2ca",
+      "bytes": 2324572
+    },
+    "browser-live-agent-11/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-11/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-11/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "4861872556f378cbb4c59e6457427a106f8fc9e7d05fe93c5b955a9307eea210",
+      "bytes": 26148
+    },
+    "browser-live-agent-11/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "3f8dfdaac3ad8195efe4c0d4fa5011815abdd06d0ed6811efb32ee158a0d4a66",
+      "bytes": 199403
+    },
+    "browser-live-agent-11/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "1ba4671749655ef1df49718d2e8c230d9bcdce1bf012dc8f0650107112c61b06",
+      "bytes": 20236
+    },
+    "browser-live-agent-11/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "8965d12df73d18b342c50db270fcb8e1ab7ed0e52062a08cd95f49f4b2c0be6b",
+      "bytes": 3943823
+    },
+    "browser-live-agent-12/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-live-agent-12/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-12/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "6fad5edf79c596400289b5d5abd4920fb3fcb522125902117f4b5580386b71a2",
+      "bytes": 217028
+    },
+    "browser-live-agent-12/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "beed13b691c59d2269b9523c4a8aabfeb0759e2c798be5c17c0da9139fdfd7a2",
+      "bytes": 22004
+    },
+    "browser-live-agent-12/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/worktrees.json": {
+      "sha256": "83cb5366597c7b4408c1fc42cf02d543647acdac5565dbf2a0feb08202abc8e1",
+      "bytes": 3093
+    },
+    "browser-live-agent-13/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-13/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-13/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "5105dcb4a9da8769a1c3644c237aaf6203b553c10963ecc4a2b95e9ffb698216",
+      "bytes": 27047
+    },
+    "browser-live-agent-13/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "a64fb0c0007c306c54f50b8eecb53a0a8e01910c610c4fe9cf97f8e6276ec648",
+      "bytes": 111670
+    },
+    "browser-live-agent-13/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "07050b2bb858f10bebeadfd2140f62262a5b9eea51d77034f56785fa76ed37ef",
+      "bytes": 18772
+    },
+    "browser-live-agent-13/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "8df1e653dc80faf2d6fe2847081d035b849d2398f97cace4fc9e039579e7f273",
+      "bytes": 1423213
+    },
+    "browser-live-agent-14/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-live-agent-14/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-14/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "df4accef28921b8c5d14fce10fb29e0aea7e5028498e48e201ae5865e086db6d",
+      "bytes": 248001
+    },
+    "browser-live-agent-14/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "4241c41a3c39f9b3a8721b8ab17eec190521d80ad4a5c8b8adaed3f05afc06b2",
+      "bytes": 27129
+    },
+    "browser-live-agent-14/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/source-wire.json": {
+      "sha256": "fb6b02bec90c5af64309ca0c0e3e7c7f063d6d688635c86a2d62d4f289668c9f",
+      "bytes": 76411
+    },
+    "browser-live-agent-14/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/worktrees.json": {
+      "sha256": "d40a74d06d5dee3c6e0e8143cc7257b3787ed73a6ff8b2c3282cca0b64c204dd",
+      "bytes": 3093
+    },
+    "browser-live-agent-2/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-2/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-2/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "6b36a93cd0a852d9679024b853b319b7b38f2dbd0ad3fd0104f60fb861bacbe9",
+      "bytes": 16099
+    },
+    "browser-live-agent-2/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "68e005656a5173975b4b3f2b67f3e183f69baffaa647c8d7721d0738a921cb8f",
+      "bytes": 82427
+    },
+    "browser-live-agent-2/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "f3b2c5790fe76de22330ef8fb488b6a4ed0335a2d3bd1d2063e21e7234d12c1b",
+      "bytes": 9759
+    },
+    "browser-live-agent-2/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "573092cac9de65ce1b01c188fd2ebb6089512f5446fc5afd675732b3b2966069",
+      "bytes": 853901
+    },
+    "browser-live-agent-3/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-3/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-3/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "1cf6647613ff9b55b8d9943903c7da283ed23f4be9fb96a1b3f767685993cf66",
+      "bytes": 16118
+    },
+    "browser-live-agent-3/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "da334ffcd0f489c34fbe2eeec16d0c9cfb4b48a4fd05a4c02b11559ccc31f205",
+      "bytes": 82464
+    },
+    "browser-live-agent-3/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "c9e2b7c7d7ed1f980739beda70b3b782aff21c7a78743d55ac44c8f80caf72fa",
+      "bytes": 9759
+    },
+    "browser-live-agent-3/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "eeef195596dea8387d4e9b44b74047f1e3efcb850ea17ce8c07e4004915c73a4",
+      "bytes": 860970
+    },
+    "browser-live-agent-4/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-4/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-4/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "6aefeac1ee57c80b83e7896ba64b327ee277a79399dd1e602d22086bd4d450bf",
+      "bytes": 16707
+    },
+    "browser-live-agent-4/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "0f3fef4a144e5738d47bce905995b2588b1f35552030831f9189daeca430452d",
+      "bytes": 84800
+    },
+    "browser-live-agent-4/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "80f7ddab5f926d95053ceed3fcefc879a6bae58affcafb87b620952c44409683",
+      "bytes": 10472
+    },
+    "browser-live-agent-4/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "defc4991193c34f29ea3f8186614e550dbf8939eb00bf0d604a33f461acb48c3",
+      "bytes": 949683
+    },
+    "browser-live-agent-5/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-5/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-5/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "be30a59029c09f0fe1887565523b3337166d0e3978d9e1b187bee0b95a932ce2",
+      "bytes": 16672
+    },
+    "browser-live-agent-5/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "758747c2ab371b53853aee4e61da27d0b6c6a80317bd2a678196941dd77e8698",
+      "bytes": 84705
+    },
+    "browser-live-agent-5/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "2713dbbf5f2aeb79a211b41473836b71a43eb64a51e9020688b5eb2f8a095c4c",
+      "bytes": 10472
+    },
+    "browser-live-agent-5/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "b4204a6fe7ca8fd78fb26aa29c7e1c8877fa51c0e72d0549d359f8c77ce0979a",
+      "bytes": 881977
+    },
+    "browser-live-agent-6/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-live-agent-6/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-6/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "5a849dd58f70963797eb518ee79801a70444b903f2f3b75fd0bad3c0d9e11dd2",
+      "bytes": 198601
+    },
+    "browser-live-agent-6/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "457a1d4126c355401be52bb959fc62d7c96d88f8849294fe776b21b1075a7ec8",
+      "bytes": 15626
+    },
+    "browser-live-agent-6/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/worktrees.json": {
+      "sha256": "fbb02b8be0aca3cfc214499bbc5cc906fdc302a0f0258acd7f70f97050da5294",
+      "bytes": 3423
+    },
+    "browser-live-agent-7/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-7/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-7/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "486b9736199789d1651ac1d729199ed5a67cd62163dcad22e3cdbd567da3b0d8",
+      "bytes": 18366
+    },
+    "browser-live-agent-7/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "abebe1f116ff182c08fe5f13bf585cc1ee4bef71c0df58307c5f231163634714",
+      "bytes": 82777
+    },
+    "browser-live-agent-7/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "adc41f624a7ec792f6e72b324002b20922ad54a913d1a4041a6a176d1bebfdd9",
+      "bytes": 12967
+    },
+    "browser-live-agent-7/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "60a38f988a58fe81d5566733c580e61a9889357170e3d0a1a5cec47003505ff7",
+      "bytes": 909539
+    },
+    "browser-live-agent-8/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-8/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-8/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "4550c56134fde2bf7f0d1062b21a4afb35c12cd064de3181915a1dbf0d6390d2",
+      "bytes": 18366
+    },
+    "browser-live-agent-8/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "d0b94fa90c7f59da1cbe60b0cf00f6645e27c70300dc6a71fe0e47de6902cc8f",
+      "bytes": 90488
+    },
+    "browser-live-agent-8/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "26ee496319a2f5688de217ec2db942d4c3407c27448cf2273be93b96a58f863f",
+      "bytes": 12967
+    },
+    "browser-live-agent-8/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "b24b1932c0853e4fb198f67eda5909e10a7de537808ca9609f2a9bb60e2c1da9",
+      "bytes": 900946
+    },
+    "browser-live-agent-9/.last-run.json": {
+      "sha256": "85e238feec4f3e1bb64c6c946e791dff8629c4d27fdaeecdd7bf8f1fb404a09d",
+      "bytes": 96
+    },
+    "browser-live-agent-9/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-9/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/error-context.md": {
+      "sha256": "f0665e99a161a9773b05f92998ee292a097244fd36ee9daa2fb84f2b6fd35c2b",
+      "bytes": 24164
+    },
+    "browser-live-agent-9/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "fb196592d9e609dc41c9f278992e3a600cc17d933892046f4c439626c55f21e9",
+      "bytes": 83528
+    },
+    "browser-live-agent-9/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "22d02cab62f68d148276273a375622379b830f1c96ff73c29154de03542fdb26",
+      "bytes": 14132
+    },
+    "browser-live-agent-9/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/trace.zip": {
+      "sha256": "96f65489d17e30c4483fa36fc6fb260f61cf5062cda5c6255b1a90fdc27817ad",
+      "bytes": 999848
+    },
+    "browser-live-agent-final/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-live-agent-final/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/controller.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "browser-live-agent-final/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/probe.json": {
+      "sha256": "c598b1173ca463e55047742c85f9c518b06b93664dff8fb075a67810926e226f",
+      "bytes": 250278
+    },
+    "browser-live-agent-final/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/router.log": {
+      "sha256": "79e3d3284d4a426fc649beca1b3340189169c76f72271099baa19e7a19491c52",
+      "bytes": 27340
+    },
+    "browser-live-agent-final/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/source-wire.json": {
+      "sha256": "92efa249a3bd51afb60ed7d999eba53f464efc4858a79843798ed5726885cb47",
+      "bytes": 76408
+    },
+    "browser-live-agent-final/live-agent-actual-live-Sou-23ead-ifecycle-and-CLI-MCP-parity/worktrees.json": {
+      "sha256": "9ddd7c835b47d3f0d94c5d8b9e9a7fb6812ddc335f495416370260fc1121da88",
+      "bytes": 3093
+    },
+    "browser-raw-path-final/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-raw-path-final/native-real-native-targets-paging-and-standalone-read-parity/image-first.png": {
+      "sha256": "f058d4b3a055090ba55f8dce471ff8b0cbc0621fb46592727b53e1054df22b6a",
+      "bytes": 81456
+    },
+    "browser-raw-path-final/native-real-native-targets-paging-and-standalone-read-parity/native-last.png": {
+      "sha256": "09a4f484706eb2ed0263ea8b687dd10e4964ce772a802881aa323fc8a621470b",
+      "bytes": 117075
+    },
+    "browser-raw-path-final/native-real-native-targets-paging-and-standalone-read-parity/requests.json": {
+      "sha256": "daef0f4bc8a93d158a0576e12aafc7dedb41f202fbf10f1c5ae25e9b4d3fad78",
+      "bytes": 340823
+    },
+    "browser-raw-path-final/native-real-native-targets-paging-and-standalone-read-parity/router.log": {
+      "sha256": "d61a5f5e087d6cc35e04e714ecd953f6740812f5fe946c24300edcfb4c7871fe",
+      "bytes": 15306
+    },
+    "browser-raw-path-final/native-real-native-targets-paging-and-standalone-read-parity/unicode-caret.png": {
+      "sha256": "82ef154e8cb850c31a7ecf014520b7d775f16330c04696a69a4bee230f1b48e6",
+      "bytes": 110238
+    },
+    "build/make.stderr": {
+      "sha256": "da958a80ed4cfbf76968953eadb23630cca80393dfdc1f9b9cf4aa59549d0957",
+      "bytes": 538
+    },
+    "build/make.stdout": {
+      "sha256": "a9560fc8bf1680be4e95d86399ef2306b175f8916bfec283f49ef73cfe38e2b3",
+      "bytes": 11081
+    },
+    "frontend-tests.stderr": {
+      "sha256": "c01e360d2dac8d586ae3521dae038e6ddf541e0894f00ca24dd959c46801182e",
+      "bytes": 149
+    },
+    "frontend-tests.stdout": {
+      "sha256": "c55ee8014dcf07afa01e5448e7565a7832233ad14c8e6a7ef51e8510b7fee3a3",
+      "bytes": 397
+    },
+    "frontend-typecheck.stderr": {
+      "sha256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92",
+      "bytes": 15
+    },
+    "frontend-typecheck.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "live-agent-1.stderr": {
+      "sha256": "984498d3f087b2f5c2be1004308fc2ae0c59d30eba523a0e2507350af3b61100",
+      "bytes": 515
+    },
+    "live-agent-1.stdout": {
+      "sha256": "7b8bf30990bf2a1e6c30b277fbab50230c462a037c7ea6fec6d8971684801cd3",
+      "bytes": 2961
+    },
+    "live-agent-10.stderr": {
+      "sha256": "571b1530d567d32830fec7c8a636e024fe7172eb08a713cbaa922b165c3006a7",
+      "bytes": 523
+    },
+    "live-agent-10.stdout": {
+      "sha256": "20c3075c7741d006f1113a3b3c973fd99281f5b5f1d7bb734340aee7f8414391",
+      "bytes": 3015
+    },
+    "live-agent-11.stderr": {
+      "sha256": "e69c6307d3c7cb7618cb62296bc98413c83d345fe721f40bfefb38ca74276117",
+      "bytes": 523
+    },
+    "live-agent-11.stdout": {
+      "sha256": "dc15a071f3776e870e1439971541a1f84058ca0bc8757dc48a5754b88204f274",
+      "bytes": 3015
+    },
+    "live-agent-12.stderr": {
+      "sha256": "6f56f891a850e8d506db7bf1685be0b11a332132ae3426ab208ae38c7ed1018f",
+      "bytes": 523
+    },
+    "live-agent-12.stdout": {
+      "sha256": "936391b028017f99df601347f4d364d7b3b5e84df0a88e660cd5e4db73b90efb",
+      "bytes": 227
+    },
+    "live-agent-13.stderr": {
+      "sha256": "8caa337fe3e9ef4318bbb1fe0df14dd3c6137396a4a2e072e3533bd7cf544ed6",
+      "bytes": 515
+    },
+    "live-agent-13.stdout": {
+      "sha256": "ec529f2d63a30b7764907db4fb57bdeb0ebc3b4f63c89591b1de2e42be3c47a2",
+      "bytes": 2794
+    },
+    "live-agent-14.stderr": {
+      "sha256": "cbd57d8c42e736b98c447dab25e19fc055f73c63abd7d379e8130b84d8a41a2b",
+      "bytes": 523
+    },
+    "live-agent-14.stdout": {
+      "sha256": "26e5a4f7ef6bf862408aedc8a9cd7a0e533b76f85cb656b655ee2a6feacd2d86",
+      "bytes": 227
+    },
+    "live-agent-2.stderr": {
+      "sha256": "eb89a98df9e73c97af34c6c72eb3b417c6b8f3365316a4c82e9aad7e3795aaf7",
+      "bytes": 515
+    },
+    "live-agent-2.stdout": {
+      "sha256": "7cb04384e38fd6f6ebad445532560f2e1f71163360fac46016d7f4eb580b92da",
+      "bytes": 2961
+    },
+    "live-agent-3.stderr": {
+      "sha256": "357dc342eea8c8fbf8e101d8f81ea5ac2746ca5b64eb803f1c31d397109b232f",
+      "bytes": 515
+    },
+    "live-agent-3.stdout": {
+      "sha256": "c3ce0f735e63dd4b88f40f0b425e78ee8f58c13eeb06b0c8f4725163507f1f26",
+      "bytes": 2961
+    },
+    "live-agent-4.stderr": {
+      "sha256": "2e731b40e6fb35e2e27f733acac7c141023e6db32fd7606d8e692b1e582b69cf",
+      "bytes": 515
+    },
+    "live-agent-4.stdout": {
+      "sha256": "b3812e4a1558335423b65e4035462346142a51708e90c80fa03475a12e5ef99f",
+      "bytes": 2961
+    },
+    "live-agent-5.stderr": {
+      "sha256": "b908a5f059288fe8a5b22682f6734a07ed0587392f691b3e499d7e866d0ddfdd",
+      "bytes": 515
+    },
+    "live-agent-5.stdout": {
+      "sha256": "a09f0baeefb49ba3713f415aa2ec1cfa72a18e2dea43c3cbb3d5c2ab69745493",
+      "bytes": 2961
+    },
+    "live-agent-6.stderr": {
+      "sha256": "79c76a2e41e780b49ab46b46d7b97c5137b6fe0cdc44d87feb21000ccab19558",
+      "bytes": 523
+    },
+    "live-agent-6.stdout": {
+      "sha256": "7ac3a1ecda9d75cbb088cf22ca68948734924464356c3119ed28bf71f2bdddc2",
+      "bytes": 227
+    },
+    "live-agent-7.stderr": {
+      "sha256": "a72449a8b7da24a181f81fe5e3d0d86d6cc2e567a6689d8810fdabd4fa33c022",
+      "bytes": 515
+    },
+    "live-agent-7.stdout": {
+      "sha256": "425ecae772d3e75289f53227389967575618ce6e38fca3a638df5901b90b8891",
+      "bytes": 3118
+    },
+    "live-agent-8.stderr": {
+      "sha256": "2bf2186d5a880edbac7c5e04b8ed6ccb3400e0e08f3554175529255412a8cf7b",
+      "bytes": 515
+    },
+    "live-agent-8.stdout": {
+      "sha256": "91b7e93e22a4960896fcfb89df86be5b7a3e513306969d49039a8c91ec14862b",
+      "bytes": 3118
+    },
+    "live-agent-9.stderr": {
+      "sha256": "84b16d4fce40fa207d0f56d5696083701291cae2fc3b44abb1582ed94694e193",
+      "bytes": 515
+    },
+    "live-agent-9.stdout": {
+      "sha256": "af8da06c9208e1b8b323bf89a3221a4e6e33fed445b5e8359e6cee98ef234462",
+      "bytes": 4138
+    },
+    "live-agent-final.stderr": {
+      "sha256": "7d2048cd8d72908650df23a0656e39eafa8fa0d915e411875fb1a41cbcb7d9ec",
+      "bytes": 523
+    },
+    "live-agent-final.stdout": {
+      "sha256": "370a70d0f12e59680e7cfbcb2e43a12cc979bf70b3e6587f14848a3b5e77b5ed",
+      "bytes": 227
+    },
+    "provenance.json": {
+      "sha256": "027e720434e40714f8b8074789fb2c7b8ff81d065e5afcc785af2ca7bf38e6b6",
+      "bytes": 4172
+    },
+    "provided-agent.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "provided-agent.stdout": {
+      "sha256": "3114688e5f9ff5061cd62849d8bac7e769afa2e858ea59d78434b0923a30ec72",
+      "bytes": 55808
+    },
+    "provided-core.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "provided-core.stdout": {
+      "sha256": "06fcca5f3224c6dd196ba09baa9d891d508f156290c135a62e76e138eb888614",
+      "bytes": 3620
+    },
+    "provided-root.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "provided-root.stdout": {
+      "sha256": "216325538acd856d946837ddb3b1b36f70eb64c0641dd2d9ef2226ff975aa67c",
+      "bytes": 54436
+    },
+    "raw-path-final.stderr": {
+      "sha256": "95874659141be9f816f7792668af17416aacb7e4558c573cfdf2aa2f98fb9216",
+      "bytes": 492
+    },
+    "raw-path-final.stdout": {
+      "sha256": "f56cc6b33aaf94236b5adfbd9de3fe6ec19802337021d18381e52bcef3380766",
+      "bytes": 202
+    },
+    "schema.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "schema.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  },
+  "limits": [
+    "Wrong-root message differs across adapter rejection boundaries; code/retryability equal.",
+    "Clock expiry and postcommit transport-loss proof use supplied regression hooks, not live24h or independently timed crash.",
+    "Actual Places-owned editor protection; agent-owned refusal via supplied SDK regression.",
+    "No architecture/remote/paid-inference/M1 rerun claim; root build owner covers packaging/cross builds."
+  ]
+}
