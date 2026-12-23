@@ -1,0 +1,292 @@
+{
+  "status": "PASS",
+  "scope": "Preserved original v5 indexes; binary-refresh regression only",
+  "candidate": {
+    "api_reference_commit": "09b9986ce612df3568f0804d983c5e17227e64bf",
+    "binary": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/codeindex",
+    "binary_sha256": "3f5a64f096a01c3e8edb70fef92efb2ea8d3b03c5b1c20ab173afd8e2c9287cd",
+    "binary_size": 32436103,
+    "driver_commit": "2cff355c0ffdf1892800e3ae98d386a9edbb9181",
+    "helper": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/oracle",
+    "helper_sha256": "b6603e7eb8d4b2c3c62168c56ac500cdb68a40de5ed9894c3c318fdc27b074f5",
+    "helper_source_sha256": "971e540a989f9aa120ed53789aa564811cd21a0148f5beecb4f77615b34bd5d3",
+    "module": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/product-72332858/codeindex",
+    "module_tree": "46c42ab77dbf89a8d1ce44b316fc774a5a8d6100",
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "source_commit": "7233285855a4e77245a242529ce37d33e7812e33",
+    "source_tree": "e49ab5c0a5174bcc6f30151175587971d78fb46d"
+  },
+  "runtime_report": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/report.json",
+  "results": [
+    {
+      "project": "wash",
+      "status": "PASS",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/wash",
+      "original_index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/ingest-2eeaa0db-2/indexes/wash/index.sqlite",
+      "backup": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/backups/wash.sqlite",
+      "baseline_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0008-wash-before-export/stdout",
+        "revision": "52c85adc33f113b01ada0e4259ea6fd8ce6a6c8eab85d2ccebfefc82c80972ef",
+        "sha256": "7e1c1f85a5a2257df21618ffc5304896c4818a1a754f28967d9044048056ff41"
+      },
+      "backup_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0009-wash-backup-export/stdout",
+        "revision": "52c85adc33f113b01ada0e4259ea6fd8ce6a6c8eab85d2ccebfefc82c80972ef",
+        "sha256": "7e1c1f85a5a2257df21618ffc5304896c4818a1a754f28967d9044048056ff41"
+      },
+      "phases": [
+        {
+          "verify": false,
+          "revision": "52c85adc33f113b01ada0e4259ea6fd8ce6a6c8eab85d2ccebfefc82c80972ef",
+          "read": 188,
+          "reused": 2507,
+          "discovered": 2590,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0013-wash-unchanged-export/stdout",
+            "revision": "52c85adc33f113b01ada0e4259ea6fd8ce6a6c8eab85d2ccebfefc82c80972ef",
+            "sha256": "7e1c1f85a5a2257df21618ffc5304896c4818a1a754f28967d9044048056ff41"
+          }
+        },
+        {
+          "verify": true,
+          "revision": "52c85adc33f113b01ada0e4259ea6fd8ce6a6c8eab85d2ccebfefc82c80972ef",
+          "read": 2587,
+          "reused": 2507,
+          "discovered": 2590,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0015-wash-verify-export/stdout",
+            "revision": "52c85adc33f113b01ada0e4259ea6fd8ce6a6c8eab85d2ccebfefc82c80972ef",
+            "sha256": "7e1c1f85a5a2257df21618ffc5304896c4818a1a754f28967d9044048056ff41"
+          }
+        }
+      ]
+    },
+    {
+      "project": "redoubt",
+      "status": "PASS",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/redoubt",
+      "original_index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/ingest-2eeaa0db-2/indexes/redoubt/index.sqlite",
+      "backup": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/backups/redoubt.sqlite",
+      "baseline_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0016-redoubt-before-export/stdout",
+        "revision": "218e4f8cca5c7c005d2d2f11594095a29ba0f445c51f03814b4dbe5afff7b2ab",
+        "sha256": "f924b8271e5ff3a17f815852c8e9999a1f7b95b80fc1a801c83883e5975e443e"
+      },
+      "backup_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0017-redoubt-backup-export/stdout",
+        "revision": "218e4f8cca5c7c005d2d2f11594095a29ba0f445c51f03814b4dbe5afff7b2ab",
+        "sha256": "f924b8271e5ff3a17f815852c8e9999a1f7b95b80fc1a801c83883e5975e443e"
+      },
+      "phases": [
+        {
+          "verify": false,
+          "revision": "218e4f8cca5c7c005d2d2f11594095a29ba0f445c51f03814b4dbe5afff7b2ab",
+          "read": 1055,
+          "reused": 6011,
+          "discovered": 6919,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0021-redoubt-unchanged-export/stdout",
+            "revision": "218e4f8cca5c7c005d2d2f11594095a29ba0f445c51f03814b4dbe5afff7b2ab",
+            "sha256": "f924b8271e5ff3a17f815852c8e9999a1f7b95b80fc1a801c83883e5975e443e"
+          }
+        },
+        {
+          "verify": true,
+          "revision": "218e4f8cca5c7c005d2d2f11594095a29ba0f445c51f03814b4dbe5afff7b2ab",
+          "read": 6690,
+          "reused": 6011,
+          "discovered": 6919,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0023-redoubt-verify-export/stdout",
+            "revision": "218e4f8cca5c7c005d2d2f11594095a29ba0f445c51f03814b4dbe5afff7b2ab",
+            "sha256": "f924b8271e5ff3a17f815852c8e9999a1f7b95b80fc1a801c83883e5975e443e"
+          }
+        }
+      ]
+    },
+    {
+      "project": "flask",
+      "status": "PASS",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/flask",
+      "original_index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/ingest-2eeaa0db-2/indexes/flask/index.sqlite",
+      "backup": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/backups/flask.sqlite",
+      "baseline_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0024-flask-before-export/stdout",
+        "revision": "216b8314b0fc9e1f6cfb547d35246ed075689e9a4cb385c05903dcb9c2a98730",
+        "sha256": "4cd19d9af0df67db26561a3d0c0bb3284232aafcc15ab1c3dc0c142887e1c7e8"
+      },
+      "backup_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0025-flask-backup-export/stdout",
+        "revision": "216b8314b0fc9e1f6cfb547d35246ed075689e9a4cb385c05903dcb9c2a98730",
+        "sha256": "4cd19d9af0df67db26561a3d0c0bb3284232aafcc15ab1c3dc0c142887e1c7e8"
+      },
+      "phases": [
+        {
+          "verify": false,
+          "revision": "216b8314b0fc9e1f6cfb547d35246ed075689e9a4cb385c05903dcb9c2a98730",
+          "read": 130,
+          "reused": 231,
+          "discovered": 236,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0029-flask-unchanged-export/stdout",
+            "revision": "216b8314b0fc9e1f6cfb547d35246ed075689e9a4cb385c05903dcb9c2a98730",
+            "sha256": "4cd19d9af0df67db26561a3d0c0bb3284232aafcc15ab1c3dc0c142887e1c7e8"
+          }
+        },
+        {
+          "verify": true,
+          "revision": "216b8314b0fc9e1f6cfb547d35246ed075689e9a4cb385c05903dcb9c2a98730",
+          "read": 236,
+          "reused": 231,
+          "discovered": 236,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0031-flask-verify-export/stdout",
+            "revision": "216b8314b0fc9e1f6cfb547d35246ed075689e9a4cb385c05903dcb9c2a98730",
+            "sha256": "4cd19d9af0df67db26561a3d0c0bb3284232aafcc15ab1c3dc0c142887e1c7e8"
+          }
+        }
+      ]
+    },
+    {
+      "project": "ripgrep",
+      "status": "PASS",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/ripgrep",
+      "original_index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/ingest-2eeaa0db-2/indexes/ripgrep/index.sqlite",
+      "backup": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/backups/ripgrep.sqlite",
+      "baseline_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0032-ripgrep-before-export/stdout",
+        "revision": "0180ab02ed40001489ff2515318b1ccfbadf9f51e4c1151627dbf824ef7ce510",
+        "sha256": "9e312e99c1f759269d89a42b073c6132c127777cf1faebecb15495bff82fa114"
+      },
+      "backup_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0033-ripgrep-backup-export/stdout",
+        "revision": "0180ab02ed40001489ff2515318b1ccfbadf9f51e4c1151627dbf824ef7ce510",
+        "sha256": "9e312e99c1f759269d89a42b073c6132c127777cf1faebecb15495bff82fa114"
+      },
+      "phases": [
+        {
+          "verify": false,
+          "revision": "0180ab02ed40001489ff2515318b1ccfbadf9f51e4c1151627dbf824ef7ce510",
+          "read": 44,
+          "reused": 222,
+          "discovered": 231,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0037-ripgrep-unchanged-export/stdout",
+            "revision": "0180ab02ed40001489ff2515318b1ccfbadf9f51e4c1151627dbf824ef7ce510",
+            "sha256": "9e312e99c1f759269d89a42b073c6132c127777cf1faebecb15495bff82fa114"
+          }
+        },
+        {
+          "verify": true,
+          "revision": "0180ab02ed40001489ff2515318b1ccfbadf9f51e4c1151627dbf824ef7ce510",
+          "read": 230,
+          "reused": 222,
+          "discovered": 231,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0039-ripgrep-verify-export/stdout",
+            "revision": "0180ab02ed40001489ff2515318b1ccfbadf9f51e4c1151627dbf824ef7ce510",
+            "sha256": "9e312e99c1f759269d89a42b073c6132c127777cf1faebecb15495bff82fa114"
+          }
+        }
+      ]
+    },
+    {
+      "project": "vite",
+      "status": "PASS",
+      "root": "/home/mcloonan/wash/tmp/source-graph-corpus/vite",
+      "original_index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/ingest-2eeaa0db-2/indexes/vite/index.sqlite",
+      "backup": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/backups/vite.sqlite",
+      "baseline_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0040-vite-before-export/stdout",
+        "revision": "e5e2de82a31f579d1bb70a92350cb48f912e77a29802d8de9f277a95d2a2a699",
+        "sha256": "ec262bf624e7aa6e2c9aabfa73cc9aac86815cb15c82a6ba2a1ff5f5ad300e08"
+      },
+      "backup_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0041-vite-backup-export/stdout",
+        "revision": "e5e2de82a31f579d1bb70a92350cb48f912e77a29802d8de9f277a95d2a2a699",
+        "sha256": "ec262bf624e7aa6e2c9aabfa73cc9aac86815cb15c82a6ba2a1ff5f5ad300e08"
+      },
+      "phases": [
+        {
+          "verify": false,
+          "revision": "e5e2de82a31f579d1bb70a92350cb48f912e77a29802d8de9f277a95d2a2a699",
+          "read": 545,
+          "reused": 2973,
+          "discovered": 3069,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0045-vite-unchanged-export/stdout",
+            "revision": "e5e2de82a31f579d1bb70a92350cb48f912e77a29802d8de9f277a95d2a2a699",
+            "sha256": "ec262bf624e7aa6e2c9aabfa73cc9aac86815cb15c82a6ba2a1ff5f5ad300e08"
+          }
+        },
+        {
+          "verify": true,
+          "revision": "e5e2de82a31f579d1bb70a92350cb48f912e77a29802d8de9f277a95d2a2a699",
+          "read": 3063,
+          "reused": 2973,
+          "discovered": 3069,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0047-vite-verify-export/stdout",
+            "revision": "e5e2de82a31f579d1bb70a92350cb48f912e77a29802d8de9f277a95d2a2a699",
+            "sha256": "ec262bf624e7aa6e2c9aabfa73cc9aac86815cb15c82a6ba2a1ff5f5ad300e08"
+          }
+        }
+      ]
+    },
+    {
+      "project": "aged-midnight",
+      "status": "PASS",
+      "root": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-repro-2eeaa0db/source",
+      "original_index": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-repro-2eeaa0db-aged/index.sqlite",
+      "backup": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/backups/aged-midnight.sqlite",
+      "baseline_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0048-aged-midnight-before-export/stdout",
+        "revision": "40c0ce31ceca9de70aeea83b2206e8f644869491c24f925458f00e6da6203535",
+        "sha256": "66feee141cedfed292e1e6e2fea038de671948a38d0e275c71f736b4d92682b1"
+      },
+      "backup_export": {
+        "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0049-aged-midnight-backup-export/stdout",
+        "revision": "40c0ce31ceca9de70aeea83b2206e8f644869491c24f925458f00e6da6203535",
+        "sha256": "66feee141cedfed292e1e6e2fea038de671948a38d0e275c71f736b4d92682b1"
+      },
+      "phases": [
+        {
+          "verify": false,
+          "revision": "40c0ce31ceca9de70aeea83b2206e8f644869491c24f925458f00e6da6203535",
+          "read": 0,
+          "reused": 0,
+          "discovered": 1,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0053-aged-midnight-unchanged-export/stdout",
+            "revision": "40c0ce31ceca9de70aeea83b2206e8f644869491c24f925458f00e6da6203535",
+            "sha256": "66feee141cedfed292e1e6e2fea038de671948a38d0e275c71f736b4d92682b1"
+          }
+        },
+        {
+          "verify": true,
+          "revision": "40c0ce31ceca9de70aeea83b2206e8f644869491c24f925458f00e6da6203535",
+          "read": 1,
+          "reused": 0,
+          "discovered": 1,
+          "deleted": 0,
+          "export": {
+            "file": "/home/mcloonan/wash/.wash/local/runtime/146065925327ececa72cd1f9e2656a5d/refresh-retest-72332858/commands/0055-aged-midnight-verify-export/stdout",
+            "revision": "40c0ce31ceca9de70aeea83b2206e8f644869491c24f925458f00e6da6203535",
+            "sha256": "66feee141cedfed292e1e6e2fea038de671948a38d0e275c71f736b4d92682b1"
+          }
+        }
+      ]
+    }
+  ]
+}
