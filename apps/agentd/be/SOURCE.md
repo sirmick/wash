@@ -133,3 +133,40 @@ Evidence under the agent runtime `source-evidence/`:
 `dependency-agent-sdk-race.log`, `dependency-agent-final-race.log`, and
 `dependency-core-timeout-race.log`. Earlier integration limitations remain:
 the pipe fixture supplies attestation rather than running the installed router.
+
+## Reviewer permission fallback correction
+
+QA `m2-agent-codex-foreign-read` identified a final-decision bypass: rejecting
+Codex Source trust still allowed the reviewer fallback to treat a foreign MCP
+call with kind=read as a builtin because it lacked Claude metadata. The new
+`TestReviewerFinalPermissionMatrix` reproduced that failure before the fix.
+
+The final reviewer fallback now checks MCP markers, unknown provider MCP
+metadata, MCP tool names and server/tool input wrappers before permitting
+builtin read/search. Malformed/duplicate metadata is refused. The existing
+workspace tool allowlist remains the only coordination exception there;
+trusted Source dispatch keeps its separate reserved-name/bound-session check.
+Conflicting MCP metadata cannot borrow those exceptions. Ordinary non-MCP
+extension metadata still permits genuine builtin reads/searches. No new foreign
+server or kind-based permission was added, and explicit deny still wins.
+
+The final `RequestPermission` matrix covers Codex and Claude, all six Source
+reads across read/search/execute labels, Source scan/open/enrichment rejection,
+foreign/read-kind spoofing, unknown/malformed/duplicate metadata, unmarked MCP
+wrappers, existing workspace coordination, configured/forbidden workspace
+calls, unbound Source, genuine builtin reads/searches, and explicit denial with
+host auto-approval enabled.
+
+PASS: full actual-worker-enabled `go test -race -v ./apps/agentd/be -count=1`
+with the corrected worker and toolchain/environment from the dependency section.
+The real ACP/MCP lifecycle, worktree/index invariance, timeout and liveness tests
+remain passing. PASS: the independent reviewer's exact overlay regression
+`TestIndependentCodexForeignMCPReadKindDenied` and approval-queue allow/deny
+regression `TestIndependentSourceApprovalQueue`, under the race detector.
+Overlay source: `/home/mcloonan/wash/.wash/local/runtime/7f9a676836771f0f9406285f9dd80c6f/source_review_test.go`.
+
+Evidence in the agent runtime `source-evidence/`: `reviewer-matrix-before.log`
+(expected failing reproduction), `reviewer-matrix-after.log`,
+`reviewer-fix-full-race.log`, `reviewer-independent-overlay-race.log`, and
+`reviewer-overlay.json`. No service, SDK, core, native or UI files were edited
+for this correction. Existing runtime and provider limitations remain unchanged.

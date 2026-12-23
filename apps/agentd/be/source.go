@@ -359,9 +359,13 @@ func (h *hosted) sourcePermissionCall(tc acp.ToolCall) (p.CallRequest, bool) {
 	if !h.sourceBound.Load() {
 		return p.CallRequest{}, false
 	}
+	metadata, valid := permissionMetadata(tc.Meta)
+	if !valid {
+		return p.CallRequest{}, false
+	}
 	meta, ok := claudeToolMeta(tc)
 	const prefix = "mcp__wash_source__source_"
-	if ok && meta.Server.Name == sourceServerName && meta.Server.Source == "dynamic" && strings.HasPrefix(meta.Tool, prefix) {
+	if ok && metadata["claudeCode"] != nil && !permissionMCPMetadataExcept(metadata, "claudeCode") && meta.Server.Name == sourceServerName && meta.Server.Source == "dynamic" && strings.HasPrefix(meta.Tool, prefix) {
 		op := strings.TrimPrefix(meta.Tool, prefix)
 		args := tc.RawInput
 		if len(args) == 0 {
@@ -372,7 +376,7 @@ func (h *hosted) sourcePermissionCall(tc acp.ToolCall) (p.CallRequest, bool) {
 	// Codex ACP's recorded wire uses an explicit MCP marker and a wrapped
 	// server/tool/arguments input. Do not infer trust from kind=read/execute.
 	// This server name is reserved before any user MCP is supplied to ACP.
-	if h.agent == "codex" {
+	if h.agent == "codex" && metadata["is_mcp_tool_call"] == true && !permissionMCPMetadataExcept(metadata, "is_mcp_tool_call") {
 		var marker struct {
 			MCP bool `json:"is_mcp_tool_call"`
 		}
