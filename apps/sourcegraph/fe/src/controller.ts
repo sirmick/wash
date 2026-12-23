@@ -1,0 +1,136 @@
+import type * as S from './generated/source';
+export type Requests = {
+    overview: S.OverviewRequest;
+    inspect: S.InspectRequest;
+    search: S.SearchRequest;
+    related: S.RelatedRequest;
+    history: S.HistoryRequest;
+    status: S.StatusRequest;
+    scan: S.ScanRequest;
+    open: S.OpenRequest;
+};
+export type Results = {
+    overview: S.OverviewResult;
+    inspect: S.InspectResult;
+    search: S.SearchResult;
+    related: S.RelatedResult;
+    history: S.HistoryResult;
+    status: S.StatusResult;
+    scan: S.ScanResult;
+    open: S.OpenResult;
+};
+export type View = 'overview' | 'search' | 'related' | 'history';
+export interface Saved {
+    root: string;
+    binding: string;
+    view: View;
+    query: string;
+    selection: string;
+    jobID: string;
+}
+export const initial: Saved = { root: '', binding: '', view: 'overview', query: '', selection: '', jobID: '' };
+export function display(v: S.Text | undefined): string { return v === undefined ? '' : typeof v === 'string' ? JSON.stringify(v).slice(1, -1) : `base64:${v.base64}`; }
+export function ancestors(path: S.Path): S.Path[] {
+    const bytes = typeof path === 'string' ? path : atob(path.base64);
+    const out: S.Path[] = ['.'];
+    for (let i = 0; i < bytes.length; i++)
+        if (bytes[i] === '/')
+            out.push(typeof path === 'string' ? bytes.slice(0, i) : { base64: btoa(bytes.slice(0, i)) });
+    return out;
+}
+export const terminal = (j: S.WireJob) => ['succeeded', 'failed', 'canceled'].includes(j.state);
+export class Client {
+    private serial = 0;
+    private detached = false;
+    private pending = new Map<string, {
+        resolve: (r: S.WireSDKResponse) => void;
+        reject: (e: unknown) => void;
+        timer: ReturnType<typeof setTimeout>;
+    }>();
+    constructor(private send: (m: S.WireSDKRequest) => void, readonly job: (j: S.WireJob) => void) { }
+    receive(m: S.WireSDKResponse) {
+        if (m.kind === 'source_job' && m.job) {
+            this.job(m.job);
+            return;
+        }
+        const p = m.id ? this.pending.get(m.id) : undefined;
+        if (!p)
+            return;
+        clearTimeout(p.timer);
+        this.pending.delete(m.id!);
+        m.error ? p.reject(m.error) : p.resolve(m);
+    }
+    request(m: Omit<S.WireSDKRequest, 'id'>): Promise<S.WireSDKResponse> {
+        if (this.detached)
+            return Promise.reject({ code: 'detached', message: 'Window detached', retryable: false });
+        const id = `ui-${++this.serial}`;
+        return new Promise((resolve, reject) => { const timer = setTimeout(() => { this.pending.delete(id); reject({ code: 'io_failure', message: 'Service response unavailable; reconnect to check the job. No action was replayed.', retryable: false }); }, 15000); this.pending.set(id, { resolve, reject, timer }); this.send({ ...m, id }); });
+    }
+    async call<K extends keyof Requests>(binding: string, operation: K, args: Requests[K]): Promise<Results[K]> {
+        let r = await this.request({ kind: 'source_call', binding_id: binding, operation, arguments: args });
+        if (!r.job)
+            throw { code: 'io_failure', message: 'Service omitted job', retryable: false };
+        this.job(r.job);
+        while (!terminal(r.job!)) {
+            await new Promise(resolve => setTimeout(resolve, 350));
+            r = await this.request({ kind: 'source_job_get', job_id: r.job!.id });
+            if (!r.job)
+                throw { code: 'io_failure', message: 'Job unavailable', retryable: false };
+            this.job(r.job);
+        }
+        if (r.job!.error)
+            throw r.job!.error;
+        if (r.job!.state !== 'succeeded' || r.job!.result_unavailable || r.job!.result === undefined)
+            throw { code: r.job!.state === 'canceled' ? 'canceled' : 'io_failure', message: r.job!.outcome_unknown ? 'Job outcome unknown; check status.' : 'Job result unavailable. Reload reads explicitly.', retryable: false };
+        return r.job!.result as Results[K];
+    }
+    dispose() { this.detached = true; for (const p of this.pending.values()) {
+        clearTimeout(p.timer);
+        p.reject({ code: 'detached', message: 'Window detached', retryable: false });
+    } this.pending.clear(); }
+}
+// A page belongs to one immutable request (including binding and filters).
+export class Pages<K extends View> {
+    epoch = 0;
+    revision = '';
+    cursor = '';
+    stale = false;
+    result?: Results[K];
+    constructor(readonly operation: K, public binding: string, public args: Requests[K]) { }
+    invalidate() { this.epoch++; }
+    async load(client: Client, more = false): Promise<boolean> {
+        if (more && (this.stale || !this.cursor))
+            return false;
+        const epoch = ++this.epoch;
+        const args = { ...this.args, ...(more ? { revision: this.revision, cursor: this.cursor } : {}) };
+        try {
+            const r = await client.call(this.binding, this.operation, args);
+            if (epoch !== this.epoch)
+                return false;
+            if (more && this.revision !== r.revision) {
+                this.stale = true;
+                throw { code: 'stale_revision', message: 'Revision changed. Reload explicitly.', current_revision: r.revision, retryable: false };
+            }
+            if (more && this.result) {
+                const merged = { ...r } as any;
+                for (const key of ['components', 'entry_points', 'hits', 'edges', 'commits', 'changes'])
+                    if (key in r)
+                        merged[key] = [...((this.result as any)[key] ?? []), ...((r as any)[key] ?? [])];
+                this.result = merged;
+            }
+            else
+                this.result = r;
+            this.revision = r.revision;
+            this.cursor = r.next_cursor ?? '';
+            this.stale = false;
+            return true;
+        }
+        catch (e) {
+            if (epoch !== this.epoch)
+                return false;
+            if ((e as S.APIError).code === 'stale_revision')
+                this.stale = true;
+            throw e;
+        }
+    }
+}
