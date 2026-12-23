@@ -1,8 +1,109 @@
 import { render, fireEvent, cleanup, waitFor } from '@solidjs/testing-library';
 import { afterEach, describe, it, expect } from 'vitest';
 import { App } from './view';
-import type { WireSDKRequest } from './generated/source';
+import type { WireSDKRequest, WireSDKResponse, WireJob } from './generated/source';
 afterEach(cleanup);
+
+function rejoinFixture(respond: (m: WireSDKRequest) => Partial<WireSDKResponse> | null | undefined) {
+    const sent: WireSDKRequest[] = [], host = document.createElement('div');
+    const deliver = (m: WireSDKRequest, reply: Partial<WireSDKResponse>) => host.dispatchEvent(new CustomEvent('wash:msg', { detail: { kind: m.kind + '_ok', id: m.id, ...reply } }));
+    (window as any).wash = { sendAppMsg: (_i: string, m: WireSDKRequest) => {
+        sent.push(m);
+        let reply = respond(m);
+        if (reply === null) return;
+        if (reply === undefined) {
+            if (m.kind === 'source_select_root') { const root = (m.arguments as {root:string}).root; reply = {binding: {binding_id:root,root} as any}; }
+            else if (m.kind === 'source_binding_get' || m.kind === 'source_subscribe') reply = {};
+            else if (m.kind === 'source_call' && m.operation === 'status') reply = {job: {id:'status',binding_id:m.binding_id!,operation:'status',state:'succeeded',sequence:1,started_at:'now',result:{indexed:false}}};
+            else return;
+        }
+        queueMicrotask(() => deliver(m, reply!));
+    } };
+    const r = render(() => <App instance="window" host={host}/>);
+    const choose = (root: string) => { fireEvent.input(r.getByLabelText('Absolute source folder'), {target:{value:root}}); fireEvent.click(r.getByText('Select folder')); };
+    return {sent,host,r,choose,deliver};
+}
+
+it('joins busy owned jobs without resubmitting and retains newer terminal events', async () => {
+    let pendingGet: WireSDKRequest | undefined;
+    const running: WireJob = {id:'active',binding_id:'/repo',operation:'scan',state:'running',sequence:1,started_at:'now'};
+    const f = rejoinFixture(m => {
+        if (m.operation === 'scan') return {error:{code:'busy',message:'executor at capacity',retryable:true},active_job_id:'active'};
+        if (m.kind === 'source_job_get') { pendingGet = m; return null; }
+    });
+    f.choose('/repo');
+    await waitFor(() => expect(f.r.getByText('This folder has no index yet')).toBeTruthy());
+    fireEvent.click(f.r.getByText('Build index'));
+    await waitFor(() => expect(pendingGet).toBeDefined());
+    f.host.dispatchEvent(new CustomEvent('wash:msg', {detail:{kind:'source_job',job:{...running,state:'succeeded',sequence:2}}}));
+    f.deliver(pendingGet!, {job:running});
+    await waitFor(() => expect(f.r.container.textContent).toContain('succeeded'));
+    expect(f.r.getByText('Cancel job').hasAttribute('disabled')).toBe(true);
+    expect(f.sent.filter(m => m.operation === 'scan')).toHaveLength(1);
+    expect(f.sent.some(m => m.kind === 'source_job_cancel')).toBe(false);
+});
+
+it('ignores old job and reconnect responses after changing folders', async () => {
+    let oldGet: WireSDKRequest | undefined, oldRecover: WireSDKRequest | undefined;
+    let deferRecover = false;
+    const f = rejoinFixture(m => {
+        if (m.kind === 'source_select_root' && deferRecover && (m.arguments as any).root === '/old') {oldRecover=m; return null;}
+        if (m.kind === 'source_binding_get' && m.binding_id === '/old') return {active_job_id:'old-job'};
+        if (m.kind === 'source_job_get') {oldGet=m; return null;}
+    });
+    f.choose('/old');
+    await waitFor(() => expect(oldGet).toBeDefined());
+    deferRecover = true;
+    f.host.dispatchEvent(new CustomEvent('wash:reconnected'));
+    await waitFor(() => expect(oldRecover).toBeDefined());
+    f.choose('/new');
+    await waitFor(() => expect(f.r.getByText('This folder has no index yet')).toBeTruthy());
+    f.deliver(oldGet!, {job:{id:'old-job',binding_id:'/old',operation:'scan',state:'running',sequence:1,started_at:'now'}});
+    f.deliver(oldRecover!, {binding:{binding_id:'/old',root:'/old'} as any});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(f.r.getByText('Cancel job').hasAttribute('disabled')).toBe(true);
+    expect(f.r.container.querySelector('footer')?.textContent).toContain('/new');
+    expect(f.r.container.querySelector('footer')?.textContent).not.toContain('old-job');
+    expect(f.sent.filter(m => m.operation === 'status').every(m => m.binding_id === '/new')).toBe(true);
+});
+
+it('refuses discovery responses for a different binding', async () => {
+    const f = rejoinFixture(m => {
+        if (m.kind === 'source_binding_get') return {active_job_id:'foreign'};
+        if (m.kind === 'source_job_get') return {job:{id:'foreign',binding_id:'/other',operation:'scan',state:'running',sequence:1,started_at:'now'}};
+    });
+    f.choose('/repo');
+    await waitFor(() => expect(f.r.getByRole('alert').textContent).toContain('Job does not belong'));
+    expect(f.r.getByText('Cancel job').hasAttribute('disabled')).toBe(true);
+    expect(f.sent.some(m => m.kind === 'source_job_cancel' || m.operation === 'scan')).toBe(false);
+});
+
+it('discovers an owned running job after a new window selects the same root without replay', async () => {
+    const sent: WireSDKRequest[] = [];
+    const host = document.createElement('div');
+    const running = { id: 'owned-scan', binding_id: 'b', operation: 'scan', state: 'running', sequence: 1, started_at: 'now' };
+    (window as any).wash = { sendAppMsg: (_i: string, m: WireSDKRequest) => {
+        sent.push(m);
+        const reply: any = { kind: m.kind + '_ok', id: m.id };
+        if (m.kind === 'source_select_root') reply.binding = { binding_id: 'b', root: '/repo' };
+        else if (m.kind === 'source_binding_get') { reply.binding = { binding_id: 'b', root: '/repo' }; reply.active_job_id = running.id; }
+        else if (m.kind === 'source_job_get') reply.job = running;
+        else if (m.kind === 'source_job_cancel') reply.job = { ...running, state: 'canceled', sequence: 2 };
+        else if (m.kind === 'source_call' && m.operation === 'status') reply.job = { id: 'status', binding_id: 'b', operation: 'status', state: 'succeeded', sequence: 1, started_at: 'now', result: { indexed: false } };
+        else if (m.kind !== 'source_subscribe') return;
+        queueMicrotask(() => host.dispatchEvent(new CustomEvent('wash:msg', { detail: reply })));
+    } };
+    const r = render(() => <App instance="new-window" host={host}/>);
+    fireEvent.input(r.getByLabelText('Absolute source folder'), { target: { value: '/repo' } });
+    fireEvent.click(r.getByText('Select folder'));
+    await waitFor(() => expect(r.getByText('Cancel job').hasAttribute('disabled')).toBe(false));
+    expect(sent.find(m => m.kind === 'source_job_get')?.job_id).toBe('owned-scan');
+    expect(sent.some(m => m.operation === 'scan' || (m.arguments as any)?.enrich)).toBe(false);
+    fireEvent.click(r.getByText('Cancel job'));
+    await waitFor(() => expect(sent.find(m => m.kind === 'source_job_cancel')?.job_id).toBe('owned-scan'));
+    await waitFor(() => expect(r.getByText('Cancel job').hasAttribute('disabled')).toBe(true));
+});
+
 describe('Source window actions', () => {
     it('mounts without scan/history enrichment and renders typed native failures', async () => {
         const sent: WireSDKRequest[] = [];
