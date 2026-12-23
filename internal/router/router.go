@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"github.com/sirmick/wash/internal/activity"
 	"net"
@@ -163,10 +164,12 @@ type Logger func(format string, args ...any)
 // either call Run(ctx) for the full server lifecycle or feed it
 // transports directly via HandleApp/HandleShell for tests.
 type Router struct {
-	cfg    Config
-	reg    *Registry
-	log    Logger
-	assets http.FileSystem // embedded shell-runtime FS; served via TShellAssetRead
+	nativeContext string
+	native        nativeRoutes
+	cfg           Config
+	reg           *Registry
+	log           Logger
+	assets        http.FileSystem // embedded shell-runtime FS; served via TShellAssetRead
 	// shellPacks: see SetShellPacks. nil = every pack ships.
 	shellPacks []string
 
@@ -345,6 +348,7 @@ func NewRouter(cfg Config, reg *Registry, log Logger) *Router {
 	}
 	now := time.Now()
 	return &Router{
+		nativeContext:     rand.Text(),
 		cfg:               cfg,
 		reg:               reg,
 		log:               log,
@@ -613,9 +617,10 @@ func (r *Router) handshakeSession() *wire.Session {
 	// becomes per-app configurable, the value at this site is what
 	// each instance sees.
 	return &wire.Session{
-		Root:         r.cfg.FSRoot,
-		CloseGraceMs: uint32(closeGrace / time.Millisecond),
-		OpenExts:     r.openExts(),
+		NativeContext: r.nativeContext,
+		Root:          r.cfg.FSRoot,
+		CloseGraceMs:  uint32(closeGrace / time.Millisecond),
+		OpenExts:      r.openExts(),
 	}
 }
 
@@ -925,6 +930,7 @@ func (r *Router) bringUp(ctx context.Context, inst *AppInstance) {
 // persisted app-state, and tell shells the window is gone. Shared by
 // all three loop-finished paths. Idempotent for windowless apps.
 func (r *Router) tearDown(inst *AppInstance) {
+	r.nativeGone(inst)
 	// A crashed (unexpected-exit) session app or background service must be
 	// respawnable: clear its one-shot "started" latch so the next
 	// EnsureSessionRunning / EnsureBackgroundAppsRunning brings it back

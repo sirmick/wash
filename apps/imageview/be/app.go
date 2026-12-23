@@ -126,6 +126,7 @@ func onReady(c *sdk.Conn, instanceID string, windowID uint32) {
 	sdk.EnableFilePicker(c)
 
 	bus := sdk.NewBus(c)
+	registerNative(bus)
 
 	// Persist {dir, path} so a reconnect reopens on the same folder/image.
 	sdk.HandlePersist(bus)

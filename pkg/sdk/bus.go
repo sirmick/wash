@@ -86,6 +86,12 @@ type Bus struct {
 	// pending awaits keyed by req_id for Bus.Call. Each waiter
 	// gets the matching reply data on its one-shot channel.
 	pending *pendingCalls[string, map[string]any]
+	// nativePending requires router attestation for the native RPC only.
+	nativePending map[string]bool
+	rawEnabled    bool
+	rawHandlers   map[string]rawHandler
+	rawExpected   map[string]rawExpected
+	rawPending    *pendingCalls[string, rawReply]
 
 	// prevAppMsg / prevAppMsgFrom hold whatever callbacks the app
 	// already installed. The bus chains to them for any kind it
@@ -114,10 +120,14 @@ func (b *Bus) Conn() *Conn { return b.conn }
 // kinds it doesn't handle.
 func NewBus(c *Conn) *Bus {
 	b := &Bus{
-		conn:     c,
-		handlers: map[string]handlerFn{},
-		pending:  newPendingCalls[string, map[string]any](),
+		conn:        c,
+		rawHandlers: map[string]rawHandler{},
+		rawExpected: map[string]rawExpected{},
+		rawPending:  newPendingCalls[string, rawReply](),
+		handlers:    map[string]handlerFn{},
+		pending:     newPendingCalls[string, map[string]any](),
 	}
+	c.rawAppMsg = b.dispatchRaw
 	b.prevAppMsg = c.def.OnAppMsg
 	b.prevAppMsgFrom = c.def.OnAppMsgFrom
 	c.def.OnAppMsg = func(conn *Conn, win uint32, data any) {
@@ -142,6 +152,12 @@ func (b *Bus) dispatch(c *Conn, win uint32, data any, from *wire.Sender) {
 	}
 	// Pending-reply waiter (Bus.Call). Match on req_id; consume.
 	if reqID, _ := m["req_id"].(string); reqID != "" {
+		b.mu.RLock()
+		native := b.nativePending[reqID]
+		b.mu.RUnlock()
+		if native && (from == nil || from.AppID != "com.wash.router" || from.InstanceID != "") {
+			return
+		}
 		if b.pending.resolve(reqID, m) {
 			return
 		}
@@ -196,6 +212,9 @@ func (b *Bus) fallback(c *Conn, win uint32, data any, from *wire.Sender) {
 func (b *Bus) register(kind string, h handlerFn) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if _, exists := b.rawHandlers[kind]; exists {
+		panic(fmt.Sprintf("sdk.Bus: kind %q already registered raw", kind))
+	}
 	if _, exists := b.handlers[kind]; exists {
 		panic(fmt.Sprintf("sdk.Bus: kind %q already registered", kind))
 	}
