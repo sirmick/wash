@@ -36,6 +36,55 @@ function rejoinFixture(respond: (m: WireSDKRequest) => Partial<WireSDKResponse> 
     return {sent,host,r,choose,deliver};
 }
 
+it('keeps blank searches local across tab changes, form submissions and restore', async () => {
+    const f = rejoinFixture(m => {
+        if (m.kind !== 'source_call') return;
+        const result = m.operation === 'status' ? { indexed: true } : { components: [], entry_points: [] };
+        return { job: {id: m.id!, binding_id: '/repo', operation:m.operation!, state:'succeeded', sequence:1, started_at:'now', result} };
+    });
+    f.choose('/repo');
+    await waitFor(() => expect(f.r.getByText('Entry points')).toBeTruthy());
+    fireEvent.click(f.r.getByRole('tab', {name:'Search'}));
+    const field = f.r.getByLabelText('Search source');
+    fireEvent.input(field, {target:{value:'  '}});
+    expect(f.r.getByRole('button', {name:'Search'}).hasAttribute('disabled')).toBe(true);
+    fireEvent.submit(field.closest('form')!);
+    f.host.dispatchEvent(new CustomEvent('wash:state', {detail: {root:'/repo', binding:'/repo', view:'search', query:'', selection:'', jobID:''}}));
+    await waitFor(() => expect(f.sent.filter(m => m.operation === 'status')).toHaveLength(2));
+    expect(f.sent.some(m => m.operation === 'search')).toBe(false);
+    expect(f.r.queryByRole('alert')).toBeNull();
+});
+
+it('can still open the index when a saved job has expired', async () => {
+    const f = rejoinFixture(m => {
+        if (m.kind === 'source_job_get') return {error:{code:'invalid_argument',message:'job unavailable or expired',retryable:false}};
+        if (m.kind !== 'source_call') return;
+        const result = m.operation === 'status' ? {indexed:true} : {components:[],entry_points:[]};
+        return {job:{id:m.id!,binding_id:'/repo',operation:m.operation!,state:'succeeded',sequence:1,started_at:'now',result}};
+    });
+    f.host.dispatchEvent(new CustomEvent('wash:state', {detail: {root:'/repo', binding:'/repo', view:'overview', query:'', selection:'', jobID:'expired'}}));
+    await waitFor(() => expect(f.r.getByText('Entry points')).toBeTruthy());
+    expect(f.sent.some(m => m.operation === 'scan')).toBe(false);
+    expect(f.r.queryByRole('alert')).toBeNull();
+});
+
+it('reports a search failure separately from the last successful scan', async () => {
+    const f = rejoinFixture(m => {
+        if (m.kind === 'source_job_get') return {job:{id:'scan', operation:'scan', binding_id:'/repo', state:'succeeded', sequence:2, started_at:'now', progress:{phase:'Publishing index'}}};
+        if (m.operation === 'search') return {error:{code:'io_failure',message:'Read failed',retryable:false}};
+        if (m.operation === 'status') return {job:{id:'status', operation:'status', binding_id:'/repo', state:'succeeded', sequence:2, started_at:'now', result:{indexed:true}}};
+    });
+    f.host.dispatchEvent(new CustomEvent('wash:state', {detail: {root:'/repo', binding:'/repo', view:'search', query:'', selection:'', jobID:'scan'}}));
+    await waitFor(() => expect(f.r.getByLabelText('Search source')).toBeTruthy());
+    fireEvent.input(f.r.getByLabelText('Search source'), {target:{value:'needle'}});
+    fireEvent.click(f.r.getByRole('button', {name:'Search'}));
+    await waitFor(() => expect(f.r.getByRole('alert').textContent).toContain('Search failed.'));
+    expect(f.r.getByText('Complete')).toBeTruthy();
+    fireEvent.click(f.r.getByText('View log'));
+    expect(f.r.getByRole('log').textContent).toContain('Search — io_failure: Read failed');
+    expect(f.r.getByRole('log').textContent).not.toContain('Publishing index');
+});
+
 it('joins busy owned jobs without resubmitting and retains newer terminal events', async () => {
     let pendingGet: WireSDKRequest | undefined;
     const running: WireJob = {id:'active',binding_id:'/repo',operation:'scan',state:'running',sequence:1,started_at:'now'};

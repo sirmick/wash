@@ -11,7 +11,7 @@ export function App(props: {
     const [saved, setSaved] = createSignal<Saved>({ ...initial });
     const [folder, setFolder] = createSignal('');
     const [picking, setPicking] = createSignal(false);
-    const [error, setError] = createSignal<S.APIError>();
+    const [error, setError] = createSignal<string>();
     const [notice, setNotice] = createSignal('');
     const [status, setStatus] = createSignal<S.StatusResult>();
     const [result, setResult] = createSignal<S.OverviewResult | S.SearchResult | S.RelatedResult | S.HistoryResult>();
@@ -23,6 +23,9 @@ export function App(props: {
     const [split, setSplit] = createSignal(65);
     let body!: HTMLDivElement;
     const running = () => !!job() && !terminal(job()!);
+    const hasQuery = () => !!saved().query.trim();
+    const canLoad = (view: View) => !!status()?.indexed && (view !== 'related' || !!saved().selection);
+    const viewNames = {overview:'Overview',search:'Search',related:'Relationships',history:'History',log:'Log'};
     let lastJobLog = '';
     const log = (message: string) => {
         const clean = message.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').slice(0, 6000);
@@ -64,26 +67,36 @@ export function App(props: {
     const client = new Client(m => bus.send(m), (j, mutation) => { if (j.binding_id !== saved().binding)
         return; if (mutation || job()?.id === j.id || (joiningJob?.id === j.id && joiningJob.epoch === bindingEpoch && joiningJob.binding === j.binding_id)) {
         if (!Number.isSafeInteger(j.sequence)) {
-            setError({code:'unsupported', message:'Job sequence exceeds exact browser integer range; check status explicitly.', retryable:false});
+            fail({code:'unsupported', message:'Job sequence exceeds exact browser integer range; check status explicitly.'}, 'Job update');
             return;
         }
         if (job()?.id === j.id && job()!.sequence > j.sequence)
             return;
         setJob(j);
         update({ jobID: j.id });
-        const progress = progressLabel(j.progress);
+        const progress = terminal(j) ? '' : progressLabel(j.progress);
         const signature = `${j.id}:${j.state}:${progress}:${j.error?.message ?? ''}`;
         if (lastJobLog !== signature) {
             lastJobLog = signature;
             log(`${j.operation}: ${j.state}${progress ? ' — '+progress : ''}${j.error ? ' — '+j.error.code+': '+j.error.message : ''}`);
             if(j.state==='succeeded' && j.result && typeof j.result==='object') {
                 const result=j.result as Partial<S.ScanResult>;
-                if(j.operation==='scan') log(`Indexed ${integerLabel(result.discovered)} eligible files; read ${integerLabel(result.read)}, reused ${integerLabel(result.reused)}, removed ${integerLabel(result.deleted)}.`);
+                if(j.operation==='scan') log(`Found ${integerLabel(result.discovered)} files · ${integerLabel(result.read)} read · ${integerLabel(result.reused)} reused · ${integerLabel(result.deleted)} removed`);
                 for(const d of (result.diagnostics ?? []).slice(0,100)) log(`${d.severity} ${d.code}: ${d.message}${d.path ? ' — '+display(d.path) : ''}`);
             }
         }
     } });
-    const fail = (e: unknown) => { const a=e as S.APIError; setError(a); log(`${a.code ?? 'error'}: ${a.message ?? String(e)}`); };
+    const fail = (e: unknown, action = 'Operation') => {
+        const a = e as S.APIError;
+        setNotice('');
+        if (a.code === 'canceled') {
+            setNotice(`${action} canceled.`);
+            return;
+        }
+        setError(a.code === 'busy' ? 'The indexer is busy.' :
+            a.code === 'stale_revision' ? 'The index changed. Reload this view.' : `${action} failed.`);
+        if (job()?.error !== e) log(`${action} — ${a.code ?? 'error'}: ${a.message ?? String(e)}`);
+    };
     const currentBinding = (binding: string, epoch: number) => epoch === bindingEpoch && binding === saved().binding;
     const attachJob = async (binding: string, epoch: number, id: string) => {
         const joining = { id, binding, epoch };
@@ -100,13 +113,19 @@ export function App(props: {
     const watchJob = async (binding: string, epoch: number, id: string) => {
         while(currentBinding(binding, epoch) && job()?.id===id && !terminal(job()!)) {
             await new Promise(resolve => setTimeout(resolve, 750));
-            if(!currentBinding(binding, epoch)) return;
+            if(!currentBinding(binding, epoch) || job()?.id !== id) return;
+            if(terminal(job()!)) break;
             try {
                 const r=await client.request({kind:'source_job_get',job_id:id});
                 if(!currentBinding(binding, epoch)) return;
                 if(r.job) client.job(r.job);
             } catch(e) { if(currentBinding(binding, epoch)) fail(e); return; }
         }
+        if (!currentBinding(binding, epoch) || job()?.id !== id || job()?.operation !== 'scan' || job()?.state !== 'succeeded') return;
+        const firstIndex = !status()?.indexed;
+        await check();
+        if (firstIndex && currentBinding(binding, epoch) && saved().view === 'overview' && !result() && !busy())
+            await load('overview', false, false);
     };
     const rejoin = async (binding: string, epoch: number, previousJob = '') => {
         // Subscribe before the snapshot/get so a completion cannot fall into
@@ -116,14 +135,24 @@ export function App(props: {
         const r = await client.request({ kind: 'source_binding_get', binding_id: binding });
         if (!currentBinding(binding, epoch)) return;
         const id = r.active_job_id || previousJob;
-        if (id) await attachJob(binding, epoch, id);
+        if (!id) return;
+        try {
+            await attachJob(binding, epoch, id);
+        } catch (e) {
+            // A saved job may expire while its published index is still usable.
+            if (!currentBinding(binding, epoch)) return;
+            if (r.active_job_id || (e as S.APIError).code !== 'invalid_argument') throw e;
+            setJob(undefined);
+            update({jobID:''});
+            log('Previous job details unavailable. Checking the saved index.');
+        }
     };
-    const run = async (fn: () => Promise<unknown>) => { const epoch = bindingEpoch; setError(undefined); try {
+    const run = async (fn: () => Promise<unknown>, action = 'Operation') => { const epoch = bindingEpoch; setError(undefined); try {
         await fn();
     }
     catch (e) {
         if (epoch !== bindingEpoch) return;
-        fail(e);
+        fail(e, action);
         const active = (e as S.APIError & { active_job_id?: string });
         if (active.code === 'busy' && active.active_job_id && saved().binding) {
             try { await attachJob(saved().binding, epoch, active.active_job_id); }
@@ -146,8 +175,8 @@ export function App(props: {
             if (!currentBinding(binding, epoch)) return;
             await check();
             if (!currentBinding(binding, epoch)) return;
-            if (status()?.indexed) await load(previous.view, false, false);
-            if (currentBinding(binding, epoch) && previous.selection) select(previous.selection);
+            if (canLoad(previous.view)) await load(previous.view, false, false);
+            if (currentBinding(binding, epoch) && status()?.indexed && previous.selection) select(previous.selection);
         });
     };
     const bus = createAppBus<S.WireSDKResponse>(props, { onMsg: m => { if (m.kind === 'source_launch') {
@@ -176,22 +205,37 @@ export function App(props: {
         onCleanup(()=>props.host.removeEventListener('keydown',key));
     });
     onCleanup(() => { bindingEpoch++; page?.invalidate(); client.dispose(); });
-    const check = () => run(async () => { const b = saved().binding; const r = await client.call(b, 'status', { root: saved().root }); if (b === saved().binding)
-        setStatus(r); });
+    const check = () => run(async () => {
+        const {binding, root} = saved(), epoch = bindingEpoch;
+        const r = await client.call(binding, 'status', {root});
+        if (currentBinding(binding, epoch)) setStatus(r);
+    }, 'Status check');
+    const resetPage = () => {
+        page?.invalidate();
+        page = undefined;
+        setResult(undefined);
+        setBusy(false);
+    };
+    const editQuery = (query: string) => {
+        update({ query });
+        resetPage();
+        setError(undefined);
+    };
     const load = async (view: View = saved().view, more = false, activate = true) => {
-        if (!saved().binding)
+        if (!saved().binding || !canLoad(view))
             return;
-        setBusy(true);
-        if(activate) { setActiveTab(view); update({tab:view}); }
+        if(activate) { setActiveTab(view); update({tab:view}); setNotice(''); }
         setError(undefined);
         if (!more) {
-            page?.invalidate();
+            resetPage();
+            update({view});
+            // Opening, restoring or reloading a blank Search is navigation only.
+            if (view === 'search' && !hasQuery()) return;
             const common = { root: saved().root, limit: 40 };
             const args = view === 'search' ? { ...common, text: saved().query } : view === 'history' ? { ...common, ref: ref(), enrich: false } : view === 'related' ? { ...common, id: relatedID(), direction: 'both', depth: 1, include_candidates: candidates() } : common;
             page = new Pages(view, saved().binding, args as any);
-            setResult(undefined);
-            update({ view });
         }
+        setBusy(true);
         const current = page;
         try {
             if (current && await current.load(client, more) && current === page) {
@@ -203,7 +247,7 @@ export function App(props: {
         }
         catch (e) {
             if (current === page)
-                fail(e);
+                fail(e, viewNames[view]);
         }
         finally {
             if (current === page)
@@ -213,15 +257,15 @@ export function App(props: {
     const bind = async () => {
         const epoch = ++bindingEpoch;
         labelEpoch++;
-        page?.invalidate();
+        resetPage();
         selectionEpoch++;
-        setResult(undefined);
+        setNotice('');
         setInspect(undefined);
         setEntities({});
         setStatus(undefined);
         setJob(undefined);
         setLogs([]); lastJobLog=''; setActiveTab('overview');
-        update({ root: '', binding: '', selection: '', jobID: '' });
+        update({ ...initial, tab:'overview', log:[] });
         await run(async () => {
         const r = await client.request({ kind: 'source_select_root', arguments: { root: folder() } });
         if (epoch !== bindingEpoch)
@@ -233,8 +277,8 @@ export function App(props: {
         await rejoin(r.binding.binding_id, epoch);
         if (!currentBinding(r.binding.binding_id, epoch)) return;
         await check();
-        if (currentBinding(r.binding.binding_id, epoch) && status()?.indexed) await load('overview');
-        });
+        if (currentBinding(r.binding.binding_id, epoch) && status()?.indexed) await load('overview', false, false);
+        }, 'Opening folder');
     };
     const select = (id: string) => { update({ selection: id }); const epoch = ++selectionEpoch; setInspect(undefined); void (async () => { try {
         const r = await client.call(saved().binding, 'inspect', { root: saved().root, revision: result()?.revision, id, max_bytes: 8192, context_lines: 3 });
@@ -246,13 +290,17 @@ export function App(props: {
     }
     catch (e) {
         if (epoch === selectionEpoch)
-            fail(e);
+            fail(e, 'Inspect');
     } })(); };
     const open = (selector: {
         id: string;
     } | {
         directory: S.Path;
-    }) => run(async () => { const r = await client.call(saved().binding, 'open', { root: saved().root, revision: inspect()?.revision ?? result()?.revision, ...selector }); setNotice(`${r.state}: ${display(r.location.path)}`); });
+    }) => run(async () => {
+        const epoch = bindingEpoch;
+        const r = await client.call(saved().binding, 'open', { root: saved().root, revision: inspect()?.revision ?? result()?.revision, ...selector });
+        if (epoch === bindingEpoch) setNotice(`${r.state}: ${display(r.location.path)}`);
+    }, 'Open');
     const scan = (verify: boolean) => run(async () => {
         const binding = saved().binding, root = saved().root, wasIndexed = status()?.indexed;
         log(`${verify ? 'Verify' : 'Index'} requested. Git ignore rules enabled.`);
@@ -260,14 +308,16 @@ export function App(props: {
         if (binding !== saved().binding) return;
         setNotice(`Index updated · ${integerLabel(r.read)} read · ${integerLabel(r.reused)} reused · ${integerLabel(r.deleted)} deleted.${wasIndexed ? ' Reload the view to see this index.' : ''}`);
         await check();
-        if (!wasIndexed && binding === saved().binding) await load('overview', false, false);
-    });
+        if (!wasIndexed && binding === saved().binding && saved().view === 'overview') await load('overview', false, false);
+    }, 'Indexing');
     const historyLoad = () => run(async () => {
         const limit = Number(maxCommits());
         if (!/^\d+$/.test(maxCommits()) || !Number.isSafeInteger(limit) || limit < 1 || limit > 10000) throw {code: 'invalid_argument', message: 'History limit must be a whole number from 1 to 10,000.', retryable: false};
+        const epoch = bindingEpoch;
         await client.call(saved().binding, 'history', { root: saved().root, ref: ref(), enrich: true, max_commits: limit, mode: 'merge', limit: 40 });
+        if (epoch !== bindingEpoch) return;
         setNotice('History updated. Reload the view to see the cached commits.');
-    });
+    }, 'History update');
     const cancelJob = () => {
         const current = job(), binding = saved().binding, epoch = bindingEpoch;
         if (!current || terminal(current)) return;
@@ -297,10 +347,10 @@ export function App(props: {
       <MenuItem label="Refresh index" disabled={!status()?.indexed||running()} onClick={()=>{close();void scan(false);}}/>
       <MenuItem label="Verify content" disabled={!status()?.indexed||running()} onClick={()=>{close();void scan(true);}}/>
       <MenuSeparator/>
-      <MenuItem label="Open folder in Files" disabled={!saved().binding} onClick={()=>{close();void open({directory:'.'});}}/>
+      <MenuItem label="Open folder in Files" disabled={!status()?.indexed} onClick={()=>{close();void open({directory:'.'});}}/>
     </Menu>},
     {id:'view',label:'View',render:(at,close)=><Menu {...at} onDismiss={close}>
-      <MenuItem label="Reload view" disabled={!status()?.indexed} onClick={()=>{close();void load();}}/>
+      <MenuItem label="Reload view" disabled={!canLoad(saved().view) || (saved().view==="search" && !hasQuery())} onClick={()=>{close();void load();}}/>
       <MenuItem label="Check status" disabled={!saved().binding} onClick={()=>{close();void check();}}/>
       <MenuItem label="Indexer log" onClick={()=>{close();showLog();}}/>
     </Menu>}
@@ -309,15 +359,21 @@ export function App(props: {
    <Show when={saved().binding}><Button disabled={!status()||running()} onClick={()=>scan(false)}>{status()?.indexed?'Refresh index':'Index folder'}</Button></Show>
    <Show when={running()}><Button onClick={cancelJob}>Cancel job</Button></Show>
  </div>
- <div class="tabs" role="tablist" aria-label="Source views"><For each={['overview','search','related','history','log'] as const}>{tab=><Tab role="tab" active={activeTab()===tab} aria-selected={activeTab()===tab} disabled={tab!=='log'&&(!saved().binding||(tab==='related'&&!saved().selection))} onClick={()=>tab==='log'?showLog():void load(tab)}>{({overview:'Overview',search:'Search',related:'Relationships',history:'History',log:'Log'})[tab]}{tab==='log'&&error()?' ●':''}</Tab>}</For></div>
- <Show when={error()&&activeTab()!=='log'}><div role="alert" class="error"><span>{job()?.operation==='scan'?'Indexing failed.':'Operation failed.'}</span><Button variant="ghost" onClick={showLog}>View log</Button></div></Show>
+ <div class="tabs" role="tablist" aria-label="Source views"><For each={['overview','search','related','history','log'] as const}>{tab=><Tab role="tab" active={activeTab()===tab} aria-selected={activeTab()===tab} disabled={tab!=='log' && !canLoad(tab)} onClick={()=>tab==='log'?showLog():void load(tab)}>{viewNames[tab]}{tab==='log'&&error()?' ●':''}</Tab>}</For></div>
+ <Show when={error()&&activeTab()!=='log'}><div role="alert" class="error"><span>{error()}</span><Button variant="ghost" onClick={showLog}>View log</Button></div></Show>
  <Show when={notice()&&activeTab()!=='log'}><div role="status" class="controls" style={{padding:'4px 10px'}}>{notice()}</div></Show>
  <Show when={activeTab()==='log'}><Log lines={logs().length ? logs() : ['No indexing activity yet. Open a folder, then choose Index folder.']}/></Show>
  <div ref={body} class="body" style={{display:activeTab()==='log'?'none':'grid','grid-template-columns':saved().selection||inspect()?`minmax(0, ${split()}fr) 5px minmax(240px, ${100-split()}fr)`:'minmax(0,1fr)'}}>
  <main>
- <Show when={saved().view === 'search'}><form onSubmit={e => { e.preventDefault(); void load('search'); }}><SearchField aria-label="Search source" value={saved().query} onInput={e => update({ query: e.currentTarget.value })}/><Button type="submit">Search</Button></form></Show>
- <Show when={saved().view === 'related'}><label><input type="checkbox" checked={candidates()} onChange={e => { setCandidates(e.currentTarget.checked); void load('related'); }}/> Include candidates</label></Show>
- <Show when={saved().view === 'history'}><div class="controls"><label>Ref <input aria-label="History ref" value={typeof ref() === 'string' ? ref() as string : display(ref())} onInput={e => setRef(e.currentTarget.value)}/></label><label>Max commits <input aria-label="Max commits" type="number" min="1" max="10000" value={maxCommits()} onInput={e => setMaxCommits(e.currentTarget.value)}/></label><Button onClick={historyLoad}>Load history</Button><small>Cached reads only until Load history. Merge, bounded to {maxCommits()} commits.</small></div></Show>
+ <Show when={saved().view === 'search' && status()?.indexed}>
+    <form class="controls" onSubmit={e => { e.preventDefault(); if (hasQuery() && !busy()) void load('search'); }}>
+        <SearchField aria-label="Search source" placeholder="Search code, symbols or paths" wrapperStyle={{flex:1}}
+            value={saved().query} onInput={e => editQuery(e.currentTarget.value)}/>
+        <Button type="submit" disabled={!hasQuery() || busy()}>Search</Button>
+    </form>
+ </Show>
+ <Show when={saved().view === 'related' && status()?.indexed}><label><input type="checkbox" checked={candidates()} onChange={e => { setCandidates(e.currentTarget.checked); void load('related'); }}/> Include candidates</label></Show>
+ <Show when={saved().view === 'history' && status()?.indexed}><div class="controls"><label>Ref <input aria-label="History ref" value={typeof ref() === 'string' ? ref() as string : display(ref())} onInput={e => setRef(e.currentTarget.value)}/></label><label>Max commits <input aria-label="Max commits" type="number" min="1" max="10000" value={maxCommits()} onInput={e => setMaxCommits(e.currentTarget.value)}/></label><Button disabled={running()} onClick={historyLoad}>Load history</Button><small>Cached reads only until Load history. Merge, bounded to {maxCommits()} commits.</small></div></Show>
  <Show when={!saved().binding}><section class="empty-state"><FolderOpen size={32}/><h2>Explore a source folder</h2><p>Choose a folder to find its files, symbols and starting points.</p><Button onClick={()=>setPicking(true)}>Open folder…</Button></section></Show><Show when={saved().binding && status() && !status()!.indexed}><section class="empty-state"><h2>This folder has no index yet</h2><p>Use Index folder to search source and explore its structure.</p></section></Show><Show when={busy()}>Loading…</Show><Show when={result()}>{r => <><Meta result={r()}/>
  <Show when={'components' in r()}><h2>Entry points</h2><For each={(r() as S.OverviewResult).entry_points}>{e => <article>{pick(e.definition, label(e.definition, e.kind.replaceAll('-', ' ')))}<Show when={entity(e.definition)?.file}><small class="source-path">{display(entity(e.definition)!.file!.path)}</small></Show><details><summary>Build conditions &amp; evidence</summary><small>{e.kind} · {e.condition || 'No additional condition reported'}</small><small>{e.provenance.method} · {e.provenance.version}</small></details></article>}</For><h2>Components</h2><For each={(r() as S.OverviewResult).components}>{c => <article>{pick(c.id, c.name)}<small>{c.kind} · {c.files?.length ?? 0} files</small></article>}</For></Show>
  <Show when={'hits' in r()}><h2>Search results</h2><Show when={(r() as S.SearchResult).hits?.length} fallback={<p>No results.</p>}><For each={(r() as S.SearchResult).hits}>{h => <article>{pick(h.id, h.location ? display(h.location.path) : h.id)}<Show when={h.location}><Button variant="ghost" onClick={() => open({ id: h.id })}>Open file</Button></Show><Show when={h.excerpt}><pre class="search-snippet">{snippet(h.excerpt, (page?.args as S.SearchRequest | undefined)?.text ?? '')}</pre></Show><Show when={h.commit}><small>{h.commit}</small></Show></article>}</For></Show></Show>
@@ -325,8 +381,8 @@ export function App(props: {
  <Show when={'commits' in r()}><h2>Cached history</h2><small>Complete: {String((r() as S.HistoryResult).history_coverage.complete)} · Shallow: {String((r() as S.HistoryResult).history_coverage.shallow)} · Bounded: {String((r() as S.HistoryResult).history_coverage.bounded)}</small><For each={(r() as S.HistoryResult).history_coverage.missing_objects ?? []}>{id => <small>Missing history object: {id}</small>}</For><For each={(r() as S.HistoryResult).history_coverage.refs ?? []}>{v => <Button variant="ghost" onClick={() => setRef(v.name)}>{display(v.name)} · {v.object_id}</Button>}</For><Show when={(r() as S.HistoryResult).commits?.length} fallback={<p>No cached commits.</p>}><For each={(r() as S.HistoryResult).commits}>{c => <article><strong>{c.object_id}</strong><p>{display(c.message)}</p><small>{display(c.author.name)}</small></article>}</For></Show><For each={(r() as S.HistoryResult).changes}>{c => <article>{display(c.path)} · {c.kind} · parent {integerLabel(c.parent_ordinal)}<For each={(['before', 'after'] as const).filter(side => side === 'before' ? c.before_blob : c.after_blob)}>{side => <Button onClick={() => run(async () => { const epoch = ++selectionEpoch; const x = await client.call(saved().binding, 'inspect', { root: saved().root, revision: r().revision, historical: { commit: c.commit, parent_ordinal: c.parent_ordinal, side, blob: (side === 'before' ? c.before_blob : c.after_blob)!, path: c.path }, max_bytes: 8192 }); if (epoch === selectionEpoch)
             setInspect(x); })}>Inspect {side}</Button>}</For></article>}</For></Show>
  <Show when={r().next_cursor}><Button disabled={busy() || page?.stale} onClick={() => load(saved().view, true)}>More results</Button></Show></>}</Show></main>
- <Show when={saved().selection||inspect()}><div class="divider"><Splitter container={body} thickness={5} min={40} max={80} onChange={setSplit}/></div><aside><h2>Inspect</h2><Show when={inspect()} fallback={<p>Select a component, file, symbol or graph node to inspect indexed evidence.</p>}>{i => <><strong>{i().definition?.name ?? i().component?.name ?? (i().file ? display(i().file!.path) : saved().selection)}</strong><Meta result={i()}/><Show when={i().component?.files?.length}><h2>Files</h2><For each={i().component?.files?.slice(0, 12)}>{id => <div>{pick(id, label(id, 'Inspect file'))}</div>}</For><Show when={(i().component?.files?.length ?? 0) > 12}><small>First 12 files shown.</small></Show></Show><Show when={i().location}>{l => <><p>{display(l().path)}</p><details><summary>Source location</summary><small>Bytes {rangeLabel(l().range)}</small><code class="digest">{l().content}</code></details><Show when={!i().historical}><Button onClick={() => open({ id: saved().selection })}>Open in Wash</Button><For each={ancestors(l().path)}>{dir => <Button variant="ghost" onClick={() => open({ directory: dir })}>{display(dir)}</Button>}</For></Show></>}</Show><Show when={i().historical}><small>Historical bytes · {i().historical!.commit} · {display(i().historical!.path)}</small></Show><small>Excerpt bytes {rangeLabel(i().excerpt_range)}</small><pre>{typeof i().excerpt === 'string' ? i().excerpt as string : display(i().excerpt)}</pre><Show when={!i().historical && saved().selection}><Button onClick={() => load('related')}>Related</Button></Show></>}</Show></aside></Show></div>
- <StatusBar data-testid="source-status"><span style={{flex:1,overflow:'hidden','text-overflow':'ellipsis'}}>{saved().root||'Open a folder to begin'}{status()?.indexed?' · Index ready':''}</span><Show when={job()}><button class="folder" style={{flex:'initial'}} onClick={showLog}>{running()?progressLabel(job()?.progress)||'Indexing…':job()?.state==='failed'?'Failed — view log':job()?.state==='canceled'?'Canceled':'Complete'}</button></Show></StatusBar></div>;
+ <Show when={saved().selection||inspect()}><div class="divider"><Splitter container={body} thickness={5} min={40} max={80} onChange={setSplit}/></div><aside><h2>Inspect</h2><Show when={inspect()} fallback={<p>Select a component, file, symbol or graph node to inspect indexed evidence.</p>}>{i => <><strong>{i().definition?.name ?? i().component?.name ?? (i().file ? display(i().file!.path) : saved().selection)}</strong><Meta result={i()}/><Show when={i().component?.files?.length}><h2>Files</h2><For each={i().component?.files?.slice(0, 12)}>{id => <div>{pick(id, label(id, 'Inspect file'))}</div>}</For><Show when={(i().component?.files?.length ?? 0) > 12}><small>First 12 files shown.</small></Show></Show><Show when={i().location}>{l => <><p>{display(l().path)}</p><details><summary>Source location</summary><small>Bytes {rangeLabel(l().range)}</small><code class="digest">{l().content}</code></details><Show when={!i().historical}><Button onClick={() => open({ id: saved().selection })}>Open in Wash</Button><For each={ancestors(l().path)}>{dir => <Button variant="ghost" onClick={() => open({ directory: dir })}>{dir === '.' ? 'Open root in Files' : display(dir)}</Button>}</For></Show></>}</Show><Show when={i().historical}><small>Historical bytes · {i().historical!.commit} · {display(i().historical!.path)}</small></Show><small>Excerpt bytes {rangeLabel(i().excerpt_range)}</small><pre>{typeof i().excerpt === 'string' ? i().excerpt as string : display(i().excerpt)}</pre><Show when={!i().historical && saved().selection}><Button onClick={() => load('related')}>Related</Button></Show></>}</Show></aside></Show></div>
+ <StatusBar data-testid="source-status"><span style={{flex:1,overflow:'hidden','text-overflow':'ellipsis'}}>{saved().root||'Open a folder to begin'}{status()?.indexed?' · Index ready':''}</span><Show when={job()}><button class="folder" style={{flex:'initial'}} onClick={showLog}>{running()?progressLabel(job()?.progress)||(job()?.operation==='history'?'Loading history…':'Indexing…'):job()?.state==='failed'?'Failed — view log':job()?.state==='canceled'?'Canceled':'Complete'}</button></Show></StatusBar></div>;
 }
 function Meta(p: {
     result: Pick<S.OverviewResult, 'revision' | 'coverage' | 'diagnostics'> & { truncated?: boolean };
@@ -351,7 +407,10 @@ export function Graph(p: {
     p.select(e.to); }} x="430" y={i() * 48 + 20}>{(e.to ? p.label?.(e.to) ?? e.to.slice(0, 12) : e.external_target ?? '').slice(0, 20)}</text><text x="180" y={i() * 48 + 14}>{e.kind} · {e.state}</text></g>}</For></svg><Show when={p.edges.length > 12}><small>Diagram shows first 12 returned edges; full page listed below.</small></Show></>; }
 
 function progressLabel(value: unknown): string {
- if (!value || typeof value !== "object") return "";
- const p = value as Partial<S.Progress>;
- return `${typeof p.phase === "string" ? p.phase : ""} ${typeof p.files_done === "number" ? integerLabel(p.files_done) + " files" : ""}${typeof p.files_total === "number" && p.files_total > 0 ? " / " + integerLabel(p.files_total) : ""}`;
+    if (!value || typeof value !== 'object') return '';
+    const p = value as Partial<S.Progress>;
+    const phase = typeof p.phase === 'string' ? p.phase : '';
+    if (!p.files_done) return phase;
+    const total = p.files_total ? ` / ${integerLabel(p.files_total)}` : '';
+    return `${phase} · ${integerLabel(p.files_done)}${total} files`;
 }
