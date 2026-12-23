@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Provider-free ACP fixture: probe real attached CLI using agentd child env.
 
-Planning fixture only until run against a named candidate. Configure this as an
+Runs against the named candidate during integrated acceptance. Configure this as an
 isolated agent adapter command, never as an installed provider replacement.
 No service credentials are minted or accepted through fixture configuration.
 """
@@ -61,6 +61,7 @@ def probe(params):
 
 def main():
     session_id = f"m2-probe-{os.getpid()}"
+    session_params = None
     for line in sys.stdin:
         request = json.loads(line)
         if "id" not in request:
@@ -72,9 +73,12 @@ def main():
                 result = {"protocolVersion": 1, "agentCapabilities": {"loadSession": True},
                           "agentInfo": {"name": "m2-attached-probe", "version": "1"}}
             elif method in ("session/new", "session/load"):
-                probe(request["params"])
+                session_params = request["params"]
                 result = {"sessionId": session_id}
             elif method == "session/prompt":
+                if session_params is None:
+                    raise ValueError("no live session")
+                probe(session_params)
                 result = {"stopReason": "end_turn"}
             else:
                 result = {}
