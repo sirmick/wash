@@ -1,7 +1,7 @@
 # wash-plan: written by Wash as the plan changes.
 # Edit it only between workspaces; plan_set {"from": "<this file>"} loads it.
 
-revision = 144
+revision = 145
 
 [[node]]
   id = "M1"
@@ -211,8 +211,8 @@ revision = 144
   parent = "M2"
   needs = ["m2-wire"]
   body = "Native adapter+routerpeer acknowledgements and narrow targethandlers; root/host confinement, hash/stale/missing, UTF16 caret, handlerreuse without Places/AI impersonation. Shared SourceOpen callback; real isolatedbrowser acceptance."
-  state = "reported"
-  revision = 135
+  state = "done"
+  revision = 145
   overrides = ["2026-12-23: started by Orchestrator before m2-wire (active): Native router/SDK/target-handler seam is independent of generated Source transport; implement that first, then consume reviewed generated callback types. Acceptance remains gated on m2-wire.", "2026-12-23: started by Orchestrator before m2-wire (reported): Native and final wire reviews will run on one immutable combined candidate; wire acceptance remains pending the UTF-8 correction audit.", "2026-12-23: started by Orchestrator before m2-wire (reported): Read-only review of immutable native candidate can run while its contained final wire correction is audited separately; acceptance remains gated on wire."]
 
 [[node]]
