@@ -389,6 +389,78 @@ func TestSourceRealEngineWorktreeMCP(t *testing.T) {
 		startSourceMCP(t, resumed).tool(t, "status", map[string]any{})
 
 	}
+	t.Run("internal_poll_timeout_preserves_committed_outcome", func(t *testing.T) {
+		writer := hosts[0]
+		s.mu.Lock()
+		var grant *sourceGrant
+		var token string
+		for k, g := range s.tokens {
+			if g.h == writer {
+				grant = g
+				token = k
+			}
+		}
+		s.mu.Unlock()
+		if grant == nil {
+			t.Fatal("writer grant missing")
+		}
+		upstream := grant.client.Transport
+		var submissions, cancels atomic.Int32
+		var acceptedID atomic.Value
+		grant.client.Transport = sourceRoundTrip(func(r *http.Request) (*http.Response, error) {
+			if strings.HasPrefix(r.URL.Path, "/source/jobs/") {
+				if strings.HasSuffix(r.URL.Path, "/cancel") {
+					cancels.Add(1)
+				}
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			}
+			response, err := upstream.RoundTrip(r)
+			if r.URL.Path == "/source/call" && err == nil {
+				submissions.Add(1)
+				body, readErr := io.ReadAll(response.Body)
+				response.Body.Close()
+				if readErr != nil {
+					return nil, readErr
+				}
+				response.Body = io.NopCloser(bytes.NewReader(body))
+				var accepted p.CallResponse
+				if json.Unmarshal(body, &accepted) == nil && accepted.Job != nil {
+					acceptedID.Store(accepted.Job.ID)
+				}
+			}
+			return response, err
+		})
+		defer grant.client.CloseIdleConnections()
+		client := startSourceMCP(t, writer)
+		raw := client.call(t, "tools/call", map[string]any{"name": "source_scan", "arguments": map[string]any{"verify": true}})
+		var result struct {
+			IsError bool `json:"isError"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		}
+		if json.Unmarshal(raw, &result) != nil || !result.IsError || len(result.Content) != 1 {
+			t.Fatalf("expected timeout error: %s", raw)
+		}
+		var failure p.JobResponse
+		if json.Unmarshal([]byte(result.Content[0].Text), &failure) != nil || failure.Error == nil || failure.Error.Code != "io_failure" || failure.Error.Retryable || !strings.Contains(failure.Error.Message, "outcome") {
+			t.Fatalf("internal deadline misclassified: %s", raw)
+		}
+		if submissions.Load() != 1 || cancels.Load() != 0 || acceptedID.Load() == nil {
+			t.Fatal("deadline caused replay/cancel or lost admission", submissions.Load(), cancels.Load())
+		}
+		job := m.Job(sourcegraphd.Principal{Sender: wire.Sender{AppID: AppID, InstanceID: "agentd-fixture"}, Root: base, NativeContext: "fixture"}, acceptedID.Load().(string), false)
+		if job.Error != nil || job.Job == nil || job.Job.State != "succeeded" || len(job.Job.Result) == 0 {
+			t.Fatalf("timeout changed published job: %+v", job)
+		}
+		if !s.live(token, grant) {
+			t.Fatal("HTTP polling timeout ended live hosted actor")
+		}
+		if transport, ok := upstream.(*http.Transport); ok {
+			transport.CloseIdleConnections()
+		}
+	})
 	// The host token remains live, but the underlying sealed service grant
 	// expires. It must surface host_unavailable rather than fall back locally.
 	serviceTime.Add(int64(25 * time.Hour))

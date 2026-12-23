@@ -3,15 +3,19 @@ package agentd
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sirmick/wash/internal/acp"
 	"github.com/sirmick/wash/internal/agentpolicy"
 	p "github.com/sirmick/wash/internal/sourceproto"
 	"github.com/sirmick/wash/pkg/sdk"
+	"github.com/sirmick/wash/pkg/wire"
 )
 
 type sourceRoundTrip func(*http.Request) (*http.Response, error)
@@ -234,5 +238,62 @@ func TestSourceCodexPermissionMetadata(t *testing.T) {
 	tc.Kind = acp.ToolKindRead
 	if _, ok := h.sourcePermissionCall(tc); ok {
 		t.Fatal("foreign MCP promoted to Source")
+	}
+}
+
+// SDK cancellation during an in-flight write may close the shared connection.
+// A token whose hosted object is still registered must then fail closed.
+func TestSourceSDKWriteDeadlineInvalidatesHostedAccess(t *testing.T) {
+	app, peer := net.Pipe()
+	defer app.Close()
+	defer peer.Close()
+	router := wire.NewStreamTransport(peer)
+	connected := make(chan *sdk.Conn, 1)
+	errs := make(chan error, 1)
+	go func() {
+		conn, err := sdk.ConnectWith(wire.NewStreamTransport(app), &sdk.AppDef{Manifest: sdk.Manifest{ID: AppID}})
+		if err != nil {
+			errs <- err
+			return
+		}
+		connected <- conn
+	}()
+	if _, err := router.ReadFrame(); err != nil {
+		t.Fatal(err)
+	}
+	ack, _ := wire.EncodeCtrl(wire.NewIdentityAck("deadline-agentd", 0))
+	if err := router.WriteFrame(wire.Frame{Flags: wire.FlagEnd, Channel: 0, Payload: ack}); err != nil {
+		t.Fatal(err)
+	}
+	var conn *sdk.Conn
+	select {
+	case conn = <-connected:
+	case err := <-errs:
+		t.Fatal(err)
+	case <-time.After(time.Second):
+		t.Fatal("SDK handshake timeout")
+	}
+	defer conn.Close()
+	s, h, calls := sourceFixture(t, true)
+	h.conn = conn
+	s.bus = sdk.NewBus(conn)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	// No router reader: provisioning stalls during its actual SDK frame write.
+	_, err := s.sdkCall(ctx, p.SDKRequest{Kind: "source_binding_provision", Provision: &p.ProvisionRequest{Root: h.cwd, OwnerSession: h.key, ReadOnly: true}})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("SDK write deadline misclassified: %v", err)
+	}
+	select {
+	case <-conn.Done():
+	default:
+		t.Fatal("blocked write deadline did not close connection")
+	}
+	if lookupHosted(h.key) != h || h.closing.Load() {
+		t.Fatal("fixture changed actor state instead of checking connection")
+	}
+	response := sourceRequest(s, "GET", "/source/binding?binding_id=binding", "", "child")
+	if response.Code != http.StatusUnauthorized || !strings.Contains(response.Body.String(), "host_unavailable") || *calls != 0 {
+		t.Fatal("disconnected actor retained Source access", response.Code, response.Body, *calls)
 	}
 }

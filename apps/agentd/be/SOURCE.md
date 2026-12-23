@@ -82,3 +82,54 @@ is beneath a Git repository. Setting the Git discovery ceiling at WASH_RUNTIME_D
 makes that existing fixture genuinely non-repository; the full race suite then
 passes. An initial integration run also exposed overlong UDS paths, leading to
 the short private socket-directory handling above.
+
+## Corrected dependency verification
+
+Follow-up to frozen agent candidate `0959911d`: merged the immutable service
+checkpoint `31595e891059f099935a5e66bf5e545154d039dd`, which includes exact core
+`61ddbd6c36460cfdf24d7263bc2b5ddafad795d0` and SDK
+`2eab6a6feb265b213b6dcecc60736e99dcacbc09`. No manual SDK, core or service edits.
+The worker for this run is the retained `codeindex-timeout-reviewed` artifact
+in the same core runtime directory as the earlier binary.
+
+PASS, with the same main-module toolchain/caches/Git ceiling above:
+
+```
+CODEINDEX_TEST_WORKER=/home/mcloonan/wash/.wash/local/runtime/84782a704322ad64cb45ae80c7c71313/codeindex-timeout-reviewed \
+go test -race -v ./apps/agentd/be ./internal/sourceclient ./pkg/sdk -count=1
+```
+
+After adding two agent-owned regressions, the full agentd/helper race suites
+were rerun with that worker and passed. The expanded actual MCP fixture stalls
+the job poll for an ordinary explicit scan until the production ten-second
+client exchange deadline. MCP returns nonretryable `io_failure` with an unknown
+outcome message, exactly one submission, no cancellation request or replay,
+and the actual service job remains succeeded with a result. The hosted actor
+and its credential remain live. Reviewer index byte invariance is checked
+before this explicitly authorized ordinary-agent scan.
+
+`TestSourceSDKWriteDeadlineInvalidatesHostedAccess` stalls a real Source
+provisioning SDK write under backpressure. The wrapper returns
+`context.DeadlineExceeded`; the SDK closes the connection, and the still
+registered, non-closing hosted actor's existing Source token then gets HTTP 401
+`host_unavailable` without forwarding. This verifies the connection liveness
+check independently of removing or closing the actor.
+
+The corrected core classifications were also rerun read-only in the separate
+module, with `GOTOOLCHAIN=go1.26.8` and the same caches:
+
+```
+go test -race -v ./hostclient -run 'TestInternalExchangeTimeoutClassification|TestShortPollingTimeoutCLIClassification|TestPollingTimeoutSubprocessAdapters' -count=1
+```
+
+PASS: binding/submission/poll/poll-body/cancel deadlines, short CLI classification,
+and real CLI/MCP subprocesses. SDK's full race suite includes blocked-write
+cancellation/deadline/disconnect, write-admission cancellation preserving the
+connection, and bounded reply kinds. These upstream tests were executed, not
+modified. No inference calls, installed runtime restart or native window claim.
+Upstream package acceptance still depends on independent review.
+
+Evidence under the agent runtime `source-evidence/`:
+`dependency-agent-sdk-race.log`, `dependency-agent-final-race.log`, and
+`dependency-core-timeout-race.log`. Earlier integration limitations remain:
+the pipe fixture supplies attestation rather than running the installed router.
