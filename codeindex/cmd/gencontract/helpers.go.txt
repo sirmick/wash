@@ -59,6 +59,21 @@ func (f Frame) Validate() error {
 	if e != nil {
 		return e
 	}
+	if e = validateTypedJSON(b, reflect.TypeOf(f)); e != nil {
+		return e
+	}
+	if f.Error != nil && (f.Error.Code == "" || f.Error.Message == "") {
+		return fmt.Errorf("error code and message must be nonempty")
+	}
+	if f.Location != nil {
+		l := f.Location
+		if l.Kind != "" && l.Kind != "regular" && l.Kind != "directory" {
+			return fmt.Errorf("invalid location kind")
+		}
+		if l.Kind == "directory" && (len(l.Range) != 0 || l.Content != "" || l.GitObject != "" || l.IndexedText) {
+			return fmt.Errorf("directory location cannot carry file metadata")
+		}
+	}
 	var obj map[string]json.RawMessage
 	if e = json.Unmarshal(b, &obj); e != nil {
 		return e
@@ -90,7 +105,8 @@ func (f Frame) Validate() error {
 }
 
 // DecodeFrame bounds encoded input and rejects duplicate and unknown envelope
-// fields. Payloads remain unmodified raw JSON and retain all API metadata.
+// fields, including typed APIError/Location objects. Arguments/Result remain
+// opaque domain JSON. Serialization preserves values, not original JSON bytes.
 func DecodeFrame(b []byte) (Frame, error) {
 	var f Frame
 	if len(b) > MaxFrameBytes {
@@ -99,42 +115,19 @@ func DecodeFrame(b []byte) (Frame, error) {
 	if !utf8.Valid(b) {
 		return f, fmt.Errorf("source frame is not UTF-8")
 	}
+	if e := validateTypedJSON(b, reflect.TypeOf(f)); e != nil {
+		return f, e
+	}
+	var seen map[string]json.RawMessage
+	if e := json.Unmarshal(b, &seen); e != nil {
+		return f, e
+	}
 	d := json.NewDecoder(bytes.NewReader(b))
-	t, e := d.Token()
-	if e != nil || t != json.Delim('{') {
-		return f, fmt.Errorf("source frame must be an object")
-	}
-	seen := map[string]bool{}
-	for d.More() {
-		t, e = d.Token()
-		if e != nil {
-			return f, e
-		}
-		k := t.(string)
-		if seen[k] {
-			return f, fmt.Errorf("duplicate frame field: %s", k)
-		}
-		seen[k] = true
-		var raw json.RawMessage
-		if e = d.Decode(&raw); e != nil {
-			return f, e
-		}
-		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-			return f, fmt.Errorf("null frame field: %s", k)
-		}
-	}
-	if _, e = d.Token(); e != nil {
-		return f, e
-	}
-	if _, e = d.Token(); e != io.EOF {
-		return f, fmt.Errorf("expected one source frame")
-	}
-	d = json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
-	if e = d.Decode(&f); e != nil {
+	if e := d.Decode(&f); e != nil {
 		return f, e
 	}
-	if e = f.Validate(); e != nil {
+	if e := f.Validate(); e != nil {
 		return f, e
 	}
 	canonical, e := json.Marshal(f)
@@ -191,4 +184,73 @@ func WriteFrame(w io.Writer, f Frame) error {
 		e = io.ErrShortWrite
 	}
 	return e
+}
+
+// validateTypedJSON validates transport shape before encoding/json can discard
+// duplicate keys or turn null into a zero value. Raw domain payloads are opaque:
+// only the field itself must be non-null. Their nested values are owned by core.
+func validateTypedJSON(b []byte, t reflect.Type) error {
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		return fmt.Errorf("missing or null %s", t)
+	}
+	if t == reflect.TypeOf(json.RawMessage{}) {
+		if !json.Valid(b) {
+			return fmt.Errorf("invalid raw JSON")
+		}
+		return nil
+	}
+	if t.Kind() == reflect.Pointer {
+		return validateTypedJSON(b, t.Elem())
+	}
+	if t.Kind() != reflect.Struct {
+		v := reflect.New(t)
+		return json.Unmarshal(b, v.Interface())
+	}
+	fields := map[string]reflect.StructField{}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		name := strings.Split(f.Tag.Get("json"), ",")[0]
+		fields[name] = f
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	token, e := d.Token()
+	if e != nil || token != json.Delim('{') {
+		return fmt.Errorf("%s must be an object", t)
+	}
+	seen := map[string]bool{}
+	for d.More() {
+		token, e = d.Token()
+		if e != nil {
+			return e
+		}
+		key := token.(string)
+		if seen[key] {
+			return fmt.Errorf("duplicate %s field: %s", t, key)
+		}
+		seen[key] = true
+		field, ok := fields[key]
+		if !ok {
+			return fmt.Errorf("unknown %s field: %s", t, key)
+		}
+		var raw json.RawMessage
+		if e = d.Decode(&raw); e != nil {
+			return e
+		}
+		if e = validateTypedJSON(raw, field.Type); e != nil {
+			return fmt.Errorf("%s.%s: %w", t, key, e)
+		}
+	}
+	if _, e = d.Token(); e != nil {
+		return e
+	}
+	if _, e = d.Token(); e != io.EOF {
+		return fmt.Errorf("expected one %s object", t)
+	}
+	for name, field := range fields {
+		if !seen[name] && !strings.Contains(field.Tag.Get("json"), ",omitempty") {
+			return fmt.Errorf("missing %s field: %s", t, name)
+		}
+	}
+	return nil
 }

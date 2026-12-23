@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -74,7 +75,7 @@ func TestProvisionPolicyRoundTrip(t *testing.T) {
 			t.Fatalf("provision changed: %+v", out.Provision)
 		}
 	}
-	binding := Binding{NativeContext: json.RawMessage(`"router-lifetime-context"`)}
+	binding := Binding{NativeContext: "router-lifetime-context"}
 	b, err := json.Marshal(binding)
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +84,106 @@ func TestProvisionPolicyRoundTrip(t *testing.T) {
 	if err = json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(out.NativeContext, binding.NativeContext) {
+	if out.NativeContext != binding.NativeContext {
 		t.Fatalf("native context changed: %s", b)
+	}
+}
+
+func TestNestedEnvelopeRejections(t *testing.T) {
+	errors := []string{
+		`{}`, `{"code":"busy","message":"x"}`, `{"code":"busy","code":"internal","message":"x","retryable":false}`,
+		`{"code":null,"message":null,"retryable":null}`, `{"code":"busy","message":"x","retryable":null}`,
+		`{"code":"busy","message":"x","retryable":false,"current_revision":null}`,
+		`{"code":"busy","message":"x","retryable":false,"extra":1}`,
+		`{"Code":"busy","message":"x","retryable":false}`,
+		`{"code":"","message":"x","retryable":false}`, `{"code":"busy","message":"","retryable":false}`,
+	}
+	for _, raw := range errors {
+		for _, prefix := range []string{`{"v":1,"type":"result","id":"r","error":`, `{"v":1,"type":"host_result","callback_id":"c","error":`} {
+			if _, err := DecodeFrame([]byte(prefix + raw + `}`)); err == nil {
+				t.Errorf("accepted nested error %s", raw)
+			}
+		}
+	}
+	for _, raw := range []string{
+		`{}`, `{"root":null,"path":null}`, `{"root":{},"path":null}`, `{"root":null,"path":"a"}`,
+		`{"root":{}}`, `{"path":"a"}`, `{"root":{},"path":"a","path":"b"}`,
+		`{"root":{},"path":"a","extra":true}`, `{"root":{},"path":"a","indexed_text":null}`,
+		`{"root":{},"path":"a","range":null}`, `{"root":{},"path":"a","kind":"symlink"}`,
+		`{"root":{},"path":".","kind":"directory","indexed_text":true}`,
+		`{"root":{},"path":".","kind":"directory","content":"hash"}`,
+	} {
+		if _, err := DecodeFrame([]byte(`{"v":1,"type":"host_open","id":"r","callback_id":"c","location":` + raw + `}`)); err == nil {
+			t.Errorf("accepted location %s", raw)
+		}
+	}
+}
+
+func TestTypedWriterValidation(t *testing.T) {
+	for _, f := range []Frame{
+		{V: 1, Type: "result", ID: "r", Error: &APIError{}},
+		{V: 1, Type: "host_open", ID: "r", CallbackID: "c", Location: &Location{}},
+		{V: 1, Type: "host_open", ID: "r", CallbackID: "c", Location: &Location{Root: json.RawMessage(`null`), Path: json.RawMessage(`"a"`)}},
+		{V: 1, Type: "host_open", ID: "r", CallbackID: "c", Location: &Location{Root: json.RawMessage(`{}`), Path: json.RawMessage(`null`)}},
+		{V: 1, Type: "host_open", ID: "r", CallbackID: "c", Location: &Location{Root: json.RawMessage(`{}`), Path: json.RawMessage(`"."`), Kind: "directory", IndexedText: true}},
+	} {
+		if err := f.Validate(); err == nil {
+			t.Errorf("Validate accepted %+v", f)
+		}
+		var b bytes.Buffer
+		if err := WriteFrame(&b, f); err == nil || b.Len() != 0 {
+			t.Fatalf("writer emitted malformed frame: %s, %v", b.Bytes(), err)
+		}
+	}
+}
+
+func TestOpaquePayloadValues(t *testing.T) {
+	raw := json.RawMessage(`{ "coverage": null, "nested": {"nil": null}, "source": "<x> literal {\\\"code\\\":null}", "path": {"base64":"/w=="}, "n": 1e0 }`)
+	for _, f := range []Frame{{V: 1, Type: "result", ID: "r", Result: raw}, {V: 1, Type: "call", ID: "r", Operation: "search", Arguments: raw}} {
+		if err := f.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		var b bytes.Buffer
+		if err := WriteFrame(&b, f); err != nil {
+			t.Fatal(err)
+		}
+		got, err := ReadFrame(bufio.NewReader(&b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload := got.Result
+		if f.Type == "call" {
+			payload = got.Arguments
+		}
+		var wantValue, gotValue any
+		if err = json.Unmarshal(raw, &wantValue); err != nil {
+			t.Fatal(err)
+		}
+		if err = json.Unmarshal(payload, &gotValue); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(wantValue, gotValue) {
+			t.Fatalf("JSON values changed: %s -> %s", raw, payload)
+		}
+	}
+	for _, raw := range []string{
+		`{"v":1,"type":"result","id":"r","error":{"code":"stale_revision","message":"changed","retryable":false,"current_revision":"rev"}}`,
+		`{"v":1,"type":"host_open","id":"r","callback_id":"c","location":{"root":{"id":"physical","host":"local","absolute_path":"/checkout"},"path":".","kind":"directory"}}`,
+	} {
+		f, err := DecodeFrame([]byte(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b bytes.Buffer
+		if err = WriteFrame(&b, f); err != nil {
+			t.Fatal(err)
+		}
+		got, err := ReadFrame(bufio.NewReader(&b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(f, got) {
+			t.Fatalf("typed roundtrip changed: %+v", got)
+		}
 	}
 }

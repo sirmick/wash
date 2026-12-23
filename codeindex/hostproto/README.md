@@ -24,9 +24,13 @@ Concrete shared exports in both Go packages:
 Pipe hello is `{v:1,type:"hello",api_version:"source-v1",schema_hash:SchemaHash}`.
 Both directions validate it before calls. Call/result/cancel use request `id`;
 host_open uses both `id` and `callback_id`; host_result uses `callback_id`.
-Result/Error and State/Error are exclusive. Maximum encoded frame is 16MiB,
+Result/Error and State/Error are exclusive. Typed error fields code, message and
+retryable are required (false is valid); callback Location requires non-null root
+and path. Domain Arguments/Result remain opaque, including legitimate null
+slices and arbitrary source strings. Transport serialization may compact JSON
+and escape strings; it preserves JSON values, not original encoded bytes. Maximum encoded frame is 16MiB,
 excluding newline. Readers reject unterminated/oversized/unknown/duplicate/null
-frame fields; frame errors end the stream. Connection owners synchronize writes
+frame fields, recursively through typed APIError/Location objects; frame errors end the stream. Connection owners synchronize writes
 and authenticate/correlate callbacks. Helpers do not implement authorization.
 
 SDK request Kind values: source_call, source_job_get, source_job_cancel,
@@ -49,8 +53,7 @@ token and enforces per-session policy before forwarding SDK/service calls. The
 service keeps its sealed read-only grant; worker `--read-only` independently
 enforces that grant. These are consumer implementation requirements, not runtime
 behavior implemented by the wire declarations. Credentials are secrets supplied
-only to the authorized child. Binding.NativeContext remains raw JSON containing
-the router-attested opaque string; it is independent of index Root.Host/Root.ID.
+only to the authorized child. Binding.NativeContext is the router-attested opaque per-lifetime string; it is independent of index Root.Host/Root.ID.
 
 Private HTTP: GET /source/binding returns BindingResponse; POST /source/call
 accepts CallRequest and returns CallResponse; GET /source/jobs/{id} and POST

@@ -37,6 +37,9 @@ func TestProvisionSchemaAndType(t *testing.T) {
 	}
 	src := strings.ReplaceAll(strings.ReplaceAll(transport, "SCHEMA_HASH", "hash"), "CATALOG_JSON", `"{}"`)
 	ts := transportTS(src)
+	if !strings.Contains(ts, "native_context?: string;") {
+		t.Fatal("native context must be typed string")
+	}
 	start := strings.Index(ts, "export interface WireProvisionRequest {")
 	if start < 0 {
 		t.Fatal("missing provision declaration")
