@@ -13,7 +13,7 @@ import (
 	"github.com/sirmick/wash/codeindex/model"
 )
 
-type Config struct{ Root, Index string }
+type Config struct{ Root, Index, Host string }
 type Factory func(context.Context, Config) (model.Operations, func() error, error)
 
 // Run writes one JSON result to out, or {"error":APIError} to errOut.
@@ -28,7 +28,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return 1
 	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "help") {
-		_, err := fmt.Fprintln(out, "codeindex OPERATION [POSITIONAL] [--root PATH] [--index PATH] [--json] [--request JSON|-] [--field VALUE]\nOperations: scan status overview inspect search related history open\nPositionals: search TEXT; inspect/related/open ID. Flags may precede or follow positionals.\nUse snake_case request fields as kebab-case flags; complex selectors use --request.\nJSON output is always enabled. --request cannot be combined with request-field flags or positionals.")
+		_, err := fmt.Fprintln(out, "codeindex OPERATION [POSITIONAL] [--root PATH] [--index PATH] [--host wash] [--json] [--request JSON|-] [--field VALUE]\nOperations: scan status overview inspect search related history open\nPositionals: search TEXT; inspect/related/open ID. Open also accepts --directory PATH (literal . selects root). Flags may precede or follow positionals.\nUse snake_case request fields as kebab-case flags; complex selectors use --request.\nJSON output is always enabled. --request cannot be combined with request-field flags or positionals.")
 		if err != nil {
 			return fail(err)
 		}
@@ -69,6 +69,11 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 			}
 		}
 		switch key {
+		case "host":
+			if value != "wash" {
+				return fail(invalid("host must be wash"))
+			}
+			config.Host = value
 		case "root":
 			config.Root = value
 		case "index":
@@ -155,7 +160,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		}
 		config.Root = r.Root
 	}
-	if config.Root == "" {
+	if config.Root == "" && config.Host == "" {
 		var err error
 		config.Root, err = os.Getwd()
 		if err != nil {
@@ -163,9 +168,11 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		}
 	}
 	var err error
-	config.Root, err = filepath.Abs(config.Root)
-	if err != nil {
-		return fail(err)
+	if config.Root != "" {
+		config.Root, err = filepath.Abs(config.Root)
+		if err != nil {
+			return fail(err)
+		}
 	}
 	if config.Index != "" {
 		config.Index, err = filepath.Abs(config.Index)
@@ -180,7 +187,11 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	if err != nil {
 		return fail(err)
 	}
-	result, err := Execute(ctx, ops, config.Root, name, raw, false)
+	readOnly := false
+	if bound, ok := ops.(interface{ BoundConfig() (Config, bool) }); ok {
+		config, readOnly = bound.BoundConfig()
+	}
+	result, err := Execute(ctx, ops, config.Root, name, raw, readOnly)
 	if close != nil {
 		if closeErr := close(); err == nil {
 			err = closeErr
