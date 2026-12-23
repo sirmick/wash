@@ -30,9 +30,10 @@ as the explicit root directory. Ordinary fact/history Path rules are unchanged.
 CLI `open --directory .` preserves this sentinel; tagged bytes use `--request`.
 `Location.kind` is optional (`regular` by default, or `directory`).
 `Location.indexed_text` is engine inventory evidence for native Edit fallback,
-never caller-supplied authority. Engine directory resolution and inventory
-population follow in the worker integration package; these declarations alone
-do not enable directory opening.
+never caller-supplied authority. Engine directory selection now verifies a current snapshot/revision and passes
+a directory Location to HostOpener. Live existence/type and native navigation
+remain host checks. Regular ID Open populates indexed_text from the indexed file
+disposition. An absent host still returns host_unavailable.
 
 `HashContent` is SHA-256 over exact bytes, lowercase hex. `FactID` hashes the
 length-prefixed fields `codeindex.fact.v1`, domain, then supplied fields. Each
