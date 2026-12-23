@@ -1,0 +1,111 @@
+{
+  "product": "35c853ab27989f2c1892e67b4ef2264e7590ceb7",
+  "runtime": "/home/mcloonan/wash/.wash/local/runtime/5167266c1d34edbe196bfe4439c48187/final-35c853ab",
+  "files": {
+    "native-extra-1.stdout": {
+      "sha256": "656945c5fa0c94065fff39c7ac047bde3d4731ad755dc61301a6ab42e5e37172",
+      "bytes": 5678
+    },
+    "native-extra-1.stderr": {
+      "sha256": "9c34e16264bb4b8f925a90170ef38df08e43f8694f65aeddc36e4bccdc820309",
+      "bytes": 515
+    },
+    "browser-native-extra-1/.last-run.json": {
+      "sha256": "224dd94b05433aeeb9ca016406fce6567cfe1f206d5d9a020bfa054491095630",
+      "bytes": 96
+    },
+    "browser-native-extra-1/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/trace.zip": {
+      "sha256": "300b5f8f9e43fac38214f22ffc0b6c1da1a94b7c59d91e5d23706d1ade30bc4c",
+      "bytes": 4410815
+    },
+    "browser-native-extra-1/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/requests.json": {
+      "sha256": "8be348fc0c63d6ef12583ade4c0637f8454fbae9ca52767d5111d023bb72aa34",
+      "bytes": 101862
+    },
+    "browser-native-extra-1/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/error-context.md": {
+      "sha256": "fd3acfcf308d17ec04d123f15e172f8e29322ab31fc9dcd27d81de05e222eaf7",
+      "bytes": 66045
+    },
+    "browser-native-extra-1/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/router.log": {
+      "sha256": "639336d4170416a3c51bba0a65c587d4f49a271b6463d1de51b91eda1225459b",
+      "bytes": 11809
+    },
+    "native-extra-2.stdout": {
+      "sha256": "1153bd77a40f56ab95d22e28480489d5706c5080ba275420f6d9b85c6f398689",
+      "bytes": 225
+    },
+    "native-extra-2.stderr": {
+      "sha256": "3bcf8e12b14ba4d4da2756543c9eb80823ce9994868e604b6c1bbacc831eedd0",
+      "bytes": 515
+    },
+    "browser-native-extra-2/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-native-extra-2/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/native-history-stale.png": {
+      "sha256": "e3e0962f03530e30766b5ba9eb351430edaeafa9bc0b2659c5d2095c8b0f4ad5",
+      "bytes": 132762
+    },
+    "browser-native-extra-2/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/requests.json": {
+      "sha256": "c4a0d5fa60137a688bd2fb198cc927bc08a81b07f8e97ef56199bdb2ee1c3f6f",
+      "bytes": 112539
+    },
+    "browser-native-extra-2/native-extra-LF-caret-Plac-f8261-le-and-historical-locations/router.log": {
+      "sha256": "b26d3de8e5d2b07734ce802746d391ee3f5d1b4af0f340800e0108f87532ccb8",
+      "bytes": 13038
+    },
+    "reconnect-1.stdout": {
+      "sha256": "c5c5ea87b1b7688567fcde6f5c3e9ee0da14fcab5ef9eb906cb4ae3739ddf5f7",
+      "bytes": 2399
+    },
+    "reconnect-1.stderr": {
+      "sha256": "f88def080973c87f2b76053c1011fe62549353f2ed2f23aea2fe69d077be5f79",
+      "bytes": 348
+    },
+    "browser-reconnect-1/.last-run.json": {
+      "sha256": "413fe915d6008e8aa24eda5b51b5cd8ed3be4fd1e945e0321d106c3f4c69492a",
+      "bytes": 96
+    },
+    "browser-reconnect-1/reconnect-actual-websocket-7c575-g-Source-job-without-replay/jobs.json": {
+      "sha256": "c03a0b510c21eacf745bb68ae6bcc2df4fb22e7a20a7a23e5752a16819d150b7",
+      "bytes": 981
+    },
+    "browser-reconnect-1/reconnect-actual-websocket-7c575-g-Source-job-without-replay/trace.zip": {
+      "sha256": "db51f08e97314f074fd90dc493de627190fe786f0336be96e2145161507fe65a",
+      "bytes": 1804531
+    },
+    "browser-reconnect-1/reconnect-actual-websocket-7c575-g-Source-job-without-replay/error-context.md": {
+      "sha256": "19c9401fb529a8445d52f1874fbd389e939cfc221f30e228dca867885f0f125e",
+      "bytes": 6733
+    },
+    "browser-reconnect-1/reconnect-actual-websocket-7c575-g-Source-job-without-replay/router.log": {
+      "sha256": "d2aefafb381aca9be3368c2be29e29e5593b64fe6c60d7ae9d590dcd8779d2e0",
+      "bytes": 7434
+    },
+    "reconnect-2.stdout": {
+      "sha256": "b8bc3d8eafbcec83a787f7f30c21fd9d5186f48f66244f780aaa1c855df06aa3",
+      "bytes": 217
+    },
+    "reconnect-2.stderr": {
+      "sha256": "8d8cadbbd056177075a54a900f096be94ecf9369d207437e69d587e33215dbf5",
+      "bytes": 348
+    },
+    "browser-reconnect-2/.last-run.json": {
+      "sha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903",
+      "bytes": 45
+    },
+    "browser-reconnect-2/reconnect-actual-websocket-7c575-g-Source-job-without-replay/websocket-rejoined.png": {
+      "sha256": "f2c80039efbb3230e9d73be10263603a01c75fd9f6408c3b70ef7332a1c4d3bc",
+      "bytes": 90674
+    },
+    "browser-reconnect-2/reconnect-actual-websocket-7c575-g-Source-job-without-replay/jobs.json": {
+      "sha256": "779735b88de2744679aec22087204406bca73892da59cd4c97b3aac6f2dbe4fa",
+      "bytes": 5541
+    },
+    "browser-reconnect-2/reconnect-actual-websocket-7c575-g-Source-job-without-replay/router.log": {
+      "sha256": "87ae0a2a6099a0d54ae98a06d760b8552532c8cb2a0cb3e38bf832f9bdc1de80",
+      "bytes": 9593
+    }
+  },
+  "status": "bounded batch PASS; overall M2 still blocked pending reviewed fixes"
+}
