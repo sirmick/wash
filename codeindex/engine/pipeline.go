@@ -14,6 +14,7 @@ import (
 // drain in the original order. Both the backlog and concurrent parsers are
 // bounded. Reused entries need no parsing and never cross the worker queue.
 type task struct {
+	tags     []extract.Tag
 	input    model.FileInput
 	prepared *store.Prepared
 	record   model.FileRecord
@@ -47,6 +48,9 @@ func newPipeline(parent context.Context, n int, pub *store.Publication, m *model
 				f := model.FileFacts{File: t.input.File, Versions: t.input.Versions}
 				if eligible(f.File) {
 					f, t.err = extractor.Extract(ctx, t.input)
+					if t.err == nil {
+						t.err = extract.Supplement(ctx, &f, t.input.Content, t.tags)
+					}
 				}
 				if t.err == nil {
 					t.prepared, t.err = store.Prepare(t.input, f)
@@ -69,13 +73,13 @@ func (p *pipeline) reuse(f model.FileRecord) error {
 	p.append(f)
 	return nil
 }
-func (p *pipeline) submit(in model.FileInput) error {
+func (p *pipeline) submit(in model.FileInput, tags []extract.Tag) error {
 	for len(p.queue) > 0 && (len(p.queue) >= cap(p.work) || p.bytes+int64(len(in.Content)) > 32<<20) {
 		if err := p.drain(); err != nil {
 			return err
 		}
 	}
-	t := &task{input: in, done: make(chan struct{})}
+	t := &task{input: in, tags: tags, done: make(chan struct{})}
 	p.bytes += int64(len(in.Content))
 	p.queue = append(p.queue, t)
 	select {

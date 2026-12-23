@@ -109,7 +109,10 @@ func (p *Publication) publish(ctx context.Context, m model.Manifest, custom *mod
 	if err != nil {
 		return err
 	}
-	p.st.Coverage = coverage(fs)
+	p.st.Coverage, err = p.coverage(ctx, fs)
+	if err != nil {
+		return err
+	}
 	var meta graphMeta
 	var r model.ResolutionResult
 	if custom != nil {

@@ -2,7 +2,7 @@
 export const version = 1;
 export const apiVersion = 'source-v1';
 export const maxFrameBytes = 16777216;
-export const schemaHash = "b0420d1422911737b5e8cd4ae8cdcc01089d7a103ab4b80403a58f59b5b09ad0";
+export const schemaHash = "6868c6a29428795ab02b2bdef4019f122a940a70339014069aeea334c17e306b";
 export const catalog = {"history":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"enrich":{"type":"boolean"},"limit":{"type":"integer"},"max_commits":{"description":"Ingestion only: 0 means unlimited collection, independent of page limit","minimum":0,"type":"integer"},"mode":{"description":"Ingestion only: empty defaults to merge; replacement must be explicit","enum":["","merge","replace"],"type":"string"},"path":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"ref":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"inspect":{"additionalProperties":false,"properties":{"context_lines":{"type":"integer"},"historical":{"additionalProperties":false,"properties":{"blob":{"type":"string"},"commit":{"type":"string"},"parent_ordinal":{"type":"integer"},"path":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"side":{"type":"string"},"start_byte":{"type":"integer"}},"type":"object"},"id":{"type":"string"},"max_bytes":{"type":"integer"},"navigation":{"type":"boolean"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"open":{"additionalProperties":false,"oneOf":[{"not":{"required":["directory"]},"required":["id"]},{"not":{"required":["id"]},"required":["directory"]}],"properties":{"directory":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}],"description":"Canonical root-relative directory; literal . explicitly selects the root"},"id":{"minLength":1,"type":"string"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"overview":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"limit":{"type":"integer"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"related":{"additionalProperties":false,"properties":{"cursor":{"type":"string"},"depth":{"description":"0 selects the default depth of 1","maximum":32,"minimum":0,"type":"integer"},"direction":{"type":"string"},"id":{"type":"string"},"include_candidates":{"type":"boolean"},"kinds":{"items":{"type":"string"},"type":"array"},"limit":{"type":"integer"},"revision":{"type":"string"},"root":{"type":"string"}},"type":"object"},"scan":{"additionalProperties":false,"properties":{"exclusions":{"items":{"type":"string"},"type":"array"},"language_overrides":{"additionalProperties":{"type":"string"},"type":"object"},"root":{"type":"string"},"verify":{"type":"boolean"},"workers":{"type":"integer"}},"type":"object"},"search":{"additionalProperties":false,"properties":{"corpus":{"type":"string"},"cursor":{"type":"string"},"language":{"type":"string"},"limit":{"type":"integer"},"mode":{"type":"string"},"path_prefix":{"anyOf":[{"type":"string"},{"additionalProperties":false,"properties":{"base64":{"type":"string"}},"required":["base64"],"type":"object"}]},"revision":{"type":"string"},"root":{"type":"string"},"symbol_kind":{"type":"string"},"text":{"type":"string"}},"type":"object"},"status":{"additionalProperties":false,"properties":{"root":{"type":"string"}},"type":"object"}} as const;
 export interface APIError {
   code: ErrorCode;
@@ -50,6 +50,9 @@ export interface Component {
   evidence: Array<ID> | null;
 }
 export interface Coverage {
+  ctags_symbols?: number;
+  symbols?: number;
+  example?: CoverageIssue;
   indexed: number;
   unsupported: number;
   binary: number;
@@ -63,7 +66,13 @@ export interface Coverage {
   text_only: number;
   capabilities: Capabilities;
 }
+export interface CoverageIssue {
+  id: ID;
+  path: Path;
+  message: string;
+}
 export interface Definition {
+  extractor?: string;
   id: ID;
   file: ID;
   scope?: ID;
@@ -101,6 +110,7 @@ export type ErrorCode = string;
 export type FileDisposition = string;
 export type FileKind = string;
 export interface FileRecord {
+  ctags_symbols?: number;
   disposition: FileDisposition;
   reason?: string;
   id: ID;
@@ -160,6 +170,23 @@ export interface HistoryResult {
   changes: Array<Change> | null;
 }
 export type ID = string;
+export interface IndexHealth {
+  ctags_symbols?: number;
+  coverage: string;
+  last_scan?: string;
+  files: number;
+  parsed: number;
+  parse_errors: number;
+  text_only: number;
+  unsupported: number;
+  skipped: number;
+  binary: number;
+  errors: number;
+  symbols?: number;
+  zero_symbols?: Array<string> | null;
+  no_definitions?: Array<string> | null;
+  no_calls?: Array<string> | null;
+}
 export interface InspectRequest {
   root: string;
   revision?: Revision;
@@ -229,6 +256,7 @@ export interface OverviewResult {
   revision: Revision;
   coverage: Array<Coverage> | null;
   diagnostics: Array<Diagnostic> | null;
+  health?: IndexHealth;
   next_cursor?: string;
   truncated: boolean;
   project?: ProjectSummary;
@@ -326,6 +354,7 @@ export interface ScanResult {
   revision: Revision;
   coverage: Array<Coverage> | null;
   diagnostics: Array<Diagnostic> | null;
+  health?: IndexHealth;
   job_id: string;
   discovered: number;
   read: number;
@@ -395,6 +424,7 @@ export interface StatusResult {
   revision: Revision;
   coverage: Array<Coverage> | null;
   diagnostics: Array<Diagnostic> | null;
+  health?: IndexHealth;
   indexed: boolean;
   freshness: Freshness;
   last_scan_ns: number;
@@ -402,6 +432,7 @@ export interface StatusResult {
 }
 export type Support = string;
 export interface SymbolSummary {
+  extractor?: string;
   id: ID;
   name: string;
   kind: string;

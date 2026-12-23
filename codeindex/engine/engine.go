@@ -2,12 +2,14 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -305,7 +307,7 @@ func (e *Engine) History(ctx context.Context, r model.HistoryRequest) (out model
 func versions() model.Versions {
 	return model.Versions{Grammar: extract.GrammarVersion, Extractor: extract.Version, Resolver: extract.ResolverVersion, Ranking: "fts5-bm25-v1", Ignore: "git-standard-and-explicit-globs-v2"}
 }
-func configuration(r model.ScanRequest) model.Digest {
+func configuration(r model.ScanRequest, tags *tagger) model.Digest {
 	exclusions := append([]string{}, r.Exclusions...)
 	sort.Strings(exclusions)
 	exclusions = compact(exclusions)
@@ -319,7 +321,10 @@ func configuration(r model.ScanRequest) model.Digest {
 		Overrides  map[string]string
 		Versions   model.Versions
 		Overview   string
-	}{"engine-config-v1", exclusions, overrides, versions(), overview.Version})
+	}{"engine-config-v2", exclusions, overrides, versions(), overview.Version})
+	if tags != nil {
+		b = append(b, tags.signature...)
+	}
 	return model.HashContent(b)
 }
 func compact(s []string) []string {
@@ -334,7 +339,24 @@ func compact(s []string) []string {
 func eligible(f model.FileRecord) bool {
 	return f.Kind == model.Regular && (f.Disposition == model.DispositionIndexed || f.Disposition == model.DispositionUnsupported || f.Disposition == model.DispositionTextOnly)
 }
-func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanResult, err error) {
+func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (model.ScanResult, error) {
+	tags := startTags(ctx)
+	if tags == nil {
+		return e.scan(ctx, r, nil)
+	}
+	out, err := e.scan(ctx, r, tags)
+	tags.close()
+	if !errors.Is(err, errTags) || ctx.Err() != nil {
+		return out, err
+	}
+	// Do not cache a partially supplemented scan under a successful tool signature.
+	out, err = e.scan(ctx, r, nil)
+	if err == nil {
+		out.Diagnostics = append(out.Diagnostics, model.Diagnostic{Severity: model.Warning, Code: "ctags_failed", Message: "Universal Ctags failed. Retried with Tree-sitter alone."})
+	}
+	return out, err
+}
+func (e *Engine) scan(ctx context.Context, r model.ScanRequest, tags *tagger) (out model.ScanResult, err error) {
 	model.ReportProgress(ctx, model.Progress{Phase: "Discovering source files (Git ignore rules enabled)"})
 	committed := false
 	var published model.Revision
@@ -366,7 +388,7 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 	}
 	defer pub.Abort(context.Background())
 	prior, records := pub.Previous()
-	m := model.Manifest{Versions: versions(), Configuration: configuration(r), Refs: prior.Refs, HistoryPolicy: prior.HistoryPolicy}
+	m := model.Manifest{Versions: versions(), Configuration: configuration(r, tags), Refs: prior.Refs, HistoryPolicy: prior.HistoryPolicy}
 	compatible := prior.Configuration == m.Configuration && prior.Versions == m.Versions
 	var previous []model.FileRecord
 	if compatible {
@@ -403,7 +425,15 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 			}
 			return pipeline.reuse(prev)
 		}
-		return pipeline.submit(in)
+		var extra []extract.Tag
+		if tags != nil && eligible(in.File) {
+			var err error
+			extra, err = tags.tags(in)
+			if err != nil {
+				return err
+			}
+		}
+		return pipeline.submit(in, extra)
 	})
 	if err != nil {
 		return model.ScanResult{}, err
@@ -443,6 +473,7 @@ func (e *Engine) Scan(ctx context.Context, r model.ScanRequest) (out model.ScanR
 	status, err := s.Status(ctx, model.StatusRequest{Root: r.Root})
 	if err == nil {
 		out.Meta = status.Meta
+		out.Health = status.Health
 	}
 	return out, err
 }
@@ -466,7 +497,12 @@ func (e *Engine) Manifest(ctx context.Context) (model.Manifest, error) {
 }
 func (e *Engine) GC(ctx context.Context) error { return e.store.GC(ctx) }
 
+var verilogModule = regexp.MustCompile(`(?m)^[ \t]*(?:module|macromodule)[ \t]+[a-zA-Z_]`)
+
 func detectLanguage(path model.Path, content []byte) string {
+	if strings.HasSuffix(string(path), ".v") && verilogModule.Match(content) && bytes.Contains(content, []byte("endmodule")) {
+		return "verilog"
+	}
 	ent := grammars.DetectLanguage(string(path))
 	if ent == nil {
 		line, _, _ := strings.Cut(string(content), "\n")

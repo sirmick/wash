@@ -139,7 +139,7 @@ func (s *snapshot) explore(ctx context.Context, r model.SearchRequest, key any, 
 			d := facts.Definitions[m.slot]
 			h.Location.Range = &d.Range
 			signature, qualified := declaration(source, d, pkg)
-			h.Symbols = []model.SymbolSummary{{ID: d.ID, Name: qualified, Kind: d.Kind, Line: d.Range.Start.Line + 1}}
+			h.Symbols = []model.SymbolSummary{{Extractor: d.Extractor, ID: d.ID, Name: qualified, Kind: d.Kind, Line: d.Range.Start.Line + 1}}
 			h.Excerpt = model.Text(signature)
 		case "text":
 			h.FileID = rec.ID

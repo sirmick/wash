@@ -106,6 +106,7 @@ export function App(props: {
             if(j.state==='succeeded' && j.result && typeof j.result==='object') {
                 const result=j.result as Partial<S.ScanResult>;
                 if(j.operation==='scan') log(`Found ${integerLabel(result.discovered)} files · ${integerLabel(result.read)} read · ${integerLabel(result.reused)} reused · ${integerLabel(result.deleted)} removed`);
+                if(j.operation==='scan' && result.health) log(coverageLabel(result.health));
                 for(const d of (result.diagnostics ?? []).slice(0,100)) log(`${d.severity} ${d.code}: ${d.message}${d.path ? ' — '+display(d.path) : ''}`);
             }
         }
@@ -457,6 +458,10 @@ export function App(props: {
  .sg .controls{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.sg section{margin-bottom:16px}.sg article{padding:8px 0;border-bottom:1px solid ${tokens.borderMenu};overflow-wrap:anywhere}
  .sg pre{white-space:pre-wrap;overflow-wrap:anywhere}.sg small{color:${tokens.fgMuted};display:block}.sg .error{display:flex;gap:10px;align-items:center;color:${tokens.fgDanger};padding:6px 10px;font:${tokens.type.textSm};flex-shrink:0}
  .sg input{max-width:100%}.sg h2{font:${tokens.type.titleSm};margin:12px 0 8px}.sg details{margin:6px 0;color:${tokens.fgMuted}}.sg summary{cursor:pointer;font:${tokens.type.textSm}}
+ .sg .coverage-summary{margin:12px 0;padding:12px;border:1px solid ${tokens.borderMenu};border-radius:6px;overflow-wrap:anywhere}
+ .sg .coverage-summary summary{cursor:pointer;margin-top:8px}
+ .sg .coverage-summary small{display:block;margin:4px 0}
+ .sg .coverage-summary article{padding:6px 0}
  .sg .empty-state{padding:48px 20px;text-align:center;color:${tokens.fgMuted}}.sg .search-snippet{margin:6px 0;color:${tokens.fg};font:${tokens.type.monoSm};max-height:5em;overflow:hidden}.sg .source-path{margin:4px 0}.sg .digest{font:${tokens.type.monoSm};overflow-wrap:anywhere}.sg .coverage-summary{padding:8px 0;font:${tokens.type.textSm}}
  .sg .source-log{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}.sg .source-log-accessible{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  @container sourcegraph (max-width:640px){.sg .body{grid-template-columns:minmax(0,1fr)!important}.sg .divider{display:none}.sg aside{border-left:0;border-top:1px solid ${tokens.borderMenu}}}
@@ -495,7 +500,7 @@ export function App(props: {
     <SearchTools state={saved()} summary={project()} enabled={hasQuery()} busy={busy()} change={editQuery} submit={()=>void load('search')}/>
  </Show>
  <Show when={saved().view === 'history' && status()?.indexed}><div class="controls"><label>Ref <input aria-label="History ref" value={typeof ref() === 'string' ? ref() as string : display(ref())} onInput={e => setRef(e.currentTarget.value)}/></label><label>Max commits <input aria-label="Max commits" type="number" min="1" max="10000" value={maxCommits()} onInput={e => setMaxCommits(e.currentTarget.value)}/></label><Button disabled={running()} onClick={historyLoad}>Load history</Button><small>Cached reads only until Load history. Merge, bounded to {maxCommits()} commits.</small></div></Show>
- <Show when={!saved().binding}><section class="empty-state"><FolderOpen size={32}/><h2>Explore a source folder</h2><p>Choose a folder to find its files, symbols and starting points.</p><Button onClick={()=>setPicking(true)}>Open folder…</Button></section></Show><Show when={saved().binding && status() && !status()!.indexed}><section class="empty-state"><h2>This folder has no index yet</h2><p>Use Index folder to search source and explore its structure.</p></section></Show><Show when={busy()}>Loading…</Show><Show when={result()}>{r => <><Show when={saved().view==='overview'}><Show when={project()}>{summary=><Project summary={summary()} root={saved().root} choose={lang=>find("", "files",lang)} read={select}/>}</Show><Meta result={r()}/></Show>
+ <Show when={!saved().binding}><section class="empty-state"><FolderOpen size={32}/><h2>Explore a source folder</h2><p>Choose a folder to find its files, symbols and starting points.</p><Button onClick={()=>setPicking(true)}>Open folder…</Button></section></Show><Show when={saved().binding && status() && !status()!.indexed}><section class="empty-state"><h2>This folder has no index yet</h2><p>Use Index folder to search source and explore its structure.</p></section></Show><Show when={busy()}>Loading…</Show><Show when={result()}>{r => <><Show when={saved().view==='overview'}><Show when={project()}>{summary=><Project summary={summary()} root={saved().root} choose={lang=>find("", "files",lang)} read={select}/>}</Show><Meta result={r()} inspect={select}/></Show>
  <Show when={'components' in r()}>
     <h2>Entry points</h2>
     <Show when={(r() as S.OverviewResult).entry_points?.length}>
@@ -537,6 +542,7 @@ export function App(props: {
         </div>
         <Show when={inspect()} fallback={<small>{error()?'Source unavailable':'Loading source…'}</small>}>{i => <>
             <strong class="symbol">{i().definition?.name ?? i().reference?.written_target ?? i().component?.name ?? (i().file ? display(i().file!.path).split('/').pop() : 'Historical source')}</strong>
+            <Show when={i().definition?.extractor==='ctags'}><small>Definition from Universal Ctags</small></Show>
             <Show when={i().component?.files?.length}>
                 <h2>Files</h2>
                 <For each={i().component?.files?.slice(0, 12)}>{id => <div>{pick(id, label(id, 'Inspect file'))}</div>}</For>
@@ -591,16 +597,39 @@ function describeEntry(entry: S.EntryPoint) {
     return {symbol: kind === 'rust-start-candidate' ? '_start' : 'main',
         description: (names[kind] ?? 'Possible entry point') + role, constraints};
 }
+function coverageLabel(h: S.IndexHealth) {
+    const symbols = h.symbols === undefined ? 'Refresh for symbol counts' : integerLabel(h.symbols)+' symbols'+(h.ctags_symbols ? ' ('+integerLabel(h.ctags_symbols)+' from Universal Ctags)' : '');
+    return [h.coverage === 'complete' ? 'Complete parse coverage' : 'Partial parse coverage',
+        integerLabel(h.parsed)+' of '+integerLabel(h.files)+' files parsed',
+        integerLabel(h.parse_errors)+' with parser warnings', symbols,
+        integerLabel(h.unsupported)+' unsupported', integerLabel(h.text_only)+' text only',
+        integerLabel(h.skipped)+' skipped', integerLabel(h.binary)+' binary', integerLabel(h.errors)+' errors'].join(' · ');
+}
 function Meta(p: {
-    result: Pick<S.OverviewResult, 'revision' | 'coverage' | 'diagnostics'> & { truncated?: boolean };
+    result: Pick<S.OverviewResult, 'revision' | 'coverage' | 'diagnostics' | 'health'> & { truncated?: boolean };
+    inspect: (id: string) => void;
 }) {
-    const total = (field: 'files' | 'parse_errors') => (p.result.coverage ?? []).reduce((sum, row) => sum + row[field], 0);
-    return <section class="coverage-summary">
-        <small>{integerLabel(total('files'))} files discovered · {(p.result.coverage ?? []).filter(c => c.language).length} recognized file types<Show when={total('parse_errors')}> · {integerLabel(total('parse_errors'))} syntax warnings</Show>{p.result.truncated ? ' · More components available' : ''}</small>
+    const rows = () => [...(p.result.coverage ?? [])].sort((a,b) => b.parse_errors - a.parse_errors || b.unsupported - a.unsupported);
+    return <section class="coverage-summary" aria-label="Index coverage">
+        <Show when={p.result.health} fallback={<small>Refresh the index for a coverage summary.</small>}>{h => <>
+            <strong>{coverageLabel(h())}</strong>
+            <Show when={h().zero_symbols?.length}><small>No symbols found in {h().zero_symbols?.join(', ')}</small></Show>
+            <Show when={!h().zero_symbols?.length && h().no_definitions?.length}><small>No definition extraction for {h().no_definitions?.join(', ')}</small></Show>
+            <Show when={h().no_calls?.length}><small>No call extraction for {h().no_calls?.join(', ')}</small></Show>
+            <Show when={h().last_scan}><small>Last scan {h().last_scan} · Changes since this scan are unverified</small></Show>
+        </>}</Show>
+        <Show when={p.result.truncated}><small>More components available</small></Show>
         <details><summary>Coverage &amp; diagnostics</summary>
             <small>Index version {p.result.revision}</small>
-            <For each={p.result.coverage}>{c => <small>{c.language || 'Other files'}: {integerLabel(c.indexed)} indexed / {integerLabel(c.files)} files · {integerLabel(c.text_only)} text only · {integerLabel(c.parse_errors)} syntax warnings · {integerLabel(c.unsupported)} unsupported · {integerLabel(c.skipped)} skipped · {integerLabel(c.binary)} binary · {integerLabel(c.errors)} errors · calls {c.capabilities?.calls?.support ?? 'unknown'}, resolution {c.capabilities?.resolution?.support ?? 'unknown'}</small>}</For>
-            <For each={p.result.diagnostics}>{d => <small>{d.severity} {d.code}: {d.message} {display(d.path)}</small>}</For>
+            <For each={rows()}>{c => <article>
+                <b>{c.language || 'Other files'}</b> · {integerLabel(c.parsed)} of {integerLabel(c.files)} parsed · {integerLabel(c.parse_errors)} with parser warnings
+                <Show when={c.symbols !== undefined}> · {integerLabel(c.symbols)} symbols</Show>
+                <Show when={c.ctags_symbols}> ({integerLabel(c.ctags_symbols)} from Ctags)</Show>
+                <small>{integerLabel(c.text_only)} text only · {integerLabel(c.unsupported)} unsupported · {integerLabel(c.skipped)} skipped · {integerLabel(c.binary)} binary · {integerLabel(c.errors)} errors</small>
+                <small>Definitions {c.capabilities?.definitions?.support ?? 'unknown'} · Calls {c.capabilities?.calls?.support ?? 'unknown'} · Imports {c.capabilities?.imports?.support ?? 'unknown'} · Resolution {c.capabilities?.resolution?.support ?? 'unknown'}</small>
+                <Show when={c.example}>{issue => <small>Example <Button onClick={()=>p.inspect(issue().id)}>{display(issue().path)}</Button> {issue().message}</small>}</Show>
+            </article>}</For>
+            <For each={p.result.diagnostics}>{d => <small>{d.severity} {d.code} {d.message} {display(d.path)}</small>}</For>
         </details>
     </section>;
 }

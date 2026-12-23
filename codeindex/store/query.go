@@ -68,7 +68,7 @@ func (s *snapshot) Status(ctx context.Context, r model.StatusRequest) (model.Sta
 	if e := s.tx.QueryRowContext(ctx, "SELECT 1").Scan(&alive); e != nil {
 		return model.StatusResult{}, classifyContext(ctx, e)
 	}
-	return model.StatusResult{Meta: s.meta(), Indexed: s.st.Revision != "", Freshness: model.Unknown, LastScanNS: s.st.ScanNS}, nil
+	return model.StatusResult{Meta: s.meta(), Health: s.health(), Indexed: s.st.Revision != "", Freshness: model.Unknown, LastScanNS: s.st.ScanNS}, nil
 }
 func (s *snapshot) Overview(ctx context.Context, r model.OverviewRequest) (model.OverviewResult, error) {
 	out := model.OverviewResult{}
@@ -465,7 +465,7 @@ func mergeDiagnostics(a, b []model.Diagnostic) []model.Diagnostic {
 
 // buildOverview is unpaged so Inspect can reach any component returned on any page.
 func (s *snapshot) buildOverview(ctx context.Context) (model.OverviewResult, error) {
-	out := model.OverviewResult{Meta: s.meta(), Components: []model.Component{}, EntryPoints: []model.EntryPoint{}}
+	out := model.OverviewResult{Meta: s.meta(), Health: s.health(), Components: []model.Component{}, EntryPoints: []model.EntryPoint{}}
 	if s.s.options.Materialize {
 		var stored model.OverviewResult
 		if e := loadPayload(ctx, s.tx, "overview", &stored); e != nil {

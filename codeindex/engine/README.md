@@ -101,3 +101,24 @@ After Scan/History publication succeeds, completion uses a bounded noncancelled
 context, so late caller cancellation cannot describe a committed publication as
 canceled. Internal before/after hooks have deterministic engine regression tests;
 no production hook environment variables or index format changes were added.
+
+## Optional Universal Ctags
+
+A scan looks on PATH for ctags-universal, uctags or ctags with the Universal
+Ctags interactive JSON interface. A missing or incompatible executable leaves
+Tree-sitter in charge. Scan configuration includes the tool version and its
+language list, so changing availability or version triggers a full rebuild
+on the next scan. Status and search never launch Ctags.
+
+One interactive process receives the scanner's bytes under synthetic filenames,
+with option files disabled. Eligible parsers are C, C++, Rust, Python, Sh for
+Bash, Java, Scala, Verilog and SystemVerilog, subject to the tool's language
+list. The .v detector looks for module declarations and endmodule to distinguish
+Verilog from V. Use a per-file language override for ambiguous inputs.
+
+Only additional definitions are merged. Existing syntax definitions win for the
+same name and line. Ctags locations use a matching identifier on the reported
+line. They do not establish scopes or calls. Search and inspect mark added
+definitions with extractor=ctags. Health and language coverage report their
+counts in ctags_symbols. If the stream fails, the transaction rolls back and
+the scan retries once without Ctags, reporting ctags_failed on success.

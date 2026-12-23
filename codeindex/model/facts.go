@@ -48,16 +48,17 @@ const (
 )
 
 type FileRecord struct {
-	Disposition FileDisposition `json:"disposition"`
-	Reason      string          `json:"reason,omitempty"`
-	ID          ID              `json:"id"`
-	Path        Path            `json:"path"`
-	Kind        FileKind        `json:"kind"`
-	Source      SourceKind      `json:"source"`
-	Content     Digest          `json:"content"`
-	Size        int64           `json:"size"`
-	Language    string          `json:"language"`
-	Stat        Stat            `json:"stat"`
+	CtagsSymbols int64           `json:"ctags_symbols,omitempty"`
+	Disposition  FileDisposition `json:"disposition"`
+	Reason       string          `json:"reason,omitempty"`
+	ID           ID              `json:"id"`
+	Path         Path            `json:"path"`
+	Kind         FileKind        `json:"kind"`
+	Source       SourceKind      `json:"source"`
+	Content      Digest          `json:"content"`
+	Size         int64           `json:"size"`
+	Language     string          `json:"language"`
+	Stat         Stat            `json:"stat"`
 	// LinkTarget preserves raw bytes and is never followed outside the root.
 	LinkTarget      []byte `json:"link_target,omitempty"`
 	ExclusionReason string `json:"exclusion_reason,omitempty"`
@@ -106,12 +107,13 @@ type Versions struct {
 	Ignore    string `json:"ignore"`
 }
 type Definition struct {
-	ID    ID     `json:"id"`
-	File  ID     `json:"file"`
-	Scope ID     `json:"scope,omitempty"`
-	Name  string `json:"name"`
-	Kind  string `json:"kind"`
-	Range Range  `json:"range"`
+	Extractor string `json:"extractor,omitempty"`
+	ID        ID     `json:"id"`
+	File      ID     `json:"file"`
+	Scope     ID     `json:"scope,omitempty"`
+	Name      string `json:"name"`
+	Kind      string `json:"kind"`
+	Range     Range  `json:"range"`
 }
 type EdgeKind string
 
@@ -199,18 +201,21 @@ type FileFacts struct {
 // Coverage counts discovered non-directory entries, including excluded paths and symlinks.
 // The six disposition counts sum to Files. Errors prevent publication.
 type Coverage struct {
-	Indexed      int64        `json:"indexed"`
-	Unsupported  int64        `json:"unsupported"`
-	Binary       int64        `json:"binary"`
-	Skipped      int64        `json:"skipped"`
-	Errors       int64        `json:"errors"`
-	Language     string       `json:"language"`
-	Files        int64        `json:"files"`
-	Bytes        int64        `json:"bytes"`
-	Parsed       int64        `json:"parsed"`
-	ParseErrors  int64        `json:"parse_errors"`
-	TextOnly     int64        `json:"text_only"`
-	Capabilities Capabilities `json:"capabilities"`
+	CtagsSymbols int64          `json:"ctags_symbols,omitempty"`
+	Symbols      *int64         `json:"symbols,omitempty"`
+	Example      *CoverageIssue `json:"example,omitempty"`
+	Indexed      int64          `json:"indexed"`
+	Unsupported  int64          `json:"unsupported"`
+	Binary       int64          `json:"binary"`
+	Skipped      int64          `json:"skipped"`
+	Errors       int64          `json:"errors"`
+	Language     string         `json:"language"`
+	Files        int64          `json:"files"`
+	Bytes        int64          `json:"bytes"`
+	Parsed       int64          `json:"parsed"`
+	ParseErrors  int64          `json:"parse_errors"`
+	TextOnly     int64          `json:"text_only"`
+	Capabilities Capabilities   `json:"capabilities"`
 }
 type ManifestFile struct {
 	Disposition FileDisposition `json:"disposition"`

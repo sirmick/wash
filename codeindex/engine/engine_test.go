@@ -340,3 +340,37 @@ func TestStatReuse(t *testing.T) {
 		t.Fatal(facts, err)
 	}
 }
+
+func TestHealthOnScanReuseAndOverview(t *testing.T) {
+	e, root := fixture(t)
+	write(t, root, "good.go", "package good\nfunc Meaning() {}\n")
+	write(t, root, "bad.go", "package bad\nfunc ( }\n")
+	write(t, root, "extra.unknownext", "plain text")
+	for i := 0; i < 2; i++ {
+		scan := scanOK(t, e, model.ScanRequest{Root: root})
+		h := scan.Health
+		if h == nil || h.Coverage != "partial" || h.Files != 3 || h.Parsed != 2 || h.ParseErrors != 1 || h.Unsupported != 1 || h.Symbols == nil || *h.Symbols < 1 || h.LastScan == "" {
+			t.Fatalf("health %+v", h)
+		}
+		status, err := e.Status(ctx, model.StatusRequest{Root: root})
+		if err != nil || !reflect.DeepEqual(status.Health, h) {
+			t.Fatal(status.Health, err)
+		}
+		overview, err := e.Overview(ctx, model.OverviewRequest{Query: model.Query{Root: root}})
+		if err != nil || !reflect.DeepEqual(overview.Health, h) {
+			t.Fatal(overview.Health, err)
+		}
+		var sample *model.CoverageIssue
+		for _, c := range overview.Coverage {
+			if c.Language == "go" {
+				sample = c.Example
+			}
+		}
+		if sample == nil || sample.Path != "bad.go" || sample.Message == "" {
+			t.Fatal(sample)
+		}
+		if _, err := e.Inspect(ctx, model.InspectRequest{Query: model.Query{Root: root}, ID: sample.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

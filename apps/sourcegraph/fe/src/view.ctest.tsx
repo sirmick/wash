@@ -325,7 +325,10 @@ it('ignores unsafe stat metadata, refuses unsafe visible ranges, and sends only 
 
 it('treats an unindexed folder as an empty state and resolves entry names through Inspect', async () => {
  const sent:WireSDKRequest[]=[];const host=document.createElement('div');let indexed=false;let serial=0;
- const meta={root:{id:'root',host:'local',absolute_path:'/repo'},revision:'r2',coverage:[],diagnostics:[{severity:'warning',code:'parse_error',message:'Detailed parser recovery note'}],truncated:false};
+ const meta={root:{id:'root',host:'local',absolute_path:'/repo'},revision:'r2',
+ health:{coverage:'partial',files:4,parsed:3,parse_errors:1,symbols:6,ctags_symbols:2,unsupported:1,skipped:0,text_only:0,binary:0,errors:0,no_calls:['scala'],last_scan:'2026-12-23T00:00:00Z'},
+ coverage:[{language:'scala',parsed:3,files:3,parse_errors:1,symbols:6,example:{id:'issue-id',path:'Bad.scala',message:'Recovered syntax error'}}],
+ diagnostics:[{severity:'warning',code:'parse_error',message:'Detailed parser recovery note'}],truncated:false};
  (window as any).wash={sendAppMsg:(_i:string,m:WireSDKRequest)=>{
   sent.push(m);let reply:any={kind:m.kind+'_ok',id:m.id};
   if(m.kind==='source_select_root'||m.kind==='source_binding_get')reply.binding={binding_id:'b',root:'/repo'};
@@ -354,4 +357,9 @@ it('treats an unindexed folder as an empty state and resolves entry names throug
  expect(sent.find(x=>x.operation==='inspect')?.arguments).toMatchObject({id:'opaque-definition-id',revision:'r2'});
  expect(sent.some(x=>x.operation==='open')).toBe(false);
  expect(r.getByText(/Detailed parser recovery note/).closest('details')?.open).toBe(false);
+ expect(r.getByText(/Partial parse coverage.*3 of 4 files parsed.*6 symbols.*2 from Universal Ctags/)).toBeTruthy();
+ expect(r.getByText(/No call extraction for scala/)).toBeTruthy();
+ fireEvent.click(r.getByText('Coverage & diagnostics'));
+ fireEvent.click(r.getByText('Bad.scala'));
+ await waitFor(()=>expect(sent.some(x=>x.operation==='inspect' && (x.arguments as {id?:string})?.id==='issue-id')).toBe(true));
 });

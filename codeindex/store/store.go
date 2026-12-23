@@ -321,7 +321,25 @@ func (p *Publication) Reuse(ctx context.Context, f model.FileRecord) error {
 	p.supplied[f.Path] = f
 	return nil
 }
-func coverage(facts []model.FileFacts) []model.Coverage {
+func (p *Publication) coverage(ctx context.Context, facts []model.FileFacts) ([]model.Coverage, error) {
+	// Unchanged file summaries only retain selected exports. Count the actual
+	// searchable definitions, including on refresh of older indexes.
+	rows, err := p.tx.QueryContext(ctx, "SELECT fid,count(*) FROM fact_index WHERE kind=? GROUP BY fid", definitionNode)
+	if err != nil {
+		return nil, classifyContext(ctx, err)
+	}
+	defer rows.Close()
+	counts := map[int64]int64{}
+	for rows.Next() {
+		var id, n int64
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, classify(err)
+		}
+		counts[id] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, classifyContext(ctx, err)
+	}
 	m := map[string]*model.Coverage{}
 	for _, f := range facts {
 		if f.File.Kind == model.Directory {
@@ -329,10 +347,15 @@ func coverage(facts []model.FileFacts) []model.Coverage {
 		}
 		c := m[f.File.Language]
 		if c == nil {
-			c = &model.Coverage{Language: f.File.Language}
+			c = &model.Coverage{Language: f.File.Language, Symbols: new(int64)}
 			m[f.File.Language] = c
 		}
 		c.Files++
+		c.CtagsSymbols += f.File.CtagsSymbols
+		*c.Symbols += counts[p.ids[f.File.Path]]
+		if c.Example == nil && (f.File.Disposition == model.DispositionUnsupported || f.File.Disposition == model.DispositionSkipped || f.File.Disposition == model.DispositionTextOnly) {
+			c.Example = &model.CoverageIssue{ID: f.File.ID, Path: f.File.Path, Message: f.File.Reason}
+		}
 		if f.File.Kind == model.Regular && f.File.Size > 0 {
 			c.Bytes += f.File.Size
 		}
@@ -343,6 +366,9 @@ func coverage(facts []model.FileFacts) []model.Coverage {
 			for _, d := range f.Diagnostics {
 				if d.Code == "parse_error" {
 					c.ParseErrors++
+					if c.ParseErrors == 1 {
+						c.Example = &model.CoverageIssue{ID: f.File.ID, Path: f.File.Path, Message: d.Message}
+					}
 					break
 				}
 			}
@@ -364,7 +390,7 @@ func coverage(facts []model.FileFacts) []model.Coverage {
 		out = append(out, *c)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Language < out[j].Language })
-	return out
+	return out, nil
 }
 func (p *Publication) Commit(ctx context.Context, m model.Manifest, r model.ResolutionResult) (model.Revision, error) {
 	if err := p.publish(ctx, m, &r); err != nil {

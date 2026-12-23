@@ -76,6 +76,7 @@ type EntryPoint struct {
 }
 type OverviewResult struct {
 	Meta
+	Health *IndexHealth `json:"health,omitempty"`
 	Page
 	Project     *ProjectSummary `json:"project,omitempty"`
 	Components  []Component     `json:"components"`
@@ -161,10 +162,11 @@ type SearchHit struct {
 	Excerpt  Text            `json:"excerpt"`
 }
 type SymbolSummary struct {
-	ID   ID     `json:"id"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	Line int64  `json:"line,omitempty"`
+	Extractor string `json:"extractor,omitempty"`
+	ID        ID     `json:"id"`
+	Name      string `json:"name"`
+	Kind      string `json:"kind"`
+	Line      int64  `json:"line,omitempty"`
 }
 type SearchResult struct {
 	Meta
@@ -275,10 +277,11 @@ const (
 
 type StatusResult struct {
 	Meta
-	Indexed    bool      `json:"indexed"`
-	Freshness  Freshness `json:"freshness"`
-	LastScanNS int64     `json:"last_scan_ns"`
-	Job        *Progress `json:"job,omitempty"`
+	Health     *IndexHealth `json:"health,omitempty"`
+	Indexed    bool         `json:"indexed"`
+	Freshness  Freshness    `json:"freshness"`
+	LastScanNS int64        `json:"last_scan_ns"`
+	Job        *Progress    `json:"job,omitempty"`
 }
 type ScanRequest struct {
 	Root              string            `json:"root"`
@@ -295,11 +298,12 @@ type Progress struct {
 }
 type ScanResult struct {
 	Meta
-	JobID      string `json:"job_id"`
-	Discovered int64  `json:"discovered"`
-	Read       int64  `json:"read"`
-	Reused     int64  `json:"reused"`
-	Deleted    int64  `json:"deleted"`
+	Health     *IndexHealth `json:"health,omitempty"`
+	JobID      string       `json:"job_id"`
+	Discovered int64        `json:"discovered"`
+	Read       int64        `json:"read"`
+	Reused     int64        `json:"reused"`
+	Deleted    int64        `json:"deleted"`
 }
 type OpenRequest struct {
 	Query
