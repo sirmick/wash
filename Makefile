@@ -63,12 +63,12 @@ SC      := $(OUT)/singlecall
 # compositor; the gated `test` app is woven in where TEST_APP applies.
 FE_APPS := session session-summary about connect imageview term fm edit vscode-workbench \
            settings top disks journal syslogs services packages net \
-           washamp music radio ai priv
+           washamp music radio ai priv sourcegraph
 FE_PANEL_APPS := vscode netd remote inference
 # priv left SVC_APPS in docs/SIDEBAR.md M4: it is still a service (autoboots,
 # no launcher entry) but now ships an FE for its session-modal approval queue,
 # so it needs the web/embed rules the FE apps get.
-SVC_APPS := bulk notify audio fswatch agentd hostgw commander
+SVC_APPS := bulk notify audio fswatch agentd hostgw commander sourcegraphd
 
 # Every app that embeds an FE asset bundle (windowed + panel). Drives the
 # embed-stamp / vendor-sync / multicall-stamp derivations. The gated `test` app
@@ -88,6 +88,9 @@ BINS := wash-router wash-login \
 # remains a distinct applet and standalone binary.
 BINS += wash-agents
 
+# Separate nested-module CLI, shipped alongside the app dispatcher.
+BINS += codeindex
+
 # wash-sudo is the CLI face of wash-priv (terminal `sudo`-like
 # entrypoint that routes through the browser FE for unlock).
 # Opt-out by setting WASH_NO_SUDO=1 — useful for headless / kiosk
@@ -102,7 +105,7 @@ endif
 # symlinks: they stay REAL in out/ in BOTH layouts (packaging installs them beside
 # the dispatcher; the multicall image just reuses them in place). Everything else
 # in BINS is a symlinkable app/CLI, so its standalone ELF builds into out/singlecall/.
-OUT_ONLY_BINS := wash-login wash-sudo
+OUT_ONLY_BINS := wash-login wash-sudo codeindex
 SC_BINS       := $(filter-out $(OUT_ONLY_BINS),$(BINS))
 TARGETS := $(addprefix $(SC)/,$(SC_BINS)) $(addprefix $(OUT)/,$(filter $(OUT_ONLY_BINS),$(BINS)))
 
@@ -298,6 +301,19 @@ endif
 
 GO_ENV  := CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH)
 
+# codeindex deliberately bypasses Wash's GOFLAGS/toolchain and module graph.
+# Its go.mod pins Go 1.26.8; GOWORK=off prevents a surrounding workspace from
+# merging it into Wash. Always rebuild like other Go-only services.
+.PHONY: $(OUT)/codeindex codeindex-test
+$(OUT)/codeindex: | $(OUT)
+	cd codeindex && $(GO_ENV) GOWORK=off GOTOOLCHAIN=auto GOFLAGS= go build -trimpath -buildvcs=false -ldflags="-s -w" -o $(abspath $@).tmp ./cmd/codeindex
+	chmod 0755 $@.tmp
+	mv -f $@.tmp $@
+
+# Run independently: root go test ./... intentionally excludes this module.
+codeindex-test:
+	cd codeindex && CGO_ENABLED=0 GOWORK=off GOTOOLCHAIN=auto GOFLAGS= go test ./...
+
 # go_build wraps `go build` and forces 0755 perms on the output. The
 # router's reserved-id trust check rejects group/world-writable
 # binaries; default umasks vary across devs (0022 → 0755, 0002 →
@@ -364,7 +380,7 @@ wash: $(OUT)/wash-sudo $(WASH_DISPLAY_TARGET)
 .PHONY: wash-standalone
 wash-standalone: all
 	@echo "wash-standalone: built $(words $(TARGETS)) per-app binaries$(if $(filter $(OUT)/wash-display,$(TARGETS)),  (incl. wash-display),  (no wash-display — set WASH_DISPLAY=1 or install wlroots))"
-	@echo "  → $(abspath $(SC))/   (+ always-real wash-login/sudo/display in $(abspath $(OUT)))"
+	@echo "  → $(abspath $(SC))/   (+ always-real wash-login/sudo/display/codeindex in $(abspath $(OUT)))"
 
 # wash-display: build just the native C++/CMake compositor (out/wash-display). It
 # is never part of the multicall dispatcher and ships as a SEPARATE package, so it
@@ -768,7 +784,7 @@ $(OUT)/wash: $(MULTICALL_STAMPS) | $(OUT)
 # so the shipped layout would be incomplete and every login/priv/services/
 # packages e2e test fails with "missing binary: out/wash-login". install-
 # symlinks refuses to clobber a non-symlink, so the real ELFs are left in place.
-multicall: $(OUT)/wash $(OUT)/wash-login $(OUT)/wash-sudo
+multicall: $(OUT)/wash $(OUT)/wash-login $(OUT)/wash-sudo $(OUT)/codeindex
 	./$(OUT)/wash install-symlinks ./$(OUT)
 
 # Cross-compile-friendly variant: builds the multicall binary but
@@ -778,21 +794,22 @@ multicall: $(OUT)/wash $(OUT)/wash-login $(OUT)/wash-sudo
 # symlink loops, and `$(OUT)/wash install-symlinks` would fail when
 # the binary's arch differs from the host's (no qemu-user binfmt).
 .PHONY: multicall-bin
-multicall-bin: $(OUT)/wash
+multicall-bin: $(OUT)/wash $(OUT)/codeindex
 
 # package-tree: exactly the binaries the native packages (deb/rpm/apk) install.
 # The multicall dispatcher (out/wash) holds the Go runtime + wash SDK + crypto/tls
 # ONCE; every wash-<app> ships as a symlink to it (created at package time from
-# packaging/wash.binaries). Two binaries MUST stay standalone and are built here
+# packaging/wash.binaries). Three binaries MUST stay standalone and are built here
 # alongside it:
 #   - wash-login: its file-capabilities (cap_setuid,cap_setgid,cap_kill) live on
 #     the inode, so folding it into the shared multicall would leak setuid to
 #     every applet. Keep it a separate binary with its own caps.
 #   - wash-sudo:  not part of the multicall (real separate helper).
+#   - codeindex: independent Go module/toolchain; never a dispatcher applet.
 # wash-display (cgo/wlroots) is built separately when WASH_DISPLAY=1.
 .PHONY: package-tree
-package-tree: $(OUT)/wash $(OUT)/wash-login $(OUT)/wash-sudo
-	@echo "package-tree: out/wash (multicall) + out/wash-login + out/wash-sudo ready"
+package-tree: $(OUT)/wash $(OUT)/wash-login $(OUT)/wash-sudo $(OUT)/codeindex
+	@echo "package-tree: out/wash (multicall) + out/wash-login + out/wash-sudo + out/codeindex ready"
 
 # Full-stack e2e: builds everything (incl. test app), then runs the
 # Playwright suite. Browser binary download is one-time and cached.

@@ -925,6 +925,7 @@ test.describe('admin screenshot', () => {
 // multicall-bin`; skips without them.
 test.describe('remote screenshot', () => {
   const HERE = dirname(fileURLToPath(import.meta.url));
+  const ARM64_CODEINDEX = join(HERE, '..', '..', 'out-arm64', 'codeindex');
   const ARM64_WASH = join(HERE, '..', '..', 'out-arm64', 'wash');
   const DIR = join(tmpdir(), 'wash-shot-remote');
   const BIN = join(DIR, 'bin');
@@ -935,9 +936,10 @@ test.describe('remote screenshot', () => {
   test.beforeAll(() => {
     test.setTimeout(600_000);
     try { execSync('docker version', { stdio: 'ignore' }); } catch { skip = 'docker not available'; return; }
-    if (!existsSync(ARM64_WASH)) { skip = 'no out-arm64/wash (make OUT=out-arm64 GOARCH=arm64 multicall-bin)'; return; }
+    if (!existsSync(ARM64_WASH) || !existsSync(ARM64_CODEINDEX)) { skip = 'no out-arm64/wash (make OUT=out-arm64 GOARCH=arm64 multicall-bin)'; return; }
     const ctx = join(HERE, 'remote-host');
     copyFileSync(ARM64_WASH, join(ctx, 'wash'));
+    copyFileSync(ARM64_CODEINDEX, join(ctx, 'codeindex'));
     execSync(`docker build -q -t ${CONTAINER} .`, { cwd: ctx, stdio: 'ignore' });
     rmSync(DIR, { recursive: true, force: true });
     mkdirSync(BIN, { recursive: true });

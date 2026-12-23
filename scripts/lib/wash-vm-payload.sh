@@ -40,8 +40,8 @@ wvm_build_cli() {
 # ops, so require it pre-built. Echoes the binary path.
 wvm_require_multicall() {
 	WASH_BIN="$1/out/wash"
-	if [ ! -x "$WASH_BIN" ]; then
-		echo "!! $WASH_BIN missing — run 'make multicall' first (builds the FE bundles + static multicall)" >&2
+	if [ ! -x "$WASH_BIN" ] || [ ! -x "$1/out/codeindex" ] || [ -L "$1/out/codeindex" ]; then
+		echo "!! $WASH_BIN or real codeindex missing — run 'make multicall' first (builds the FE bundles + static multicall)" >&2
 		exit 1
 	fi
 	echo "$WASH_BIN"
@@ -56,6 +56,7 @@ wvm_stage_payload() {
 	RFS="$1" BUILD="$2" WASH_BIN="$3"
 	install -Dm755 "$BUILD/washvm-agent" "$RFS/sbin/washvm-agent"
 	install -Dm755 "$WASH_BIN" "$RFS/usr/lib/wash/wash"
+	install -Dm755 "$(dirname "$WASH_BIN")/codeindex" "$RFS/usr/bin/codeindex"
 	"$WASH_BIN" install-symlinks "$RFS/usr/lib/wash" >/dev/null
 	ln -sf ../lib/wash/wash "$RFS/usr/bin/wash"
 	rm -f "$RFS/usr/lib/wash/wash-netd"

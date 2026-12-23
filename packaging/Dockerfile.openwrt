@@ -40,17 +40,18 @@ RUN xz -dc /tmp/source.tar.xz | tar -x -C /tmp/extract \
     && APPS="wash-router wash-session wash-about wash-fm \
             wash-term wash-edit wash-bulk wash-priv wash-journal \
             wash-notify wash-settings wash-top wash-disks wash-syslogs \
-            wash-services wash-packages wash-launch" \
+            wash-services wash-packages wash-launch wash-sourcegraph wash-sourcegraphd" \
     && cp "$SRC/out/wash"       /usr/bin/wash       && chmod 0755 /usr/bin/wash \
     && cp "$SRC/out/wash-sudo"  /usr/bin/wash-sudo  && chmod 0755 /usr/bin/wash-sudo \
     && cp "$SRC/out/wash-login" /usr/bin/wash-login && chmod 0755 /usr/bin/wash-login \
+    && cp "$SRC/out/codeindex" /usr/bin/codeindex && chmod 0755 /usr/bin/codeindex \
     && for a in $APPS; do ln -sf wash "/usr/bin/$a"; done \
     && chown root:root /usr/bin/wash \
     && mkdir -p /tests \
     && cp "$SRC/out/packages_distro.test" /tests/ \
     && cp "$SRC/out/services_distro.test" /tests/ \
     && mkdir -p /pkg \
-    && (cd /usr/bin && tar -czf /pkg/wash-openwrt-24.10.6-x86_64.tgz wash wash-sudo wash-login $APPS)
+    && (cd /usr/bin && tar -czf /pkg/wash-openwrt-24.10.6-x86_64.tgz wash wash-sudo wash-login codeindex $APPS)
 
 # wash-system uid + wash group. The openwrt/rootfs image doesn't ship
 # busybox's adduser/addgroup applets (and shadow-utils would need an
