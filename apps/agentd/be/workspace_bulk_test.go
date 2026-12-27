@@ -391,7 +391,7 @@ func TestMemberTierResolvesFromTheOrchestratorsStack(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = s.View("lead")
-	if rev2 := swarm.GetMember(w, "rev2"); rev2.LaunchSettings.Provider != "claude" || rev2.LaunchSettings.Model != "opus[1m]" {
+	if rev2 := swarm.GetMember(w, "rev2"); rev2.LaunchSettings.Provider != "claude" || rev2.LaunchSettings.Model != "opus" {
 		t.Fatalf("after the catalog change = %+v", rev2.LaunchSettings)
 	}
 	if swarm.GetMember(w, "rev").LaunchSettings.Provider != "opencode" {

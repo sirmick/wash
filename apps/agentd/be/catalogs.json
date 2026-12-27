@@ -10,14 +10,14 @@
       "name": "Anthropic pro",
       "slots": {
         "frontier": {"provider": "claude", "model": "claude-fable-5-1[1m]", "show_thinking": true},
-        "coding": {"provider": "claude", "model": "opus[1m]", "show_thinking": true},
+        "coding": {"provider": "claude", "model": "opus", "show_thinking": true},
         "small": {"provider": "claude", "model": "sonnet", "show_thinking": true}
       }
     },
     "anthropic-budget": {
       "name": "Anthropic budget",
       "slots": {
-        "frontier": {"provider": "claude", "model": "opus[1m]", "show_thinking": true},
+        "frontier": {"provider": "claude", "model": "opus", "show_thinking": true},
         "coding": {"provider": "claude", "model": "sonnet", "show_thinking": true},
         "small": {"provider": "claude", "model": "sonnet", "show_thinking": true}
       }

@@ -560,7 +560,7 @@ catalogs' defaults (`apps/agentd/be/catalogs.json`) are chosen from:
 | claude-agent-acp 0.81.2 | `default`, `opus[1m]`, `claude-fable-5-1[1m]`, `sonnet`, `haiku` | `effort`: default…max; **none for `haiku`** |
 | codex-acp 1.13.1 | `gpt-6-astra` (frontier), `gpt-6-sol` (workhorse), `gpt-6-luna` (fast), `gpt-5.6-*`, `gpt-5.5` | `reasoning_effort`: low…max (+`ultra` except luna); resets to `low` |
 
-Claude Code's short names (`sonnet`, `haiku`, `opus[1m]`) follow new
+Claude Code's short names (`sonnet`, `haiku`, `opus`) follow new
 releases; Fable 5.1 and every Codex model are pinned IDs. Codex's `read-only`
 mode still asks rather than refusing ("Always ask to edit external files"),
 so it does not make a reviewer read-only.
@@ -599,8 +599,8 @@ a pro and a budget catalog per vendor:
 
 | Catalog | frontier | coding | small |
 |---|---|---|---|
-| Anthropic pro (`anthropic-pro`, Claude Code) | `claude-fable-5-1[1m]` | `opus[1m]` | `sonnet` |
-| Anthropic budget (`anthropic-budget`) | `opus[1m]` | `sonnet` | `sonnet` |
+| Anthropic pro (`anthropic-pro`, Claude Code) | `claude-fable-5-1[1m]` | `opus` | `sonnet` |
+| Anthropic budget (`anthropic-budget`) | `opus` | `sonnet` | `sonnet` |
 | OpenAI pro (`openai-pro`, Codex) | `gpt-6-astra` high | `gpt-6-sol` medium | `gpt-6-luna` low |
 | OpenAI budget (`openai-budget`) | `gpt-6-sol` high | `gpt-6-sol` medium | `gpt-6-luna` low |
 | OpenRouter pro (`openrouter-pro`, OpenCode; open weights only) | `moonshotai/kimi-k3` high | `deepseek/deepseek-v4.1-flash` high | `minimax/minimax-m3` (no effort option) |
@@ -620,7 +620,7 @@ no effort option, so its slot sets none. GLM-5.3 passed too but stopped
 after answering "status?" and needed a prod each time.
 
 - **Overrides.** `agents.json` `catalogs` replaces a catalog by id, whole
-  (`{"catalogs":{"anthropic-pro":{"name":"Mine","slots":{"frontier":{"provider":"claude","model":"opus[1m]"},…}}}}`),
+  (`{"catalogs":{"anthropic-pro":{"name":"Mine","slots":{"frontier":{"provider":"claude","model":"opus"},…}}}}`),
   or adds one: a name and three slots, or a name and an `adapter` (with an
   optional `connection`) for an adapter's own list. The Agents window's
   Setup tab writes the same section (`agent_set_catalog`,

@@ -46,7 +46,7 @@ func TestBuiltinCatalogsAreValid(t *testing.T) {
 		}
 	}
 	// Pro and budget differ where it costs: the top slots.
-	if catalogs["anthropic-pro"].Slots["frontier"].Model != "claude-fable-5-1[1m]" || catalogs["anthropic-budget"].Slots["frontier"].Model != "opus[1m]" ||
+	if catalogs["anthropic-pro"].Slots["frontier"].Model != "claude-fable-5-1[1m]" || catalogs["anthropic-budget"].Slots["frontier"].Model != "opus" ||
 		catalogs["openai-pro"].Slots["frontier"].Model != "gpt-6-astra" || catalogs["openai-budget"].Slots["frontier"].Model != "gpt-6-sol" {
 		t.Errorf("pro/budget frontier models differ from the table")
 	}
