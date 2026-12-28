@@ -713,6 +713,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
   // an Overlay rather than a ConfirmDialog — the latter maps dismiss onto
   // its cancel action, which here would mean "terminate".
   const schedule = () => roster().schedules?.find(t => t.session_id === row()?.session_id);
+  const [restarting, setRestarting] = createSignal<agentproto.Schedule>();
   const [removing, setRemoving] = createSignal<agentproto.Schedule>();
   const newSchedule = () => {
     const sid = row()?.session_id;
@@ -752,7 +753,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               }>{task =>
                 <Submenu label="Schedule" data-testid="ai-menu-schedule">
                   {pos => <Menu {...pos} onDismiss={close}>
-                    <ScheduleActions task={task()} act={scheduleAction} edit={editSchedule} close={close} remove={setRemoving} />
+                    <ScheduleActions restart={setRestarting} task={task()} act={scheduleAction} edit={editSchedule} close={close} remove={setRemoving} />
                   </Menu>}
                 </Submenu>
               }</Show>
@@ -1316,7 +1317,7 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
               <Tab role="tab" active={managerTab() === 'permissions'} aria-selected={managerTab() === 'permissions'} data-testid="agents-tab-permissions" onClick={() => setManagerTab('permissions')}>Permissions</Tab>
             </div>
             <Show when={managerTab() === 'scheduled'}>
-              <ScheduledPane tasks={roster().schedules ?? []} edit={editSchedule} act={scheduleAction}
+              <ScheduledPane restart={setRestarting} tasks={roster().schedules ?? []} edit={editSchedule} act={scheduleAction}
                 open={task => sendAgentd({ kind: 'agent_resume', session_id: task.session_id })}/>
             </Show>
             <Show when={managerTab() === 'setup'}>
@@ -1468,6 +1469,15 @@ const App: Component<{ instance: string; host: HTMLElement; origin: string }> = 
       when={!protocolError()}
       fallback={<div data-testid="ai-protocol-error" style={{ padding: `${tokens.spaceXl}px`, color: tokens.fgDanger, font: tokens.type.textMd }}>{protocolError()}</div>}
     >
+      <Show when={restarting()} keyed>{task =>
+        <ConfirmDialog title="Restart fresh?" confirmLabel="Restart fresh"
+          onCancel={() => setRestarting(undefined)}
+          onConfirm={() => { setRestarting(undefined); scheduleAction('restart', task); }}>
+          Run “{task.name}” now in a new conversation without the previous chat.
+          The schedule will move to the new conversation and keep its timing and settings.
+          {task.paused ? ' It will stay paused.' : ''}
+        </ConfirmDialog>
+      }</Show>
       <Show when={removing()} keyed>{task =>
         <RemoveSchedule task={task} cancel={() => setRemoving(undefined)}
           remove={() => { setRemoving(undefined); scheduleAction('remove', task); }} />

@@ -36,9 +36,10 @@ test('switch to a calendar task without sending a second trigger', () => {
 test('open a report, edit timing, resume or run independently', () => {
   const act = vi.fn(),
     edit = vi.fn(),
+    restart = vi.fn(),
     open = vi.fn();
   const paused = { ...task, paused: true, unread: true };
-  render(() => <ScheduledPane tasks={[paused]} open={open} edit={edit} act={act} />);
+  render(() => <ScheduledPane restart={restart} tasks={[paused]} open={open} edit={edit} act={act} />);
   fireEvent.click(screen.getByText('● Briefing'));
   expect(open).toHaveBeenCalledWith(paused);
   const menu = () => fireEvent.click(screen.getByLabelText('Actions for Briefing'));
@@ -49,6 +50,9 @@ test('open a report, edit timing, resume or run independently', () => {
   fireEvent.click(screen.getByText('Resume'));
   menu();
   fireEvent.click(screen.getByText('Run now'));
+  menu();
+  fireEvent.click(screen.getByText('Restart fresh…'));
+  expect(restart).toHaveBeenCalledWith(paused);
   expect(act.mock.calls).toEqual([
     ['resume', paused],
     ['run', paused],

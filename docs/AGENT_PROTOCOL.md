@@ -118,7 +118,7 @@ edit by hand.
 | `agent_set_policy` | [`AgentSetPolicy`](#agentsetpolicy) | a manager (manager_subscribe) | policy_saved | Store the approval policy (enabled, default, ask_desktop, rules) in agents.json, leaving the rest of the file alone. |
 | `subscribe` | [`Subscribe`](#subscribe) | any app (the session gateway, hostgw) | state, now and on every change | Subscribe to the whole roster. |
 | `unsubscribe` | [`Unsubscribe`](#unsubscribe) | a subscriber |  | Stop receiving state. |
-| `agent_schedule` | [`AgentSchedule`](#agentschedule) | Agent or Agents window | schedule_result | Save, pause, resume, run or remove a recurring prompt. |
+| `agent_schedule` | [`AgentSchedule`](#agentschedule) | Agent or Agents window | schedule_result | Save, pause, resume, run, restart fresh (restart), or remove a recurring prompt. |
 | `agent_start` | [`AgentStart`](#agentstart) | a launcher (the Agents manager, an Agent window, wash-edit, wash ai --agent) | agent_started | Start a session from a catalog and model, or an adapter on its defaults. |
 | `agent_prompt` | [`AgentPrompt`](#agentprompt) | a frontend showing the session |  | Send a prompt, with attachments; queued while a turn runs. |
 | `agent_cancel` | [`AgentCancel`](#agentcancel) | a frontend showing the session |  | Stop the running turn. |

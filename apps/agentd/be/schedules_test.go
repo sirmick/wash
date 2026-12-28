@@ -276,19 +276,87 @@ func TestScheduleACPHelper(t *testing.T) {
 	os.Exit(0)
 }
 
+func scheduleWithFakeAdapter(t *testing.T) (*scheduleStore, *hosted) {
+	t.Helper()
+	s, h, _ := scheduledAdapter(t)
+	t.Setenv("WASH_SCHEDULE_HELPER", "1")
+	bin, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := adapters
+	adapters = append(adapters, adapterDef{ID: "schedule-test", Command: bin, Args: []string{"-test.run=^TestScheduleACPHelper$"}})
+	t.Cleanup(func() { adapters = orig })
+	h.agent = "schedule-test"
+	return s, h
+}
+
+func waitScheduleCompleted(t *testing.T, s *scheduleStore, v agentproto.Schedule, h *hosted) (agentproto.Schedule, *hosted) {
+	t.Helper()
+	end := time.Now().Add(5 * time.Second)
+	got := s.views("")[0]
+	for time.Now().Before(end) {
+		got = s.views("")[0]
+		if got.Result != "Running" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	live := hostedBySession(got.SessionID)
+	if live != nil {
+		t.Cleanup(live.retire)
+	}
+	if got.Result != "Completed" || live == nil || live == h || got.ID != v.ID {
+		t.Fatalf("run: %+v", got)
+	}
+	return got, live
+}
+
+func TestScheduleRestartIncompleteTranscript(t *testing.T) {
+	s, h := scheduleWithFakeAdapter(t)
+	v := addSchedule(t, s, h, "continue")
+	h.retire()
+	waitForTranscriptWrites()
+	path := transcriptPath(v.SessionID)
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"pause", "restart"} {
+		if _, err := s.edit(action, v, nil, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.dispatch(v, t0, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, live := waitScheduleCompleted(t, s, v, h)
+	live.retire()
+	waitForTranscriptWrites()
+	if got.SessionID == v.SessionID || got.Mode != "continue" || got.Next != v.Next || !got.Paused || got.Pending {
+		t.Fatalf("restart changed schedule: %+v", got)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "{" {
+		t.Fatal("old transcript changed", err)
+	}
+	if _, err := s.edit("resume", got, nil, t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.dispatch(got, time.UnixMilli(got.Next), nil); err != nil {
+		t.Fatal(err)
+	}
+	next, _ := waitScheduleCompleted(t, s, got, live)
+	if next.SessionID != got.SessionID || next.Last != got.Next {
+		t.Fatalf("next run did not continue new chat: %+v", next)
+	}
+}
+
 func TestScheduleFreshAndResume(t *testing.T) {
 	for _, mode := range []string{"fresh", "reset", "continue"} {
 		t.Run(mode, func(t *testing.T) {
-			s, h, _ := scheduledAdapter(t)
-			t.Setenv("WASH_SCHEDULE_HELPER", "1")
-			bin, err := os.Executable()
-			if err != nil {
-				t.Fatal(err)
-			}
-			orig := adapters
-			adapters = append(adapters, adapterDef{ID: "schedule-test", Command: bin, Args: []string{"-test.run=^TestScheduleACPHelper$"}})
-			defer func() { adapters = orig }()
-			h.agent = "schedule-test"
+			s, h := scheduleWithFakeAdapter(t)
 			h.commands = []acp.AvailableCommand{{Name: "clear"}, {Name: "reset"}}
 			v := addSchedule(t, s, h, mode)
 			if mode == "continue" {
@@ -297,22 +365,7 @@ func TestScheduleFreshAndResume(t *testing.T) {
 			if err := s.dispatch(v, t0.Add(time.Hour), nil); err != nil {
 				t.Fatal(err)
 			}
-			end := time.Now().Add(5 * time.Second)
-			got := s.views("")[0]
-			for time.Now().Before(end) {
-				got = s.views("")[0]
-				if got.Result != "Running" {
-					break
-				}
-				time.Sleep(5 * time.Millisecond)
-			}
-			live := hostedBySession(got.SessionID)
-			if live != nil {
-				defer live.retire()
-			}
-			if got.Result != "Completed" || live == nil || live == h || got.ID != v.ID {
-				t.Fatalf("run: %+v", got)
-			}
+			got, live := waitScheduleCompleted(t, s, v, h)
 			if (v.SessionID == got.SessionID) != (mode == "continue") {
 				t.Fatalf("unexpected session identity: %s", got.SessionID)
 			}

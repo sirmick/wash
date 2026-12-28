@@ -126,7 +126,9 @@ func (s *scheduleStore) dispatch(view agentproto.Schedule, now time.Time, c *sdk
 	if t.Next <= now.UnixMilli() {
 		t.Next, err = nextOccurrence(t.Schedule, now)
 	}
+	restart := t.PendingFresh
 	if err == nil {
+		t.PendingFresh = false
 		t.Last, t.Result, t.Pending = now.UnixMilli(), "Running", false
 		err = s.putLocked(t, false)
 	}
@@ -138,6 +140,11 @@ func (s *scheduleStore) dispatch(view agentproto.Schedule, now time.Time, c *sdk
 		return err
 	}
 	publishControllerViews()
+	// Only override the execution copy. Future runs use the saved mode
+	// on the session that resetSession moves the schedule to.
+	if restart {
+		t.Mode = "fresh"
+	}
 	go s.execute(t, h, c)
 	return nil
 }

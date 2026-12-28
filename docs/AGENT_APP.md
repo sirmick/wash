@@ -45,10 +45,16 @@ five-field cron (`0 8 * * 1-5`). A blank time zone uses the Wash host's clock.
 
 Close the window to detach. In **Agents → Scheduled**, click the task name
 to reopen its conversation. Right-click the row or use its ellipsis for
-**Edit schedule…**, **Pause** or **Resume**, **Run now**, and **Remove schedule…**.
+**Edit schedule…**, **Pause** or **Resume**, **Run now**, **Restart fresh…**, and **Remove schedule…**.
 The Agent window offers the same actions in **File → Schedule**. Click the
 timing in its status bar to edit the schedule. **Run now** queues one
 run, even when paused. Pausing stops future runs and clears a queued run.
+If the saved chat cannot resume, choose **Restart fresh…** to run the saved
+prompt now in a new conversation. The old transcript stays in History.
+The schedule moves to the new conversation and keeps its timing, pause
+state and **Between runs** setting. With **Continue conversation**, the next
+run continues the new chat.
+
 Removing a schedule keeps the conversation and History. A dot marks a result
 that arrived with the window closed. Desktop notifications are optional for
 completed turns. “Completed” means the agent finished answering. Read the

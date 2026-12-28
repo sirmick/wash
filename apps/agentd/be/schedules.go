@@ -24,6 +24,7 @@ import (
 type scheduledTask struct {
 	agentproto.Schedule
 	restartSettings
+	PendingFresh bool `json:"pending_fresh,omitempty"` // One queued run only.
 }
 
 type scheduleStore struct {
@@ -223,13 +224,17 @@ func (s *scheduleStore) edit(action string, in agentproto.Schedule, h *hosted, n
 		if t.Next == 0 {
 			t.Next = next
 		}
-	case "run":
+	case "run", "restart":
 		if t.Result == "Running" {
 			return t.Schedule, errors.New("already running")
 		}
+		if t.Pending {
+			return t.Schedule, errors.New("already queued")
+		}
 		t.Pending = true
+		t.PendingFresh = action == "restart"
 	case "pause":
-		t.Pending = false
+		t.Pending, t.PendingFresh = false, false
 		t.Paused = true
 	case "resume":
 		t.Paused = false

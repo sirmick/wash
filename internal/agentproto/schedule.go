@@ -29,6 +29,6 @@ type ScheduleResult struct {
 }
 
 func init() {
-	register(Spec{Kind: "agent_schedule", Dir: Request, Payload: AgentSchedule{}, From: "Agent or Agents window", Reply: "schedule_result", Doc: "Save, pause, resume, run or remove a recurring prompt."})
+	register(Spec{Kind: "agent_schedule", Dir: Request, Payload: AgentSchedule{}, From: "Agent or Agents window", Reply: "schedule_result", Doc: "Save, pause, resume, run, restart fresh (restart), or remove a recurring prompt."})
 	register(Spec{Kind: "schedule_result", Dir: Push, Payload: ScheduleResult{}, From: "agentd", Doc: "Result of a schedule edit."})
 }

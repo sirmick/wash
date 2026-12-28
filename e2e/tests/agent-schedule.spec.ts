@@ -36,12 +36,25 @@ test('scheduled reports survive closing the controller and remain interactive', 
   await win.locator('textarea').press('Enter');
   await expect(win.getByText('Any failures?')).toBeVisible();
 
+  await closeButtonOf(page, win).click();
+  await expect(win).toHaveCount(0);
+  await manager.getByLabel('Actions for Daily digest').click();
+  await page.getByText('Restart fresh…', { exact: true }).click();
+  await page.getByRole('button', { name: 'Restart fresh', exact: true }).click();
+  await manager.getByText(/● Daily digest/).click();
+  await expect(win.getByText('Summarize build status')).toBeVisible();
+  await expect(win.getByText('Any failures?')).toHaveCount(0);
+  await win.locator('textarea').fill('More detail?');
+  await win.locator('textarea').press('Enter');
+  await expect(win.getByText('More detail?')).toBeVisible();
+
   await win.getByText('Every 15m').click();
+  await expect(page.getByLabel('Between runs')).toHaveValue('continue');
   await page.getByLabel('Between runs').selectOption('fresh');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await scheduleMenu();
   await page.getByText('Run now', { exact: true }).click();
-  await expect(win.getByText('Any failures?')).toHaveCount(0);
+  await expect(win.getByText('More detail?')).toHaveCount(0);
   await expect(win.getByText(/Scheduled run · Daily digest/)).toBeVisible();
   await expect(win.getByText('Summarize build status')).toBeVisible();
   await scheduleMenu();

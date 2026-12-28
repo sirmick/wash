@@ -16,7 +16,7 @@ import {
 import { Clock3, Ellipsis } from 'lucide-solid';
 
 type Task = agentproto.Schedule;
-type Controls = { edit: (task: Task) => void; act: (action: string, task: Task) => void };
+type Controls = { restart: (task: Task) => void; edit: (task: Task) => void; act: (action: string, task: Task) => void };
 const modes: [string, string][] = [
   ['continue', 'Continue conversation'],
   ['fresh', 'Start a new session'],
@@ -79,6 +79,11 @@ export function ScheduleActions(props: Controls & { task: Task; close: () => voi
         label="Run now"
         disabled={props.task.result === 'Running' || props.task.pending}
         onClick={() => pick((t) => props.act('run', t))}
+      />
+      <MenuItem
+        label="Restart fresh…"
+        disabled={props.task.result === 'Running' || props.task.pending}
+        onClick={() => pick(props.restart)}
       />
       <MenuSeparator />
       <MenuItem label="Remove schedule…" onClick={() => pick(props.remove)} />
